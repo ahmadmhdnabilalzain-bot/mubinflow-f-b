@@ -7,11 +7,11 @@
  *
  * Options: --rate parties per branch and minute (5), --phones share ordering from their own phone (0.4),
  * --tables and --guest-tables per branch, --json file for the full numbers, --processes server processes side by side
- * as with deploy/Caddyfile.processes (1).
+ * as with deploy/Caddyfile.processes (1). --saved keeps the setup of the branches and starts the next run from it.
  * Empties and uses the database MF_LOAD_DB (mubinflow_load). Fails when anything was lost, doubled or refused.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
-import { rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { cpus, totalmem } from 'node:os'
 import { parseArgs } from 'node:util'
 import { createDatabase } from '../apps/api/src/platform/db.ts'
@@ -20,7 +20,7 @@ import { playEvening } from './load/evening.ts'
 import { front } from './load/front.ts'
 import { Stopwatch } from './load/http.ts'
 import { slowestQueries, watchMemory } from './load/measure.ts'
-import { setUp } from './load/setup.ts'
+import { type Company, setUp } from './load/setup.ts'
 import { loadEnv } from './load-env.ts'
 
 loadEnv()
@@ -36,6 +36,8 @@ const { values } = parseArgs({
     'guest-tables': { type: 'string', default: '25' },
     port: { type: 'string', default: process.env.MF_LOAD_PORT ?? '4980' },
     processes: { type: 'string', default: '1' },
+    /** Keep the setup and use it again. Remove .data/load-kept-* after a change to the tables. */
+    saved: { type: 'boolean', default: false },
     json: { type: 'string' },
     /** Folder for a processor profile of the server, to open in Chrome's developer tools. */
     profile: { type: 'string' },
@@ -52,26 +54,49 @@ const base = `http://localhost:${values.port}`
 
 say(`Machine: ${cpus().length} × ${cpus()[0]?.model}, ${Math.round(totalmem() / 2 ** 30)} GB`)
 rmSync(dataDir, { recursive: true, force: true })
-execFileSync('node', ['apps/api/src/cli.ts', 'reset'], {
-  env: { ...process.env, MF_DATABASE_URL: databaseUrl, MF_ADMIN_DATABASE_URL: adminUrl },
-  stdio: 'ignore',
-})
+
+// A setup of many branches takes half an hour. With --saved it is kept, and put back in seconds the next time.
+const shape = [values.branches, values.screens, values.tables, values['guest-tables']].join('_')
+const kept = { database: `${name}_kept_${shape}`, dir: `.data/load-kept-${shape}` }
+const server = createDatabase(`postgres://mubinflow:mubinflow@${host}/postgres`, 1)
+const copy = async (from: string, to: string) => {
+  await server.pool.query(`drop database if exists "${to}" with (force)`)
+  await server.pool.query(`create database "${to}" template "${from}"`)
+}
+const restored = values.saved && existsSync(`${kept.dir}/company.json`)
+if (restored) {
+  await copy(kept.database, name)
+  cpSync(`${kept.dir}/files`, dataDir, { recursive: true })
+} else {
+  execFileSync('node', ['apps/api/src/cli.ts', 'reset'], {
+    env: { ...process.env, MF_DATABASE_URL: databaseUrl, MF_ADMIN_DATABASE_URL: adminUrl },
+    stdio: 'ignore',
+  })
+}
+
+const size = {
+  branches: Number(values.branches),
+  screens: Number(values.screens),
+  tables: Number(values.tables),
+  guestTables: Number(values['guest-tables']),
+  pair: true,
+}
+let company: Company
+if (restored) {
+  say(`The saved setup of ${values.branches} branches with ${values.screens} screens each`)
+  company = JSON.parse(readFileSync(`${kept.dir}/company.json`, 'utf8')) as Company
+} else {
+  say(`Setting up ${values.branches} branches with ${values.screens} screens each`)
+  company = await setUp(databaseUrl, dataDir, size, say)
+  if (values.saved) {
+    await copy(name, kept.database)
+    cpSync(dataDir, `${kept.dir}/files`, { recursive: true })
+    writeFileSync(`${kept.dir}/company.json`, JSON.stringify(company))
+  }
+}
+await server.db.destroy()
 const { db, pool } = createDatabase(adminUrl, 4)
 await pool.query('create extension if not exists pg_stat_statements').catch(() => undefined)
-
-say(`Setting up ${values.branches} branches with ${values.screens} screens each`)
-const company = await setUp(
-  databaseUrl,
-  dataDir,
-  {
-    branches: Number(values.branches),
-    screens: Number(values.screens),
-    tables: Number(values.tables),
-    guestTables: Number(values['guest-tables']),
-    pair: true,
-  },
-  say,
-)
 
 const ports = Array.from({ length: Number(values.processes) }, (_, i) => Number(values.port) + i)
 const servers: ChildProcess[] = ports.map((port, i) =>
