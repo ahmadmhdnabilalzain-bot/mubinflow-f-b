@@ -429,5 +429,18 @@
   "custom.group_branch": "Branch",
   "custom.group_dish": "Dish",
   "custom.group_section": "Menu section",
-  "audit.custom_report_saved": "Report saved"
+  "audit.custom_report_saved": "Report saved",
+  "report.ask": "Ask a question",
+  "about.ask": "Ask in your own words. The answer is a report and its figures.",
+  "ask.question": "Your question",
+  "ask.button": "Ask",
+  "ask.example_yesterday": "Sales yesterday",
+  "ask.example_best": "Best selling dishes this month",
+  "ask.example_vat": "VAT last month",
+  "ask.unknown": "I do not know that one yet. Ask about sales, dishes, profit, payments, VAT, discounts, refunds, staff, tables, channels or branches, for days that have passed.",
+  "ask.understood": "I understood:",
+  "ask.assumed": "You named no days, so these are the last seven.",
+  "ask.period": "{from} to {to}",
+  "ask.all_branches": "All branches",
+  "ask.open": "Open the report"
 }

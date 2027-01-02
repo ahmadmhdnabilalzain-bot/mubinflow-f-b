@@ -2,6 +2,7 @@ import { insightsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
+import { ask } from '../application/ask.ts'
 import { branchCauses } from '../application/branches.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
@@ -49,6 +50,7 @@ export function insightsRoutes(implement: Implement): void {
     await removeCustomReport(ctx, params.id)
     return ok
   })
+  implement(insightsApi.ask, (ctx, { query }) => ask(ctx, query.q))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)
     return summaries(

@@ -313,6 +313,25 @@ describe('every report ties to the books and the VAT return', () => {
     expect(await company.owner.call(insightsApi.customReports)).toEqual([])
   })
 
+  it('answers a question in words with the figures of the report it means, and no others', async () => {
+    const ask = (q: string) => company.owner.call(insightsApi.ask, { query: { q } })
+    const days = await query('days')
+    const sales = await ask('How much were sales today?')
+    expect(sales).toMatchObject({ report: 'days', from: DAY, to: DAY, assumedPeriod: false })
+    expect(sales.figures.find((f) => f.key === 'total')?.value).toBe(total(days, 'total'))
+
+    const items = await query('items')
+    const dish = await ask('كم بعنا من Margherita اليوم؟')
+    expect(dish).toMatchObject({ report: 'items', dish: { id: menu.items.margherita } })
+    expect(dish.figures.find((f) => f.key === 'net')?.value).toBe(column(items, 'net')['Margherita'])
+
+    expect(await ask('Is the fridge broken?')).toMatchObject({ report: null, figures: [], top: [] })
+    const waiter = await t.person(company, 'waiter', { branchId: company.branchId })
+    await expect(waiter.call(insightsApi.ask, { query: { q: 'sales today' } })).rejects.toMatchObject({
+      code: 'forbidden',
+    })
+  })
+
   it('lists the void after the bill, the discount and the refund', async () => {
     const voids = await query('voids')
     expect(voids.rows).toHaveLength(1)

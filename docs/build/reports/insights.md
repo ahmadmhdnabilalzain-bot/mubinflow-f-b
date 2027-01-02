@@ -1,5 +1,12 @@
 # Report: dashboards, reports and alerts (`insights`)
 
+## Fourth round (on `claude/stage-5`)
+
+- Audit 3, items 14 and 22: a cash rounding column so reports add up; service, fee and rounding in the invoices sheet; help for 33 nested pages, and a browser test that opens every menu page looking for raw keys.
+- Prime cost daily, full net profit per dish, complete printed reports, money value of bookings, a report builder, and a question box in both languages.
+
+**Outside the module:** help texts of team, stock, purchasing and compliance pages; tax `InvoiceSummary` gained service charge, fee and rounding; segments export `eventValues`.
+
 ## Third round (planning ahead, on `claude/stage-4`)
 
 **What a user can now do** (Reports): see how much of each dish to expect on a day and why; get that day's prep list and missing shifts; try a supplier price, portion or menu price change; see why one branch sells less than another; approve suggested price rises and dishes to take off. The discounts report names who gave money away, and catering no longer counts its guests once per part invoice.

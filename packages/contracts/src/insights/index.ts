@@ -436,6 +436,30 @@ export const CustomReport = z.object({
 })
 export type CustomReport = z.infer<typeof CustomReport>
 
+export const Answer = z.object({
+  /** Null when the question was not understood: nothing else is then filled. */
+  report: ReportKind.nullable(),
+  from: IsoDate,
+  to: IsoDate,
+  /** The question named no days, so the last seven were taken. */
+  assumedPeriod: z.boolean(),
+  branch: z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
+  dish: z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
+  /** Figures of the report's total row, or of the dish asked about, as the report has them. */
+  figures: z.array(z.object({ key: z.string(), kind: InsightColumn.shape.kind, value: z.number() })),
+  /** The first rows of the report, with its main column. */
+  top: z.array(
+    z.object({
+      name: z.string().nullable(),
+      nameAr: z.string().nullable(),
+      code: z.string().nullable(),
+      value: z.number(),
+    }),
+  ),
+  topColumn: InsightColumn.nullable(),
+})
+export type Answer = z.infer<typeof Answer>
+
 export const insightsApi = {
   schedules: endpoint({
     method: 'GET',
@@ -586,6 +610,14 @@ export const insightsApi = {
     wholeCompany: true,
     params: IdParams,
     response: Ok,
+  }),
+  ask: endpoint({
+    method: 'GET',
+    path: '/insights/ask',
+    summary: 'A question in words, answered with the report it means and that report’s own figures',
+    access: 'insights.view',
+    query: z.object({ q: z.string().trim().min(2).max(300) }),
+    response: Answer,
   }),
   summaries: endpoint({
     method: 'GET',

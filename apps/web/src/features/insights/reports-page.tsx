@@ -5,6 +5,7 @@ import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { PageHeader, SelectField } from '@/shared/ui'
 import { ActionsView } from './actions-view.tsx'
+import { AskView } from './ask-view.tsx'
 import { BranchCausesView } from './branch-causes-view.tsx'
 import { CustomView } from './custom-view.tsx'
 import { DemandView } from './demand-view.tsx'
@@ -18,7 +19,7 @@ const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches', 'custom'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['forecast', 'dishes', 'prep', 'what_if', 'actions', 'summaries'],
+  ahead: ['ask', 'forecast', 'dishes', 'prep', 'what_if', 'actions', 'summaries'],
 } as const
 
 /** Pages of their own beside the table reports. */
@@ -70,6 +71,8 @@ export function ReportsPage() {
         <ActionsView />
       ) : current === 'custom' ? (
         <CustomView />
+      ) : current === 'ask' ? (
+        <AskView />
       ) : current === 'summaries' ? (
         <SummariesView />
       ) : (

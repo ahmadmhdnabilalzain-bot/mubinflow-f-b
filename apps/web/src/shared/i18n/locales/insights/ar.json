@@ -429,5 +429,18 @@
   "custom.group_branch": "الفرع",
   "custom.group_dish": "الطبق",
   "custom.group_section": "قسم القائمة",
-  "audit.custom_report_saved": "حُفظ تقرير"
+  "audit.custom_report_saved": "حُفظ تقرير",
+  "report.ask": "اسأل سؤالًا",
+  "about.ask": "اسأل بكلماتك. الإجابة تقرير وأرقامه.",
+  "ask.question": "سؤالك",
+  "ask.button": "اسأل",
+  "ask.example_yesterday": "مبيعات أمس",
+  "ask.example_best": "الأطباق الأكثر مبيعًا هذا الشهر",
+  "ask.example_vat": "الضريبة الشهر الماضي",
+  "ask.unknown": "لا أعرف إجابة هذا بعد. اسأل عن المبيعات أو الأطباق أو الربح أو المدفوعات أو الضريبة أو الخصومات أو المرتجعات أو الموظفين أو الطاولات أو القنوات أو الفروع، لأيام مضت.",
+  "ask.understood": "فهمت:",
+  "ask.assumed": "لم تذكر أيامًا، لذا هذه آخر سبعة أيام.",
+  "ask.period": "من {from} إلى {to}",
+  "ask.all_branches": "كل الفروع",
+  "ask.open": "فتح التقرير"
 }
