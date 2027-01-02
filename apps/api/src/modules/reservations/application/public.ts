@@ -360,11 +360,28 @@ export async function moveByGuest(
   const { tableId, confirmedAge, ...when } = input
   if (!tableId) {
     await change(ctx, row.id, when)
-    return
+  } else {
+    const picked = await pickTables(ctx, { ...input, tableId, ignore: row.id })
+    ageNeeded(picked.table.ageAsk, Math.max(confirmedAge ?? 0, row.ageConfirmed ?? 0))
+    await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true })
   }
-  const picked = await pickTables(ctx, { ...input, tableId, ignore: row.id })
-  ageNeeded(picked.table.ageAsk, Math.max(confirmedAge ?? 0, row.ageConfirmed ?? 0))
-  await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true })
+  await payForMove(ctx, row, rules.holdMinutes)
+}
+
+/** A move that asks for more in advance keeps the table only while it is paid, as a new booking does. */
+async function payForMove(ctx: Ctx, before: Row, holdMinutes: number): Promise<void> {
+  const after = await getRow(ctx, before.id)
+  const paid = (await bookingMoney(ctx, [after.id])).get(after.id) ?? 0
+  const owed = paid < Number(after.depositFils)
+  // Nothing is left to pay: no deadline may take the table away.
+  let payBy: string | null = owed ? after.payBy : null
+  const asksMore = Number(after.depositFils) > Number(before.depositFils)
+  if (owed && !payBy && asksMore && after.spendTerms && (await takesOnline(ctx))) {
+    payBy = new Date(ctx.now.getTime() + holdMinutes * 60_000).toISOString()
+  }
+  if (payBy === after.payBy) return
+  await ctx.tx.updateTable('reservations.reservation').set({ payBy }).where('id', '=', after.id).execute()
+  await ctx.live('reservations', { id: after.id })
 }
 
 export async function myChange(

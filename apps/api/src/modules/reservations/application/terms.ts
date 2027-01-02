@@ -77,7 +77,20 @@ export function dueColumns(
 
 /** What is due for a booking that is being moved or resized: what was agreed holds while its rule still fits. */
 export async function dueAfter(ctx: Ctx, rules: BookingRules, row: Row, sitting: Sitting) {
-  const priced = await price(ctx, rules, sitting, spendOf(row))
+  // The same tables on the same night for as many people keep what was agreed. Anybody who moves or changes their
+  // number where a night puts a price on a table is asked that price.
+  const unchanged =
+    row.businessDay === sitting.date &&
+    row.partySize === sitting.party &&
+    [...row.tableIds].sort().join() === [...sitting.tableIds].sort().join()
+  const priceOn = async (date: string, tableIds: readonly string[]) => {
+    const night = await nightOn(ctx, date)
+    return tableIds.some((id) => night?.prices.has(id))
+  }
+  const keeps =
+    unchanged ||
+    !((await priceOn(row.businessDay, row.tableIds)) || (await priceOn(sitting.date, sitting.tableIds)))
+  const priced = await price(ctx, rules, sitting, keeps ? spendOf(row) : null)
   return dueColumns(rules.deposits, priced, sitting.party, termsOf(row))
 }
 

@@ -202,6 +202,12 @@ describe('holding a table while deciding', () => {
     expect(codes).toEqual(['ok', 'ok', 'ok', 'too_many_holds', 'too_many_holds'])
     expect(await codeOf(v.book('20:00', { tableId: v.table('5').id }))).toBe('ok')
   })
+
+  it('does not let holds for another day stop anybody holding a table tonight', async () => {
+    const v = await venue()
+    for (const name of ['1', '2', '3']) await v.hold('20:00', name, { date: '2027-01-05' })
+    expect(await codeOf(v.hold('20:00', '4'))).toBe('ok')
+  })
 })
 
 describe('a minimum spend, a deposit or everything ahead', () => {
@@ -259,6 +265,25 @@ describe('a minimum spend, a deposit or everything ahead', () => {
     await t.drainEvents()
     expect(await v.mine(unpaid.token)).toMatchObject({ status: 'cancelled', payBy: null })
     expect(await v.mine(paid.token)).toMatchObject({ status: 'booked' })
+  })
+
+  it('asks for the money of a table that a guest moves to, as of one they book', async () => {
+    const v = await prepaid()
+    const terrace = { areaIds: [v.areas[1]?.id], minSpendFils: 40_000, prepay: true }
+    await v.save({ holdMinutes: 10, ...spend(terrace) })
+    const made = await v.book('20:00', { tableId: v.table('1').id })
+    expect(made.booking).toMatchObject({ depositFils: 0, payBy: null })
+    const moved = await v.guest.call(api.myChange, {
+      params: { token: made.token },
+      body: { ...at('20:00'), tableId: v.table('7').id },
+    })
+    expect(moved).toMatchObject({ depositFils: 40_000 })
+    expect(moved.payBy).not.toBeNull()
+    t.clock.advance({ minutes: 11 })
+    await t.app.worker.runDueSchedules()
+    await t.drainEvents()
+    expect(await v.mine(made.token)).toMatchObject({ status: 'cancelled' })
+    expect(await v.status('20:00', '7')).toBe('free')
   })
 
   it('gives back money that arrives after the table was let go', async () => {
@@ -341,6 +366,31 @@ describe('a minimum spend, a deposit or everything ahead', () => {
         body: { eventId: event.id, tableId: v.table('1').id, name: 'Door', covers: 2 },
       }),
     ).rejects.toMatchObject({ code: 'table_booked' })
+  })
+
+  it('asks the dearer minimum of a dearer table that a guest moves to', async () => {
+    const v = await venue({ branch: { venueTypes: ['nightclub'], alcoholLicensed: true } })
+    await v.owner.call(floorApi.saveArea, {
+      params: { id: v.areas[0]?.id as string },
+      body: { name: 'Hall', smoking: false, outdoor: false, licensed: true },
+    })
+    const event = await v.owner.call(nightlifeApi.createEvent, { body: eventBody({ date: DAY }) })
+    await v.owner.call(nightlifeApi.publishEvent, { params: { id: event.id } })
+    await v.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id: event.id },
+      body: {
+        prices: [
+          { tableId: v.table('1').id, minSpendFils: 50_000, perPerson: false },
+          { tableId: v.table('2').id, minSpendFils: 500_000, perPerson: false },
+        ],
+      },
+    })
+    const made = await v.book('20:00', { tableId: v.table('1').id, confirmedAge: 21 })
+    const moved = await v.guest.call(api.myChange, {
+      params: { token: made.token },
+      body: { ...at('20:00'), tableId: v.table('2').id },
+    })
+    expect(moved).toMatchObject({ minSpendFils: 500_000 })
   })
 
   it('asks the age where shisha is smoked', async () => {
