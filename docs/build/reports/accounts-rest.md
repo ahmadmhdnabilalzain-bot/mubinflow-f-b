@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/accounts-rest`, with `claude/stage-4` at `1da2071b` merged in. The last commit of the branch is the one that holds this report.
+`claude/accounts-rest`, with `claude/stage-4` at `4199c6a4` merged in. The last commit of the branch is the one that holds this report.
 
 ## 2. What a user can now do
 
@@ -15,16 +15,16 @@
 
 ## 3. Proof
 
-Run on the merge of `1da2071b`. The commits after it change only this report and the layout of `e2e/ordering.spec.ts`, which was put back as `stage-4` has it.
+Run on the merge of `4199c6a4`. The commit after it changes only this report.
 
 ```
 pnpm lint              exit 0
 pnpm typecheck         exit 0
 pnpm db:types          exit 0, no diff
-npx vitest run         Test Files  253 passed (253)
-                            Tests  2278 passed (2278)
+npx vitest run         Test Files  263 passed (263)
+                            Tests  2325 passed (2325)
 pnpm build             exit 0
-pnpm e2e --trace off   195 passed (11.8m)
+pnpm e2e --trace off   197 passed (11.7m)
 ```
 
 Screens looked at with demo data: customer accounts, account panel, statement, month end, month report, bank, equipment, loans, repeating costs (before `stage-4`), and the supplier bill form with the new VAT choice, English and Arabic, desktop and phone (after it).
