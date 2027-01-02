@@ -3914,6 +3914,7 @@ export interface PaymentsAttempt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  payPage: NullableJson
 }
 
 export interface PaymentsCashMovement {
@@ -3976,7 +3977,7 @@ export interface PaymentsDepositSlip {
 export interface PaymentsGateway {
   id: string
   companyId: string
-  provider: 'ziina' | 'stripe' | 'test'
+  provider: string
   active: Generated<boolean>
   testMode: Generated<boolean>
   secretSealed: string | null
@@ -3986,6 +3987,7 @@ export interface PaymentsGateway {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
 }
 
 export interface PaymentsGatewayEvent {
@@ -4002,6 +4004,7 @@ export interface PaymentsGatewayEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  currency: string | null
 }
 
 export interface PaymentsGiftOrder {
