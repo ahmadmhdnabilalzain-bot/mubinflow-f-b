@@ -284,8 +284,11 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
       })
       .execute()
   }
-  const credit =
-    !input.reentry && wristband && (charge || entry?.kind === 'ticket') ? event.creditFils * input.people : 0
+  const credit = !input.reentry && (charge || entry?.kind === 'ticket') ? event.creditFils * input.people : 0
+  // Credit is found by the wristband: without its number the guest would pay for drinks they can never have.
+  if (credit > 0 && !wristband) {
+    throw invalid('wristband_needed', 'Enter the wristband number')
+  }
   await ctx.tx
     .insertInto('nightlife.admission')
     .values({

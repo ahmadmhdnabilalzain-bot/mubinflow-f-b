@@ -3,8 +3,8 @@ import { costOf, microToFils } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
-import { loadBook } from './book.ts'
 import { onLinesSent } from './sales.ts'
+import { bookInUse } from './substitutes.ts'
 
 export interface JobNeeds {
   lines: {
@@ -26,7 +26,7 @@ export async function jobNeeds(
   ctx: Ctx,
   dishes: readonly { menuItemId: string; qty: number }[],
 ): Promise<JobNeeds> {
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   const total = new Map<string, number>()
   const withoutRecipe: string[] = []
   for (const dish of dishes) {

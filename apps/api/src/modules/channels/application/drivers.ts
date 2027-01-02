@@ -3,6 +3,7 @@
  * the door is held by the driver until somebody counts it into their own till shift.
  */
 import type {
+  CourierJob,
   Delivery,
   DeliveryState,
   Driver,
@@ -25,6 +26,7 @@ import { sendTrackingLink } from '../../inbox/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { cashRounding, takePayment, useDrawer } from '../../payments/index.ts'
 import { documentState } from '../domain/rules.ts'
+import { jobOf, jobViews } from './couriers.ts'
 import { addFloat, ownOrDispatched } from './driver-work.ts'
 import { stableId } from './shared.ts'
 
@@ -121,6 +123,7 @@ function toDelivery(
   names: Map<string, string>,
   site: string,
   inCash: (fils: number) => number,
+  courier: CourierJob | null,
 ): Delivery {
   const state = (row?.state ?? 'waiting') as DeliveryState
   return {
@@ -140,6 +143,7 @@ function toDelivery(
     outAt: row?.outAt ?? null,
     deliveredAt: row?.deliveredAt ?? null,
     trackingUrl: row ? trackingUrl(site, row.trackingToken) : null,
+    courier,
     proofName: row?.proofName ?? null,
     proofFileId: row?.proofFileId ?? null,
   }
@@ -165,10 +169,18 @@ export async function board(ctx: Ctx) {
   const names = new Map(drivers.map((d) => [d.id, d.name]))
   const site = ctx.services.guestUrl()
   const inCash = await cashRounding(ctx)
+  const jobs = await jobViews(
+    ctx,
+    orders.map((o) => o.id),
+  )
   const deliveries = orders
-    .map((o) => toDelivery(o, byOrder.get(o.id), names, site, inCash))
-    // An order that was paid and closed without a driver was collected or served some other way.
-    .filter((d) => byOrder.has(d.orderId) || open.find((o) => o.id === d.orderId)?.status === 'open')
+    .map((o) => toDelivery(o, byOrder.get(o.id), names, site, inCash, jobs.get(o.id) ?? null))
+    // A paid order still waits for somebody while its food is here. Once it has left without a driver, it was
+    // collected or served some other way.
+    .filter((d) => {
+      const order = open.find((o) => o.id === d.orderId)
+      return byOrder.has(d.orderId) || order?.status === 'open' || order?.gone === false
+    })
     .filter((d) => all || (me !== null && d.driverId === me.id))
   const views = await driverViews(ctx, drivers, rows)
   return {
@@ -197,6 +209,7 @@ async function orderOf(ctx: Ctx, orderId: string): Promise<DeliveryOrder> {
 export async function assign(ctx: Ctx, orderId: string, driverId: string | null): Promise<void> {
   await ownBranch(ctx)
   await ctx.lock(`channels.delivery:${orderId}`)
+  if (await jobOf(ctx, orderId)) throw conflict('with_courier', 'A courier has this order. Cancel them first')
   const order = await orderOf(ctx, orderId)
   const row = await deliveryOf(ctx, orderId)
   if (row && (row.state === 'delivered' || row.state === 'out')) {
@@ -280,6 +293,7 @@ export async function setState(
 ): Promise<void> {
   await ownBranch(ctx)
   await ctx.lock(`channels.delivery:${orderId}`)
+  if (await jobOf(ctx, orderId)) throw conflict('with_courier', 'A courier has this order. Cancel them first')
   const row = await deliveryOf(ctx, orderId)
   if (!row?.driverId) throw invalid('delivery_no_driver', 'Give the order to a driver first')
   const me = driverOfUser(await driversOf(ctx), ctx)
@@ -533,12 +547,13 @@ export async function tracking(ctx: Ctx, token: string): Promise<Tracking> {
         .executeTakeFirst()
     : undefined
   const under = row.state === 'assigned' || row.state === 'out'
+  const courier = (await jobViews(ctx, [row.orderId])).get(row.orderId)
   return {
     restaurant: branch.name,
     orderNumber: row.orderNumber,
     state: row.state as DeliveryState,
-    driverName: under ? (driver?.name.split(' ')[0] ?? null) : null,
-    driverPhone: row.state === 'out' ? (driver?.phone ?? null) : null,
+    driverName: under ? (driver?.name.split(' ')[0] ?? courier?.riderName ?? null) : null,
+    driverPhone: row.state === 'out' ? (driver?.phone ?? courier?.riderPhone ?? null) : null,
     outAt: row.outAt,
     deliveredAt: row.deliveredAt,
   }

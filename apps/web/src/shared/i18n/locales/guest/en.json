@@ -289,5 +289,6 @@
   "error.guest_unknown": "Confirm your mobile number first.",
   "error.offers_off": "Offers are not available here.",
   "diet.halal": "Halal",
+  "substitute_contains": "Made with a substitute today. It also contains: {list}",
   "menu_language": "Menu language"
 }
