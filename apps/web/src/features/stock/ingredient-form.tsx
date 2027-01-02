@@ -54,6 +54,8 @@ export function IngredientForm({
     storage: ingredient?.storage ?? ('ambient' as Ingredient['storage']),
     shelfLifeDays: ingredient?.shelfLifeDays ? String(ingredient.shelfLifeDays) : '',
     bottleQty: ingredient?.bottleQty ?? null,
+    bottleFullG: ingredient?.bottleFullG ?? null,
+    bottleTareG: ingredient?.bottleTareG ?? null,
     plasticItem: ingredient?.plasticItem ?? null,
     recycled: ingredient?.recycled ?? false,
     containsPork: ingredient?.containsPork ?? false,
@@ -240,6 +242,20 @@ export function IngredientForm({
             units={units(measure)}
             onChange={(bottleQty) => set({ bottleQty })}
           />
+        )}
+        {form.category === 'alcohol' && form.bottleQty !== null && (
+          <div className="grid grid-cols-2 gap-3">
+            {(['bottleFullG', 'bottleTareG'] as const).map((key) => (
+              <TextField
+                key={key}
+                label={t(`ingredient.${key}`)}
+                inputMode="numeric"
+                dir="ltr"
+                value={form[key] ?? ''}
+                onChange={(e) => set({ [key]: Number(e.target.value.replace(/\D/g, '')) || null })}
+              />
+            ))}
+          </div>
         )}
         {form.category === 'packaging' && (
           <>

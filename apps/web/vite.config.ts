@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { loadEnv } from '../../scripts/load-env.ts'
+import { forOldPhones } from './src/shared/lib/old-css.ts'
 
 loadEnv()
 
@@ -19,6 +20,19 @@ const guestPages: Plugin = {
       if (/^\/(t|order|receipt|bill)\/|^\/kiosk(\?|$)/.test(request.url ?? '')) request.url = '/guest.html'
       next()
     })
+  },
+}
+
+/** The phone at the table may be old: its stylesheet is written so that such a browser reads it too. */
+const oldPhones: Plugin = {
+  name: 'old-phones',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (file.type === 'asset' && /(^|\/)guest-[^/]*\.css$/.test(file.fileName)) {
+        file.source = forOldPhones(String(file.source))
+      }
+    }
   },
 }
 
@@ -45,11 +59,13 @@ const packed: Plugin = {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), guestPages, packed],
+  plugins: [react(), tailwindcss(), guestPages, oldPhones, packed],
   resolve: { alias: { '@': new URL('./src', import.meta.url).pathname } },
   server: { port, strictPort: true, proxy: { '/api': { target: api, ws: true } } },
   build: {
-    target: 'es2022',
+    // Old phones at the table: Chrome 90 and iOS 15.4. Newer syntax is rewritten for them.
+    target: ['es2020', 'chrome90', 'safari15.4'],
+    cssTarget: ['chrome90', 'safari15.4'],
     chunkSizeWarningLimit: 700,
     // Guests get their own entry: a phone on mobile data must not load the whole back office to read a menu.
     rollupOptions: {

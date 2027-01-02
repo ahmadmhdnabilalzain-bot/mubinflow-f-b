@@ -24,6 +24,7 @@ import {
 } from '../../catalog/index.ts'
 import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
+import { bringAllergensUpToDate } from './allergens.ts'
 import { soldItems } from './kitchen.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
@@ -317,7 +318,7 @@ export async function confirmAllergies(
   known: readonly Allergen[],
   yes: boolean,
 ): Promise<void> {
-  const open = lines
+  const open = (await bringAllergensUpToDate(ctx, lines))
     .map((line) => ({
       line,
       found: (line.allergens as Allergen[]).filter((a) => known.includes(a)),

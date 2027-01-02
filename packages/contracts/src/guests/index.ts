@@ -548,6 +548,47 @@ export type MergePreview = z.infer<typeof MergePreview>
 
 const Search = z.object({ q: z.string().trim().max(80).default('') })
 
+/* Coffee and meal plans: a month at a time, each month a prepaid pass. */
+
+export const MealPlanInput = z.object({
+  name: Name,
+  nameAr: optional(120),
+  priceFils: z.int().min(100).max(10_000_000),
+  /** How many times a month it can be used. */
+  uses: z.int().min(1).max(1000),
+  menuItemIds: z.array(Id).min(1).max(200),
+  active: z.boolean().default(true),
+})
+export const MealPlan = MealPlanInput.extend({ id: Id })
+export type MealPlan = z.infer<typeof MealPlan>
+
+export const SubscriptionStatus = z.enum(['active', 'paused', 'ended'])
+export const GuestSubscription = z.object({
+  id: Id,
+  /** The secret part of the guest's own link. */
+  token: z.string(),
+  guestName: z.string(),
+  plan: z.string(),
+  planAr: z.string().nullable(),
+  priceFils: z.int(),
+  status: SubscriptionStatus,
+  periodEnd: IsoDate,
+  usesLeft: z.int(),
+  /** The next month can be paid now. */
+  due: z.boolean(),
+})
+export type GuestSubscription = z.infer<typeof GuestSubscription>
+export const MySubscription = z.object({
+  venue: z.string(),
+  name: z.string(),
+  plan: z.string(),
+  planAr: z.string().nullable(),
+  status: SubscriptionStatus,
+  periodEnd: IsoDate,
+  usesLeft: z.int(),
+})
+export type MySubscription = z.infer<typeof MySubscription>
+
 export const guestsApi = {
   list: endpoint({
     method: 'GET',
@@ -1030,6 +1071,60 @@ export const guestsApi = {
     access: 'public',
     limit: { max: 40, minutes: 60 },
     params: z.object({ token: short(60) }),
+    response: Ok,
+  }),
+  mealPlans: endpoint({
+    method: 'GET',
+    path: '/guests/meal-plans',
+    summary: 'Coffee and meal plans on offer',
+    access: 'payments.take',
+    response: z.array(MealPlan),
+  }),
+  saveMealPlan: endpoint({
+    method: 'PUT',
+    path: '/guests/meal-plans/:id',
+    summary: 'Add or change a coffee or meal plan',
+    access: 'guests.credit',
+    // A plan is sold in every branch.
+    wholeCompany: true,
+    params: IdParams,
+    body: MealPlanInput,
+    response: Ok,
+  }),
+  subscriptions: endpoint({
+    method: 'GET',
+    path: '/guests/subscriptions',
+    summary: 'Who subscribes, and what is due',
+    access: 'payments.take',
+    response: z.array(GuestSubscription),
+  }),
+  setSubscription: endpoint({
+    method: 'POST',
+    path: '/guests/subscriptions/:id',
+    summary: 'Pause, resume or end a subscription',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ action: z.enum(['pause', 'resume', 'end']) }),
+    response: Ok,
+  }),
+  mySubscription: endpoint({
+    method: 'GET',
+    path: '/guest/meal-plan/:token',
+    summary: 'A guest looks at their own subscription',
+    access: 'public',
+    limit: { max: 60, minutes: 60 },
+    params: z.object({ token: short(60) }),
+    response: MySubscription,
+  }),
+  changeSubscription: endpoint({
+    method: 'POST',
+    path: '/guest/meal-plan/:token',
+    summary: 'A guest pauses, resumes or ends it',
+    access: 'public',
+    limit: { max: 20, minutes: 60 },
+    params: z.object({ token: short(60) }),
+    body: z.object({ action: z.enum(['pause', 'resume', 'end']) }),
     response: Ok,
   }),
 }

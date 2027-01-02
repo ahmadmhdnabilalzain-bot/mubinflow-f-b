@@ -9,7 +9,7 @@ async function cards(ctx: Ctx, id?: string): Promise<QrCard[]> {
   let query = ctx.tx
     .selectFrom('floor.diningTable as t')
     .innerJoin('floor.area as a', 'a.id', 't.areaId')
-    .select(['t.id', 't.name', 't.qrToken', 'a.name as areaName', 'a.nameAr as areaNameAr'])
+    .select(['t.id', 't.name', 't.kind', 't.qrToken', 'a.name as areaName', 'a.nameAr as areaNameAr'])
     .where('t.branchId', '=', ctx.branch)
     .where('t.archivedAt', 'is', null)
     .orderBy('a.position')
@@ -20,6 +20,7 @@ async function cards(ctx: Ctx, id?: string): Promise<QrCard[]> {
   return rows.map((r) => ({
     tableId: r.id,
     name: r.name,
+    kind: r.kind as QrCard['kind'],
     areaName: r.areaName,
     areaNameAr: r.areaNameAr,
     url: `${ctx.services.guestUrl()}/t/${r.qrToken}`,
