@@ -545,6 +545,90 @@ describe('payroll', () => {
   })
 })
 
+describe('tips and service charge shared by hours', () => {
+  const sale = (company: TestCompany, day: string, serviceChargeFils: number) =>
+    t.as(company, (ctx) =>
+      noteSale(ctx, {
+        id: newId(),
+        branchId: company.branchId,
+        staffId: null,
+        businessDay: day,
+        totals: { netFils: serviceChargeFils * 10, serviceChargeFils },
+        payments: [],
+      } as unknown as Parameters<typeof noteSale>[1]),
+    )
+  const worked = (company: TestCompany, staffId: string, day: string, from = '09:00', to = '17:00') =>
+    company.owner.call(peopleApi.correctAttendance, {
+      body: { staffId, day, from, to, reason: 'Paper sheet' },
+    })
+  const service = (draft: {
+    lines: { staffId: string; earnings: { kind: string; amountFils: number }[] }[]
+  }) =>
+    Object.fromEntries(
+      draft.lines.map((l) => [
+        l.staffId,
+        l.earnings.find((i) => i.kind === 'service_charge')?.amountFils ?? 0,
+      ]),
+    )
+  const prepare = (company: TestCompany, month: string) =>
+    company.owner.call(peopleApi.preparePayroll, { body: { month } })
+  const approve = (company: TestCompany, draft: { id: string; netFils: number }) =>
+    company.owner.call(peopleApi.approvePayroll, {
+      params: { id: draft.id },
+      body: { netFils: draft.netFils },
+    })
+
+  it('follows hours until the month is locked, then counts late ones in the next', async () => {
+    t.clock.set('2027-06-01T05:00:00Z')
+    const company = await t.company()
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { serviceChargeShareBp: 10_000, shareBy: 'hours' },
+    })
+    const { user } = await company.owner.call(identityApi.me)
+    /** Months pass in this test, and a sign-in does not last that long. */
+    const signInAgain = async () => {
+      const login = await t.anonymous().call(identityApi.login, {
+        body: { email: user.email ?? '', password: 'correct horse battery' },
+      })
+      if (login.next !== 'done') throw new Error('Sign-in did not finish')
+      company.owner = new Client(t.app, { token: login.token, branchId: company.branchId })
+    }
+    const amal = await hire(company, { name: 'Amal', job: 'waiter' })
+    const bea = await hire(company, { name: 'Bea', job: 'waiter' })
+    t.clock.set('2027-06-30T20:00:00Z')
+    await worked(company, amal, '2027-06-07')
+    await worked(company, bea, '2027-06-07')
+    await sale(company, '2027-06-07', 10_000)
+    const first = await prepare(company, '2027-06')
+    expect(service(first)).toEqual({ [amal]: 5_000, [bea]: 5_000 })
+
+    // Another day of Bea reaches us while June is still a draft: the split moves, the total does not.
+    await worked(company, bea, '2027-06-08')
+    await expect(approve(company, first)).rejects.toMatchObject({ code: 'payroll_changed' })
+    const again = await prepare(company, '2027-06')
+    expect(service(again)).toEqual({ [amal]: 3_333, [bea]: 6_667 })
+    await approve(company, again)
+
+    // One more June day arrives after the lock: it weighs in July's sharing, nothing is taken back.
+    t.clock.set('2027-07-30T20:00:00Z')
+    await signInAgain()
+    await worked(company, amal, '2027-06-09')
+    await worked(company, amal, '2027-07-05')
+    await worked(company, bea, '2027-07-05')
+    await sale(company, '2027-07-05', 9_000)
+    const july = await prepare(company, '2027-07')
+    expect(service(july)).toEqual({ [amal]: 6_000, [bea]: 3_000 })
+    await approve(company, july)
+
+    t.clock.set('2027-08-30T20:00:00Z')
+    await signInAgain()
+    await worked(company, amal, '2027-08-02')
+    await worked(company, bea, '2027-08-02')
+    await sale(company, '2027-08-02', 8_000)
+    expect(service(await prepare(company, '2027-08'))).toEqual({ [amal]: 4_000, [bea]: 4_000 })
+  })
+})
+
 describe('sales per person and checklists', () => {
   it('counts a sale once and takes a credit note off', async () => {
     t.clock.set('2027-06-07T08:00:00Z')

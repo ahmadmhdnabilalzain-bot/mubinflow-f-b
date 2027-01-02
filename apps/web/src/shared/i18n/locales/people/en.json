@@ -608,5 +608,5 @@
   "validation.time": "Enter a time.",
   "staff.nothing": "Nothing right now.",
   "leave.dates": "Dates",
-  "paywarn.late_hours": "Hours or leave for {{month}} changed after it was approved ({{hours}}). Any difference in pay is in this month."
+  "paywarn.late_hours": "Hours or leave for {{month}} changed after it was approved ({{hours}}). Any difference in pay is in this month, and these hours count in this month’s sharing of tips and service charge."
 }
