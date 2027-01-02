@@ -49,13 +49,30 @@ await runAs(app.services, { companyId, branchId, actor: SYSTEM_ACTOR }, async (c
       payments: [{ paymentId: ctx.newId(), method: 'cash', amountFils: 2_500, tipFils: 0 }],
     })
   }
-  if (what === 'complaint') {
+  // A regular who has stayed away, as the morning's look would note them.
+  if (what === 'missing') {
     await ctx.tx
-      .updateTable('guests.feedback')
-      .set({ askAt: new Date(ctx.now.getTime() - 60_000).toISOString() })
-      .where('askOk', '=', true)
+      .insertInto('guests.slip')
+      .values({
+        id: ctx.newId(),
+        companyId,
+        guestId,
+        lastVisit: '2026-10-01',
+        detectedOn: '2026-11-01',
+        daysSince: 31,
+        usualDays: 7,
+      })
       .execute()
-    await followUpComplaints(ctx)
+  }
+  if (what === 'complaint' || what === 'asked') {
+    if (what === 'complaint') {
+      await ctx.tx
+        .updateTable('guests.feedback')
+        .set({ askAt: new Date(ctx.now.getTime() - 60_000).toISOString() })
+        .where('askOk', '=', true)
+        .execute()
+      await followUpComplaints(ctx)
+    }
     // The link only exists in the message to the guest, which the running server writes a moment later.
     const asked = await ctx.tx
       .selectFrom('platform.event')

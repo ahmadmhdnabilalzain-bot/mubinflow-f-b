@@ -66,6 +66,7 @@ import { countAudience, listSegments, narrowTo, saveSegment } from '../applicati
 import * as subscriptions from '../application/subscriptions.ts'
 import { exportGuests, importGuests } from '../application/transfer.ts'
 import { balance, issue, listValue } from '../application/value.ts'
+import { askWhy, whyFigures, writeWhy } from '../application/why-left.ts'
 
 const ok = { ok: true as const }
 
@@ -194,6 +195,15 @@ export function guestsRoutes(implement: Implement): void {
     await withdrawPromise(ctx, params.id, body.reason)
     return ok
   })
+  implement(complaintsApi.askWhy, async (ctx, { params }) => {
+    await askWhy(ctx, params.id)
+    return ok
+  })
+  implement(complaintsApi.writeWhy, async (ctx, { params, body }) => {
+    await writeWhy(ctx, params.id, body)
+    return ok
+  })
+  implement(complaintsApi.whyFigures, (ctx) => whyFigures(ctx))
   implement(complaintsApi.people, (ctx) => complaintPeople(ctx))
   implement(complaintsApi.figures, (ctx) => complaintFigures(ctx))
   implement(complaintsApi.settings, (ctx) => complaintSettings(ctx))

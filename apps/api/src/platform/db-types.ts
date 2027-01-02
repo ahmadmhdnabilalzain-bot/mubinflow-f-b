@@ -2082,6 +2082,12 @@ export interface GuestsSlip {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  askedAt: string | null
+  questionHash: string | null
+  why: 'price' | 'food' | 'service' | 'waiting' | 'moved' | 'elsewhere' | 'busy' | 'other' | null
+  whyComment: string | null
+  whyAt: string | null
+  whyBy: string | null
 }
 
 export interface GuestsSubscription {

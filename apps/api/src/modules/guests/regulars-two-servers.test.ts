@@ -95,3 +95,31 @@ describe('the promise book with a server in the venue', () => {
     }
   }, 60_000)
 })
+
+describe('why a regular left, with a server in the venue', () => {
+  it('is written down at the venue while the line is down and counted in the cloud', async () => {
+    const guest = await add(cloud, 'Omar', '0501230103')
+    const slip = crypto.randomUUID()
+    await servers.cloud.as(servers.company, (ctx) =>
+      ctx.tx
+        .insertInto('guests.slip')
+        .values({
+          id: slip,
+          companyId: ctx.companyId,
+          guestId: guest.id,
+          lastVisit: '2026-11-01',
+          detectedOn: '2027-01-01',
+          daysSince: 61,
+          usualDays: 7,
+        })
+        .execute(),
+    )
+    await servers.settled()
+    await servers.unplug()
+    await till.call(complaintsApi.writeWhy, { params: { id: slip }, body: { why: 'moved' } })
+    await reconnect()
+    for (const who of [cloud, till]) {
+      expect((await who.call(complaintsApi.whyFigures)).reasons).toEqual([{ reason: 'moved', count: 1 }])
+    }
+  }, 60_000)
+})

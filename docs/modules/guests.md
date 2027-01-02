@@ -53,6 +53,13 @@ on the way and, of those whose weeks ended in the last twelve weeks, how many ca
 visit to those who have not come, as an ordinary campaign, so consent, hours, limits and results are the campaigns'.
 Imported guests are left out. A guest only known by bills from now on counts as new, even if they came before.
 
+## Why they left
+
+On the missing-regulars page a guest who agreed to messages can be sent one question (`why_left`, `/ask/<token>`), at
+most once in half a year; staff can write the answer down after a call instead. Reasons are one of eight and counted for
+twelve months, once per silence; the first answer of the guest stands. No offer goes with the question: winning back is
+the follow-up's and the campaigns' work.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.

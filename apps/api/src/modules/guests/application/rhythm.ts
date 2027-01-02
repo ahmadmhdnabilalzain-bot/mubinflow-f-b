@@ -14,6 +14,7 @@ import { catchUpHabits, pausesBetween, rhythmSettings } from './habits.ts'
 import { phonesOf } from './profiles.ts'
 import { owedTo } from './promises.ts'
 import { liveGuests, usualOf } from './queries.ts'
+import { askable } from './why-left.ts'
 
 /** More than this in one day and the manager gets one summary instead of a pile of alerts. */
 const ALERTS_ONE_BY_ONE = 5
@@ -132,6 +133,9 @@ export async function listSlipping(
       's.actionAt',
       's.actionBy',
       's.returnedOn',
+      's.askedAt',
+      's.why',
+      's.whyComment',
       'h.monthlyFils',
       'h.favourites',
     ])
@@ -163,6 +167,7 @@ export async function listSlipping(
         ).map((r) => r.guestId)
       : [],
   )
+  const may = await askable(ctx, ids)
   const items: SlippingGuest[] = []
   for (const row of rows) {
     const consent = currentConsent(await consentHistory(ctx, row.guestId))
@@ -190,6 +195,10 @@ export async function listSlipping(
       actionAt: row.actionAt,
       actionBy: row.actionBy,
       returnedOn: row.returnedOn,
+      canAsk: may.has(row.guestId) && row.why === null && row.returnedOn === null,
+      askedAt: row.askedAt,
+      why: row.why as SlippingGuest['why'],
+      whyComment: row.whyComment,
     })
   }
   // Of the missing regulars of the last three months: how many were contacted, and how many came back.

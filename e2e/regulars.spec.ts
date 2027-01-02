@@ -148,3 +148,29 @@ test('the first weeks read well in Arabic on a phone', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'نور' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('a missing regular is asked why, answers, and the reasons are counted', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const guest = await api(page.request, guestsApi.create, { body: { name: 'Omar', phones: ['0504445566'] } })
+  await api(page.request, guestsApi.setMarketing, {
+    params: { id: guest.id },
+    body: { channels: ['whatsapp'] },
+  })
+  daysPass('missing', company, guest.id)
+  await page.goto('/guests/slipping')
+  await page.getByRole('button', { name: 'Ask why' }).click()
+  await expect(page.getByText(/Asked why on/)).toBeVisible()
+  await expectGoodPage(page)
+
+  const token = daysPass('asked', company)
+  const phone = await (await browser.newContext({ viewport: PHONE, locale: 'en-AE' })).newPage()
+  await phone.goto(`/ask/${token}`)
+  await expect(phone.getByRole('heading', { name: 'What kept you away?' })).toBeVisible()
+  await expectGoodPage(phone)
+  await phone.getByRole('button', { name: 'Waiting too long' }).click()
+  await expect(phone.getByRole('heading', { name: 'Thank you' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('Reason: Waiting too long')).toBeVisible()
+  await expect(page.getByText('1 of 1 asked in twelve months gave a reason')).toBeVisible()
+})

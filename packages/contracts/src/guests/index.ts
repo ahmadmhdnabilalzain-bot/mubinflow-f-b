@@ -16,6 +16,7 @@ import {
 } from '../shared/fields.ts'
 import { Allergen, FoodTag } from '../shared/food.ts'
 import { WalletLinks } from '../shared/wallet.ts'
+import { WhyReason } from './complaints.ts'
 import { OwedPromise } from './promises.ts'
 
 /** Public contract of the guests module: endpoints, schemas and types. */
@@ -300,6 +301,11 @@ export const SlippingGuest = z.object({
   actionAt: IsoDateTime.nullable(),
   actionBy: z.string().nullable(),
   returnedOn: IsoDate.nullable(),
+  /** They agreed to messages and were not asked in the last half year. */
+  canAsk: z.boolean(),
+  askedAt: IsoDateTime.nullable(),
+  why: WhyReason.nullable(),
+  whyComment: z.string().nullable(),
 })
 export type SlippingGuest = z.infer<typeof SlippingGuest>
 
