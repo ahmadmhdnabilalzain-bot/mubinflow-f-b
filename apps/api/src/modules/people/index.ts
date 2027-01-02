@@ -10,6 +10,7 @@ import {
 import { peopleRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from people. */
+export { underAlcoholAge } from './application/age.ts'
 export { holidaysOf } from './application/common.ts'
 export { takeBackImportedStaff } from './application/import.ts'
 export { addPay, listStaff, saveStaff } from './application/staff.ts'

@@ -354,6 +354,7 @@
   "errors.serve_not_licensed": "لا يملك هذا الفرع ترخيصاً لذلك",
   "errors.serve_licence_expired": "انتهى الترخيص",
   "errors.serve_outside_hours": "خارج الساعات المرخصة",
+  "errors.serve_underage_staff": "يجب أن يقدّم المشروبات الكحولية شخص عمره 21 عاماً أو أكثر",
   "errors.serve_dry_day": "لا يُقدَّم اليوم",
   "errors.serve_not_in_delivery": "لا يُقدَّم خارج المنشأة",
   "errors.check_changed": "قُسمت الفاتورة مجدداً. راجعها مرة أخرى",

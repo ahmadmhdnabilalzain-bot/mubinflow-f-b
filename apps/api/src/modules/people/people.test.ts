@@ -62,6 +62,17 @@ const events = (company: TestCompany, type: string) =>
   )
 
 describe('staff files', () => {
+  it('refuses to take on anybody under 15', async () => {
+    const company = await t.company()
+    const hired = (birthDate: string) =>
+      company.owner.call(peopleApi.saveStaff, {
+        params: { id: newId() },
+        body: staffInput(company.branchId, { birthDate, startDate: '2027-01-01' }),
+      })
+    await expect(hired('2012-06-01')).rejects.toMatchObject({ code: 'too_young' })
+    await hired('2011-12-31')
+  })
+
   it('keeps pay and document numbers to those allowed, and logs every opening', async () => {
     t.clock.set('2027-01-04T08:00:00Z')
     const company = await t.company()

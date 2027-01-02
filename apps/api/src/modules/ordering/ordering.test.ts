@@ -5,7 +5,9 @@ import {
   type OrderGuest,
   type OrderLineRequest,
   orderingApi,
+  peopleApi,
 } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -743,6 +745,43 @@ describe('alcohol by the law', () => {
         t.as(dry, (ctx) => placeGuestOrder(ctx, { tableId: theirTables.T2, lines: [line] })),
       ).rejects.toMatchObject(refused)
     }
+  })
+
+  it('is not served by somebody under 21 in Abu Dhabi', async () => {
+    const young = await t.person(company, 'waiter', { name: 'Young' })
+    await company.owner.call(peopleApi.saveStaff, {
+      params: { id: newId() },
+      body: {
+        name: 'Young',
+        job: 'waiter',
+        userId: young.userId,
+        homeBranchId: company.branchId,
+        branchIds: [company.branchId],
+        startDate: '2026-01-01',
+        birthDate: '2007-06-01',
+      },
+    })
+    const emirate = (code: 'AUH' | 'DXB') =>
+      t.as(company, (ctx) =>
+        ctx.tx
+          .updateTable('identity.branch')
+          .set({ emirate: code })
+          .where('id', '=', company.branchId)
+          .execute(),
+      )
+    const [before] = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('identity.branch').select('emirate').where('id', '=', company.branchId).execute(),
+    )
+    const order = await open([tables.T1])
+    // Elsewhere the rota warns; only Abu Dhabi refuses the sale.
+    await add(order.id, mojito(), young, false)
+    await emirate('AUH')
+    await expect(add(order.id, mojito(), young, false)).rejects.toMatchObject({
+      code: 'serve_underage_staff',
+    })
+    await add(order.id, [item(menu.items.latte)], young, false)
+    await add(order.id, mojito(), waiter, false)
+    await emirate(before?.emirate as 'DXB')
   })
 
   it('stays at the table', async () => {

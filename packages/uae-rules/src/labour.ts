@@ -12,6 +12,9 @@ export interface LabourRules extends Dated {
   ramadanReductionMinutes: number
   breakAfterMinutes: number
   breakMinutes: number
+  /** Most working time in any three weeks, and most overtime in a day. */
+  threeWeekMinutes: number
+  maxOvertimeMinutes: number
   /** Rates are of the basic hourly wage: 12500 = 125%. */
   overtimeRateBp: BasisPoints
   nightOvertimeRateBp: BasisPoints
@@ -50,6 +53,8 @@ export const LABOUR_RULES: readonly LabourRules[] = [
     ramadanReductionMinutes: 120,
     breakAfterMinutes: 5 * 60,
     breakMinutes: 60,
+    threeWeekMinutes: 144 * 60,
+    maxOvertimeMinutes: 120,
     overtimeRateBp: 12_500,
     nightOvertimeRateBp: 15_000,
     nightFrom: '22:00',
@@ -106,6 +111,9 @@ export const JUVENILE = {
   source: 'Federal Decree-Law 33/2021 (docs/research/02, 1.3)',
   confidence: 'official',
 } as const
+
+/** Jobs that sell, serve or handle drink. Which jobs those are is a reading of the words, not a list in the circular. */
+export const ALCOHOL_JOBS = ['bartender', 'waiter', 'cashier', 'store_keeper', 'supervisor'] as const
 
 /** Under-21s may not sell, serve or handle alcohol. */
 export const ALCOHOL_SERVICE_AGE = {

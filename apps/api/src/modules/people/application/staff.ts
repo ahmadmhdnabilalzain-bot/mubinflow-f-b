@@ -12,13 +12,14 @@ import type {
 } from '@mubinflow/contracts'
 import { StaffInput } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
-import { emiratiRules } from '@mubinflow/uae-rules'
+import { emiratiRules, JUVENILE } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import { listBranches, listNames } from '../../identity/index.ts'
 import { readDate, readDirhams, readJob } from '../domain/import.ts'
+import { ageOn } from '../domain/time.ts'
 import { toStaff } from '../infrastructure/mappers.ts'
 import {
   allStaff,
@@ -116,6 +117,9 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
       .where('id', '<>', id)
       .executeTakeFirst()
     if (taken) throw conflict('account_taken', 'This sign-in already belongs to another staff file')
+  }
+  if (input.birthDate && ageOn(input.birthDate, input.startDate) < JUVENILE.minAge) {
+    throw invalid('too_young', 'Nobody under 15 may be employed', { age: JUVENILE.minAge })
   }
   const values = {
     userId: input.userId ?? null,

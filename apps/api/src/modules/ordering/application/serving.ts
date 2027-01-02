@@ -3,6 +3,8 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict } from '../../../platform/errors.ts'
 import { alcoholOnlyInLicensedArea, mayServe } from '../../compliance/index.ts'
 import { tablesOutsideLicence } from '../../floor/index.ts'
+import { getBranch } from '../../identity/index.ts'
+import { underAlcoholAge } from '../../people/index.ts'
 import { tableIdsOf } from './shared.ts'
 import type { OrderRow } from './state.ts'
 
@@ -36,6 +38,10 @@ export async function checkServing(
     const at = order.dueAt ? new Date(Math.max(Date.parse(order.dueAt), ctx.now.getTime())) : ctx.now
     const { allowed, reason } = await mayServe(ctx, { kind, at, channel: channel as Channel })
     if (!allowed && reason) throw conflict(`serve_${reason}`, WHY[reason], { kind, names })
+    // Abu Dhabi: nobody under 21 sells, serves or handles it. Guests ordering by themselves have no staff file.
+    if (kind === 'alcohol' && (await getBranch(ctx)).emirate === 'AUH' && (await underAlcoholAge(ctx))) {
+      throw conflict('serve_underage_staff', 'Someone aged 21 or over has to serve alcohol', { kind, names })
+    }
     if (kind === 'alcohol') await checkArea(ctx, await tableIdsOf(ctx, order.id), lines)
   }
 }

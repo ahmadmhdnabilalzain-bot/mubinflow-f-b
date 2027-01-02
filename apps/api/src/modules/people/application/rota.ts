@@ -85,7 +85,7 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
   const staff = everyone.filter(
     (s) => s.branchIds.includes(ctx.branch) && s.startDate <= end && (!s.endDate || s.endDate >= week),
   )
-  const surrounding = await shiftsBetween(ctx, addDays(week, -6), end)
+  const surrounding = await shiftsBetween(ctx, addDays(week, -20), end)
   const here = surrounding.filter((s) => s.branchId === ctx.branch && s.day >= week)
   const leave = await approvedLeave(ctx)
   const leaveDays = staff.flatMap((s) =>
@@ -121,7 +121,7 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
     .where('expiresOn', 'is not', null)
     .orderBy('expiresOn')
     .execute()
-  const cal = await calendar(ctx, addDays(week, -6), end)
+  const cal = await calendar(ctx, addDays(week, -20), end)
   const warnings = rotaWarnings(
     week,
     staff.map((s) => ({
@@ -134,6 +134,7 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
       job: s.job,
       // The card that lasts longest is the one in force.
       healthCardExpiresOn: cards.findLast((c) => c.staffId === s.id)?.expiresOn ?? null,
+      restDay: s.restDay,
     })),
     surrounding.map(ruleShape),
     {
@@ -141,6 +142,8 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
       isRamadan: cal.isRamadan,
       onLeave: (id, day) => leaveDays.some((l) => l.staffId === id && l.day === day),
       alcoholBranch: branch.alcoholLicensed,
+      abuDhabi: branch.emirate === 'AUH',
+      holidays: new Set(cal.holidays.keys()),
     },
   )
   const needs = await ctx.tx

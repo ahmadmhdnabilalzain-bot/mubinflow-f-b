@@ -418,6 +418,7 @@
   "errors.serve_not_licensed": "The branch has no licence for the alcohol or shisha on this order. Licences are set under Branches.",
   "errors.serve_licence_expired": "The licence for the alcohol or shisha on this order has run out. Add the new one under Licences.",
   "errors.serve_outside_hours": "The alcohol or shisha on this order may not be sold at this hour.",
+  "errors.serve_underage_staff": "Someone aged 21 or over has to serve alcohol.",
   "errors.serve_dry_day": "No alcohol may be sold today.",
   "errors.serve_not_in_delivery": "Alcohol and shisha may only be sold at the table, not taken away or delivered.",
   "errors.sold_out": "This has run out.",

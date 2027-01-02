@@ -8,16 +8,29 @@ import type {
   peopleApi,
 } from '@mubinflow/contracts'
 import { addDays, businessDay, localDate } from '@mubinflow/core'
+import { labourRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch, listBranches } from '../../identity/index.ts'
 import { allowedNext, distanceMetres, workOfDay } from '../domain/attendance.ts'
-import { datesBetween, instant, minuteOfDay, monthEnd, monthStart, span, toHhmm } from '../domain/time.ts'
+import { clockedIssues } from '../domain/hours.ts'
+import {
+  ageOn,
+  datesBetween,
+  instant,
+  minuteOfDay,
+  monthEnd,
+  monthStart,
+  span,
+  toHhmm,
+  weekday,
+} from '../domain/time.ts'
 import { type StaffRow, toPerson } from '../infrastructure/mappers.ts'
 import {
   allStaff,
   approvedLeave,
+  calendar,
   findStaff,
   myStaff,
   type PunchRow,
@@ -203,7 +216,21 @@ export async function attendanceRows(
 ): Promise<AttendanceRow[]> {
   const today = localDate(ctx.now)
   // A day may start in one branch and end in another, so all of a person's punches are read together.
-  const all = await punches(ctx, { from, to })
+  // Three weeks before the range are read too: the law limits the hours of any three weeks.
+  const earlier = addDays(from, -20)
+  const read = await punches(ctx, { from: earlier, to })
+  const all = read.filter((p) => p.day >= from)
+  const cal = await calendar(ctx, earlier, to)
+  const minutes = new Map<string, number>()
+  const byDay = new Map<string, PunchRow[]>()
+  for (const p of read) {
+    if (p.voided) continue
+    const key = `${p.staffId}/${p.day}`
+    byDay.set(key, [...(byDay.get(key) ?? []), p])
+  }
+  for (const [key, list] of byDay) minutes.set(key, workOfDay(list[0]?.day as string, list).workedMinutes)
+  const threeWeeks = (staffId: string, day: string) =>
+    datesBetween(addDays(day, -20), day).reduce((sum, d) => sum + (minutes.get(`${staffId}/${d}`) ?? 0), 0)
   // A draft rota commits nobody: only published shifts make someone late or absent.
   const shifts = (await shiftsOf(ctx, from, to)).filter(
     (s) => s.publishedAt && (!branchId || s.branchId === branchId),
@@ -233,7 +260,19 @@ export async function attendanceRows(
         const passed = day < today || (day === today && minuteOfDay(day, ctx.now) > start + lateAfter)
         status = passed ? 'absent' : 'expected'
       }
+      const rules = labourRules(day)
+      const ramadan = cal.ramadan(day.slice(0, 4))
+      const usual = Math.min(person.dailyHours * 60, rules.dailyMinutes)
+      const issues = clockedIssues(work, {
+        rules,
+        normalMinutes:
+          ramadan && day >= ramadan.from && day <= ramadan.to ? usual - rules.ramadanReductionMinutes : usual,
+        threeWeekMinutes: threeWeeks(person.id, day),
+        age: person.birthDate ? ageOn(person.birthDate, day) : null,
+        restDayOrHoliday: weekday(day) === person.restDay || cal.holidays.has(day),
+      })
       rows.push({
+        ...(issues.length ? { issues } : {}),
         staffId: person.id,
         name: person.name,
         nameAr: person.nameAr,

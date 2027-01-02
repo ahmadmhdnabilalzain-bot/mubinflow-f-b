@@ -202,6 +202,9 @@ export const WARNING_CODES = [
   'alcohol_age',
   'no_break',
   'not_employed',
+  'over_3_weeks',
+  'overtime_limit',
+  'juvenile_day',
 ] as const
 export const RotaWarning = z.object({
   staffId: Id,
@@ -301,6 +304,19 @@ export const Punch = z.object({
   replaced: z.boolean(),
 })
 
+/** What the law says about the hours actually clocked. */
+export const ATTENDANCE_ISSUES = [
+  'break_missed',
+  'overtime_limit',
+  'over_3_weeks',
+  'juvenile_hours',
+  'juvenile_night',
+  'juvenile_overtime',
+  'juvenile_day',
+] as const
+export const AttendanceIssue = z.enum(ATTENDANCE_ISSUES)
+export type AttendanceIssue = z.infer<typeof AttendanceIssue>
+
 export const AttendanceRow = z.object({
   staffId: Id,
   name: z.string(),
@@ -311,6 +327,7 @@ export const AttendanceRow = z.object({
   workedMinutes: z.int(),
   breakMinutes: z.int(),
   lateMinutes: z.int(),
+  issues: z.array(AttendanceIssue).optional(),
   status: z.enum(['ok', 'working', 'late', 'missing_punch', 'absent', 'leave', 'expected']),
 })
 export type AttendanceRow = z.infer<typeof AttendanceRow>
