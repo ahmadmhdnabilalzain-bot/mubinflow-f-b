@@ -12,6 +12,7 @@ export {
   type AccountPayment,
   payFromAccount,
   type ReceivedMoney,
+  receiveForAccount,
   receivePayment,
 } from './application/from-account.ts'
 /** The only file other modules may import from payments. */

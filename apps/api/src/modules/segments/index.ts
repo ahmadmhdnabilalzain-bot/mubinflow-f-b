@@ -1,9 +1,12 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { guardMenuChanges } from '../catalog/index.ts'
+import { endSitting, warnSittings } from './application/buffet.ts'
+import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit } from './application/catering.ts'
 import { assertMenuOpen, recordSale } from './application/groups.ts'
 import { onRefund, sendPosting } from './application/hotel.ts'
 import { onCheckClosed } from './application/listeners.ts'
+import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
 guardMenuChanges(assertMenuOpen)
@@ -24,6 +27,13 @@ export const segmentsModule: AppModule = {
       recordSale(ctx, { ...n, netFils: -n.totals.netFils }),
     ),
     on('tax.credit_note_issued', 'segments.catering_credited', (ctx, note) => onEventCredit(ctx, note)),
+    on('payments.refunded', 'segments.refund_to_meal_plan', (ctx, refund) => onMealRefund(ctx, refund)),
+    on('ordering.lines_sent', 'segments.tickets_on_send', (ctx, e) => onOrderChanged(ctx, e.orderId)),
+    on('ordering.line_voided', 'segments.tickets_on_void', (ctx, e) => onOrderChanged(ctx, e.orderId)),
+    on('ordering.order_closed', 'segments.sitting_left', (ctx, e) => endSitting(ctx, e.orderId)),
+    on('ordering.order_cancelled', 'segments.sitting_cancelled', (ctx, e) => endSitting(ctx, e.orderId)),
     on('ordering.check_closed', 'segments.mark_paid', (ctx, event) => onCheckClosed(ctx, event)),
   ],
+  // On the server of the branch, so a venue warns its floor also when the line is down.
+  schedules: [{ name: 'segments.buffet_time', every: { minutes: 1 }, each: 'branch', run: warnSittings }],
 }

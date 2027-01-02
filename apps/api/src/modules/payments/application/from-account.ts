@@ -48,6 +48,39 @@ export async function payFromAccount(
   return { openFils: result.openFils, invoiceId: result.invoiceId, repeated: false }
 }
 
+/**
+ * Money for an account another module keeps, before or after anything was sold from it: a top-up of a prepaid plan
+ * (owed to the holder until used) or an employer paying its monthly bill (clears what it owed).
+ */
+export async function receiveForAccount(
+  ctx: Ctx,
+  input: {
+    paymentId: string
+    purpose: 'store_credit' | 'house_account'
+    method: 'cash' | 'card' | 'bank_transfer'
+    amountFils: number
+    referenceId: string
+    detail: string
+  },
+): Promise<void> {
+  await lockCheckMoney(ctx, input.paymentId)
+  const before = await findPayment(ctx, input.paymentId)
+  if (before) {
+    if (before.purpose !== input.purpose || before.amountFils !== input.amountFils) {
+      throw conflict('payment_reused', 'This payment number was used for something else')
+    }
+    return
+  }
+  const shift = input.method === 'cash' ? await requireShift(ctx) : await myShift(ctx)
+  await bookMoney(ctx, {
+    ...input,
+    tipFils: 0,
+    guestId: null,
+    staffId: ctx.actor.id,
+    shiftId: shift?.id ?? null,
+  })
+}
+
 export interface ReceivedMoney {
   paymentId: string
   method: Extract<PaymentMethod, 'cash' | 'card' | 'bank_transfer'>

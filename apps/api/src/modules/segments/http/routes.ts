@@ -1,10 +1,25 @@
-import { bakeryApi, cateringApi, groupsApi, hotelApi } from '@mubinflow/contracts'
+import {
+  bakeryApi,
+  buffetApi,
+  cafeApi,
+  canteenApi,
+  cateringApi,
+  groupsApi,
+  hotelApi,
+  packingApi,
+  popupApi,
+} from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import * as bakery from '../application/bakery.ts'
 import * as beach from '../application/beach.ts'
+import * as buffet from '../application/buffet.ts'
+import * as cafe from '../application/cafe.ts'
+import * as canteen from '../application/canteen.ts'
 import * as catering from '../application/catering.ts'
 import * as groups from '../application/groups.ts'
 import * as hotel from '../application/hotel.ts'
+import * as packing from '../application/packing.ts'
+import * as popup from '../application/popup.ts'
 
 export function segmentsRoutes(implement: Implement): void {
   implement(hotelApi.settings, (ctx) => hotel.hotelSettings(ctx))
@@ -62,4 +77,27 @@ export function segmentsRoutes(implement: Implement): void {
   implement(groupsApi.franchise, (ctx) => groups.listFranchise(ctx))
   implement(groupsApi.saveFranchise, (ctx, { body }) => groups.saveFranchise(ctx, body))
   implement(groupsApi.fees, (ctx, { query }) => groups.monthStatement(ctx, query.month))
+
+  implement(buffetApi.rules, (ctx) => buffet.buffetRules(ctx))
+  implement(buffetApi.saveRules, (ctx, { body }) => buffet.saveBuffetRules(ctx, body))
+  implement(buffetApi.sittings, (ctx) => buffet.listSittings(ctx))
+  implement(buffetApi.seat, (ctx, { params, body }) => buffet.seatParty(ctx, params.id, body))
+  implement(cafeApi.cups, (ctx) => cafe.listCups(ctx))
+  implement(cafeApi.nameOrder, (ctx, { params, body }) => cafe.nameOrder(ctx, params.id, body))
+  implement(cafeApi.made, (ctx, { params }) => cafe.cupMade(ctx, params.id))
+  implement(cafeApi.coffees, (ctx) => cafe.coffees(ctx))
+  implement(cafeApi.calibrate, (ctx, { params, body }) => cafe.calibrate(ctx, params.id, body))
+  implement(packingApi.bags, (ctx) => packing.listBags(ctx))
+  implement(packingApi.check, (ctx, { params, body }) => packing.checkLine(ctx, params.id, body))
+  implement(packingApi.rider, (ctx, { params, body }) => packing.riderWaiting(ctx, params.id, body))
+  implement(packingApi.setStatus, (ctx, { params, body }) => packing.setBagStatus(ctx, params.id, body))
+  implement(canteenApi.accounts, (ctx, { query }) => canteen.listAccounts(ctx, query.search))
+  implement(canteenApi.saveAccount, (ctx, { params, body }) => canteen.saveAccount(ctx, params.id, body))
+  implement(canteenApi.topUp, (ctx, { params, body }) => canteen.topUp(ctx, params.id, body))
+  implement(canteenApi.payMeal, (ctx, { params, body }) => canteen.payMeal(ctx, params.id, body))
+  implement(canteenApi.statements, (ctx, { query }) => canteen.statements(ctx, query.month))
+  implement(canteenApi.billPaid, (ctx, { body }) => canteen.billPaid(ctx, body))
+  implement(popupApi.list, (ctx) => popup.listPopups(ctx))
+  implement(popupApi.open, (ctx, { params, body }) => popup.openPopup(ctx, params.id, body))
+  implement(popupApi.close, (ctx, { params }) => popup.closePopup(ctx, params.id))
 }

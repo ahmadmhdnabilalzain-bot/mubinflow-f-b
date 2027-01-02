@@ -3023,6 +3023,45 @@ export interface ReservationsRules {
   rowNode: string | null
 }
 
+export interface SegmentsBag {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  orderNumber: number
+  channel: string
+  customer: string | null
+  status: Generated<'packing' | 'ready' | 'handed'>
+  lines: Json
+  rider: string | null
+  riderSince: string | null
+  createdAt: string
+  handedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsBuffetSitting {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  checkId: string
+  tables: string
+  adults: number
+  children: number
+  freeChildren: number
+  startedAt: string
+  endsAt: string
+  warnAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsCakeOrder {
   id: string
   companyId: string
@@ -3041,6 +3080,43 @@ export interface SegmentsCakeOrder {
   orderId: string | null
   checkId: string | null
   createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsCalibration {
+  id: string
+  companyId: string
+  branchId: string
+  ingredientId: string
+  qty: number
+  shots: number
+  at: string
+  byName: string
+  businessDay: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsCup {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  orderNumber: number
+  lineId: string
+  position: number
+  ofTotal: number
+  name: string | null
+  drink: string
+  drinkAr: string | null
+  options: string
+  note: string | null
+  createdAt: string
+  madeAt: string | null
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -3153,6 +3229,39 @@ export interface SegmentsInternalOrder {
   rowNode: string | null
 }
 
+export interface SegmentsMealAccount {
+  id: string
+  companyId: string
+  name: string
+  code: string
+  kind: 'prepaid' | 'company'
+  payer: string | null
+  dailyLimitFils: number | null
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsMealMovement {
+  id: string
+  companyId: string
+  accountId: string | null
+  payer: string | null
+  takenAtBranchId: string
+  kind: 'top_up' | 'meal' | 'refund' | 'bill_paid'
+  amountFils: number
+  paymentId: string
+  checkId: string | null
+  at: string
+  businessDay: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsPackage {
   id: string
   companyId: string
@@ -3162,6 +3271,20 @@ export interface SegmentsPackage {
   nameAr: string | null
   perPersonFils: number
   active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsPopup {
+  id: string
+  companyId: string
+  branchRef: string
+  name: string
+  day: string
+  place: string
+  open: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3971,14 +4094,21 @@ export interface DB {
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'segments.bag': SegmentsBag
+  'segments.buffetSitting': SegmentsBuffetSitting
   'segments.cakeOrder': SegmentsCakeOrder
+  'segments.calibration': SegmentsCalibration
+  'segments.cup': SegmentsCup
   'segments.event': SegmentsEvent
   'segments.eventInvoice': SegmentsEventInvoice
   'segments.eventItem': SegmentsEventItem
   'segments.franchise': SegmentsFranchise
   'segments.franchiseSale': SegmentsFranchiseSale
   'segments.internalOrder': SegmentsInternalOrder
+  'segments.mealAccount': SegmentsMealAccount
+  'segments.mealMovement': SegmentsMealMovement
   'segments.package': SegmentsPackage
+  'segments.popup': SegmentsPopup
   'segments.quote': SegmentsQuote
   'segments.roomPosting': SegmentsRoomPosting
   'segments.spot': SegmentsSpot
