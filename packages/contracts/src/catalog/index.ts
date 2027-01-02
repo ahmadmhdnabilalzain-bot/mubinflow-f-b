@@ -31,6 +31,7 @@ import {
   PrintableMenu,
   PromotionInput,
   PromotionRow,
+  ReplacedPrice,
   SetAvailability,
   SoldBy,
   StockFollowRow,
@@ -508,7 +509,11 @@ export const catalogApi = {
     access: 'catalog.manage_menu',
     wholeCompany: true,
     body: ItemsEdit,
-    response: z.object({ changed: z.int(), planned: z.boolean() }),
+    response: z.object({
+      changed: z.int(),
+      planned: z.boolean(),
+      replaced: z.array(ReplacedPrice).default([]),
+    }),
   }),
   plannedChanges: endpoint({
     method: 'GET',

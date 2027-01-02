@@ -542,6 +542,8 @@
   "suggestions.after_item": "{name}",
   "audit.upsell_saved": "Set what is suggested with a dish",
   "audit.items_changed": "Changed many dishes at once",
+  "several.replaces": "{item}: replaces {price} planned by {by} on {at}",
+  "audit.planned_replaced": "Replaced a planned price with a newer one",
   "audit.change_planned": "Planned a change for a later day",
   "audit.menu_created": "Created a menu",
   "audit.menu_changed": "Changed a menu",

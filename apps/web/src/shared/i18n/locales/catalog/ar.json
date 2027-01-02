@@ -542,6 +542,8 @@
   "suggestions.after_item": "{name}",
   "audit.upsell_saved": "حدّد ما يُقترح مع طبق",
   "audit.items_changed": "عدّل عدة أصناف دفعة واحدة",
+  "several.replaces": "{item}: يحل محل السعر {price} الذي خطّط له {by} في {at}",
+  "audit.planned_replaced": "استبدل سعراً مخططاً له بسعر أحدث",
   "audit.change_planned": "جدول تعديلًا ليوم لاحق",
   "audit.menu_created": "أنشأ قائمة",
   "audit.menu_changed": "عدّل قائمة",
