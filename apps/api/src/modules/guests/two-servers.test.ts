@@ -253,6 +253,15 @@ describe('guests with a server in the venue', () => {
       'guests.overspent_card',
       'guests.overspent_points',
     ])
+    // The notice says how much the card is short by, so the owner knows what is at stake.
+    const [short] = await servers.cloud.as(servers.company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select('params')
+        .where('kind', '=', 'guests.overspent_card')
+        .execute(),
+    )
+    expect((short?.params as { amountFils?: number }).amountFils).toBeGreaterThan(0)
     for (const t of [servers.cloud, servers.venue]) {
       expect(await stored(t, 'platform.syncWaiting')).toEqual([])
     }
