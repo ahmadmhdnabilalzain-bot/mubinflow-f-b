@@ -262,6 +262,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A guest changed their allergies',
     ar: 'ضيف غيّر الحساسية',
   },
+  'reservations.ahead_take_again': {
+    permission: 'reservations.manage',
+    en: 'A party brought back needs its food ordered again',
+    ar: 'مجموعة أُعيد حجزها وتحتاج إلى طلب طعامها من جديد',
+  },
   'reservations.ahead_started': {
     permission: 'reservations.manage',
     en: 'Food of a cancelled booking is being made',

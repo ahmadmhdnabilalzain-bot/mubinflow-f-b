@@ -482,6 +482,7 @@
   "errors.nothing_ordered": "اختر شيئًا أولًا.",
   "errors.not_sold_here": "هذا لا يُباع هنا.",
   "errors.sold_out": "نفد للتو صنف مما اخترت.",
+  "notice.ahead_take_again": "عاد حجز {name}. أُلغي الطعام المدفوع مسبقاً وسيُرد مبلغه: خذ الطلب من جديد.",
   "notice.ahead_started": "بدأ المطبخ بتحضير طعام {name} مع أن حجزه أُلغي.",
   "ahead.choose": "اختر",
   "ahead.id_at_table": "أحضر هويتك، فسيطّلع عليها الموظف على الطاولة قبل التقديم.",

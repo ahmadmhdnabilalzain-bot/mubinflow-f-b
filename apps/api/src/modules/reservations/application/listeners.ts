@@ -45,7 +45,9 @@ export const listeners: EventHandler[] = [
       .execute()
     for (const { id, branchId } of back) {
       const branch = ctx.inBranch(branchId)
-      if (await runsThisBranch(branch)) await undoBookingFee(branch, id)
+      if (!(await runsThisBranch(branch))) continue
+      await undoBookingFee(branch, id)
+      await refundAhead(branch, id)
     }
   }),
   on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
