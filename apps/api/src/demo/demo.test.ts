@@ -6,6 +6,7 @@ import {
   guestsApi,
   identityApi,
   paymentsApi,
+  peopleApi,
   reservationsApi,
   stockApi,
 } from '@mubinflow/contracts'
@@ -22,6 +23,8 @@ const seed = () =>
     days: 50,
     now: t.clock.now(),
     crowd: 0.05,
+    // Every punch is a sign-in: a few days show it works without slowing the test.
+    attendanceDays: 3,
   })
 
 beforeAll(async () => {
@@ -87,6 +90,15 @@ it('warns guests about everything its recipes contain', async () => {
     .map((d) => `${d.name}: ${d.unmarkedAllergens.join(', ')}`)
   expect(dishes.length).toBeGreaterThan(20)
   expect(silent).toEqual([])
+})
+
+it('records attendance that fits the rota', async () => {
+  const huda = await owner()
+  const { rows } = await huda.call(peopleApi.attendance, { query: { from: '2026-12-30', to: '2026-12-31' } })
+  const worked = rows.filter((r) => r.workedMinutes > 0)
+  expect(worked.length).toBeGreaterThan(12)
+  expect(worked.every((r) => r.planned !== null && r.breakMinutes === 60)).toBe(true)
+  expect(rows.filter((r) => r.status === 'missing_punch' || r.status === 'absent')).toEqual([])
 })
 
 it('does nothing the second time', async () => {

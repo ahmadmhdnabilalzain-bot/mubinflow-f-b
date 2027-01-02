@@ -2793,6 +2793,33 @@ export interface PeopleAdvanceRepayment {
   rowNode: string | null
 }
 
+export interface PeopleAnnouncement {
+  id: string
+  companyId: string
+  branchId: string | null
+  job: string | null
+  texts: Json
+  createdBy: string | null
+  createdByName: string
+  createdAt: string
+  withdrawnAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleAnnouncementRead {
+  id: string
+  companyId: string
+  announcementId: string
+  staffId: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleBank {
   id: string
   companyId: string
@@ -2871,6 +2898,8 @@ export interface PeopleDocument {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  course: string | null
+  provider: string | null
 }
 
 export interface PeopleHolidayYear {
@@ -2987,6 +3016,7 @@ export interface PeoplePayrollLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  branchMinutes: NullableJson
 }
 
 export interface PeoplePunch {
@@ -3024,6 +3054,8 @@ export interface PeopleSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  localHour: number | null
+  covers: number | null
 }
 
 export interface PeopleShift {
@@ -4783,6 +4815,8 @@ export interface DB {
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment
+  'people.announcement': PeopleAnnouncement
+  'people.announcementRead': PeopleAnnouncementRead
   'people.bank': PeopleBank
   'people.checklist': PeopleChecklist
   'people.checklistItem': PeopleChecklistItem
