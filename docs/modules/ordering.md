@@ -35,6 +35,7 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Receipt | A link, which the guest can send to their mobile through the inbox (3 times per receipt). |
 | Rating | Stars and a word once the bill is paid and the food was had (online and kiosk orders: handed out, or an hour in the kitchen), once per phone or receipt. It goes to the guests' feedback; 2 stars or less tell the manager. |
 | Look | The logo and colour of the brand whose menu is on sale (on a receipt, of what was bought), on every guest page and on table cards; `brandColours` in core darkens a colour until text reads (4.5 to 1). The shop has a picture across the top. |
+| Made-up online orders | Only orders from numbers nobody vouches for are counted (no code, never served, not paid, not accepted). Past the shop's number an hour (20) new ones wait for staff, who are told once; with 60 waiting unanswered, nobody unproven can order. Table orders are not part of this, and neither are orders that are paid first. |
 | Venue server | The cloud passes a guest's requests to the venue. While the venue is away the page shows the menu and asks to order with staff. On the venue's Wi-Fi it answers by itself. |
 
 ### A photographed table code

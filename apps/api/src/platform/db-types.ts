@@ -2292,6 +2292,7 @@ export interface OrderingGuestOrder {
   rowVersion: Generated<number>
   rowNode: string | null
   payBy: string | null
+  unproven: Generated<boolean>
 }
 
 export interface OrderingGuestVisit {
@@ -3214,6 +3215,7 @@ export interface PlatformFile {
   rowVersion: Generated<number>
   rowNode: string | null
   permission: string | null
+  uploadedBy: string | null
 }
 
 export interface PlatformIdempotency {

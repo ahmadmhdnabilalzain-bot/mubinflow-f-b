@@ -10,6 +10,7 @@ import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
+import { judgeUnproven, vouchedFor } from './unproven.ts'
 import {
   assertNotOver,
   blockedBy,
@@ -30,7 +31,11 @@ export const DELIVERY_FEE_ITEM = '00000000-0000-4000-8000-00000000fee1'
 /** Refuses what the guest's menu does not offer for ordering, whatever the request says. */
 function checkAgainstMenu(menu: GuestMenu, lines: Send['lines']): void {
   const items = new Map(menu.items.map((i) => [i.id, i]))
+  // What a guest's page shows is what stands in a section. Anything else, such as a choice inside a set menu, is not
+  // sold on its own.
+  const listed = new Set(menu.sections.flatMap((s) => s.itemIds))
   for (const line of lines) {
+    if (!listed.has(line.menuItemId)) throw conflict('not_sold_here', 'This is not sold here')
     for (const id of [line.menuItemId, ...(line.choices ?? []).map((c) => c.menuItemId)]) {
       const item = items.get(id)
       if (!item) throw conflict('not_sold_here', 'This is not sold here')
@@ -63,6 +68,10 @@ async function checkLimits(ctx: Ctx, visit: Visit, lines: number): Promise<void>
 }
 
 interface ShopOrder {
+  /** Nobody vouches for the number, and the kitchen would start before any money is there. */
+  unproven: boolean
+  /** Staff accept it before the kitchen hears of it. */
+  hold: boolean
   name: string
   phone: string
   address: string | null
@@ -103,7 +112,7 @@ async function checkRoom(
 }
 
 /** Checks the pick-up or delivery of an online order against what the shop offers now. */
-async function readShopOrder(ctx: Ctx, fulfilment: Send['fulfilment']): Promise<ShopOrder> {
+async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilment']): Promise<ShopOrder> {
   const shop = await shopSettings(ctx)
   if (!shop.enabled || shop.paused) {
     throw conflict('shop_closed', 'We are not taking online orders right now')
@@ -117,23 +126,33 @@ async function readShopOrder(ctx: Ctx, fulfilment: Send['fulfilment']): Promise<
   const problem = timeProblem({ ...shop, leadMinutes }, at, ctx.now)
   if (problem) throw conflict(problem, 'Choose another time')
   if (perQuarter !== null) await checkRoom(ctx, at, leadMinutes, perQuarter)
-  await ctx.lock(`ordering.shop_phone:${phone}`)
-  const { count } = await ctx.tx
-    .selectFrom('ordering.guestOrder')
-    .select((eb) => eb.fn.countAll<number>().as('count'))
-    .where('branchId', '=', ctx.branch)
-    .where('channel', '=', 'web')
-    .where('status', '=', 'open')
-    .where('phone', '=', phone)
-    .executeTakeFirstOrThrow()
-  if (Number(count) >= LIMITS.openPerNumber) {
-    throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
-  }
   const payFirst = kind === 'pickup' ? shop.payFirstPickup : shop.payFirstDelivery
   if (payFirst && !(await onlinePaymentsOn(ctx))) {
     throw conflict('shop_closed', 'We cannot take payments right now. Please call us')
   }
-  const base = { name, phone, dueAt: at, settings: shop, payFirst }
+  await ctx.lock(`ordering.shop_phone:${phone}`)
+  // A proven number and a guest served before are taken at their word.
+  const unproven = !(await vouchedFor(ctx, visit, phone))
+  let held = false
+  if (unproven) {
+    const { count } = await ctx.tx
+      .selectFrom('ordering.guestOrder')
+      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .where('branchId', '=', ctx.branch)
+      .where('channel', '=', 'web')
+      .where('status', '=', 'open')
+      .where('phone', '=', phone)
+      // What staff accepted is a real order, however many there are.
+      .where('waiterId', 'is', null)
+      .executeTakeFirstOrThrow()
+    if (Number(count) >= LIMITS.openPerNumber) {
+      throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
+    }
+    // What is paid first cannot fill the kitchen with made-up orders. Money is the proof, so nothing is held or counted.
+    if (!payFirst) held = (await judgeUnproven(ctx, shop)).hold
+  }
+  const hold = shop.acceptFirst || held || (payFirst && unproven)
+  const base = { name, phone, dueAt: at, settings: shop, payFirst, unproven: unproven && !payFirst, hold }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }
   const zone = shop.zones.find((z) => z.name === fulfilment.zone)
   if (!zone) throw invalid('area_needed', 'Choose your delivery area')
@@ -207,7 +226,7 @@ export async function sendGuestOrder(
   await checkLimits(ctx, visit, input.lines.length)
   checkAgainstMenu(await menuFor(ctx, data.place), input.lines)
 
-  const shop = data.place === 'shop' ? await readShopOrder(ctx, input.fulfilment) : null
+  const shop = data.place === 'shop' ? await readShopOrder(ctx, visit, input.fulfilment) : null
   const known = visit.guestId ? await guestForOrder(ctx, visit.guestId) : null
   const name = input.name || (data.place === 'table' ? (visit.name ?? undefined) : undefined)
   // Only a table has an order to add to. Every online and kiosk order is its own.
@@ -227,11 +246,19 @@ export async function sendGuestOrder(
     note: input.note ?? null,
     signedAs: shop?.name ?? name ?? 'Guest',
     ...(known ? { allergic: known.allergies.map((a) => a.allergen as Allergen), avoids: known.avoids } : {}),
-    hold: shop ? shop.settings.acceptFirst : undefined,
+    hold: shop?.hold,
     ...(shop?.payFirst || (data.place === 'kiosk' && (await guestSettings(ctx)).kioskPayFirst)
       ? { payBy: new Date(ctx.now.getTime() + LIMITS.payWithinMinutes * 60_000).toISOString() }
       : {}),
   })
+
+  if (shop?.unproven) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ unproven: true })
+      .where('id', '=', placed.orderId)
+      .execute()
+  }
 
   const { goodsFils } = await ctx.tx
     .selectFrom('ordering.orderLine')

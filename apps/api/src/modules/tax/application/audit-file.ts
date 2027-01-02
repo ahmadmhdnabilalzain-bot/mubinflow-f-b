@@ -1,16 +1,11 @@
+import { csvRow } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { getCompany } from '../../identity/index.ts'
 
-const cell = (value: unknown) => {
-  const text = String(value ?? '')
-  // Spreadsheet programs run cells that start like a formula.
-  const safe = /^[=+@\t]|^-(?!\d)/.test(text) ? `'${text}` : text
-  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
-}
 const aed = (fils: number) => (fils / 100).toFixed(2)
-const row = (...values: unknown[]) => values.map(cell).join(',')
+const row = (...values: unknown[]) => csvRow(values)
 
 /**
  * The records a tax auditor asks for, as one CSV file with sections: the company, every sale and credit note,

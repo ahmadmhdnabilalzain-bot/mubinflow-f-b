@@ -11,6 +11,7 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  * scope:  'branch' operations act on the branch in the X-Branch-Id header. When a venue runs its own server,
  *         they are carried out there. 'company' operations work on shared data such as menus.
  * only:   'cloud' operations decide about the whole company, such as adding branches. A connected venue server refuses them.
+ * wholeCompany: changes or shows what all branches share, so the permission must be held in every branch.
  * approval: a manager's PIN can stand in when the person lacks the permission.
  * limit:  for 'public' operations, how often one internet address may ask, per branch in the path. Be generous: a mobile
  *         network shares one address between many phones. On 'guest' operations it counts per guest session.
@@ -28,6 +29,7 @@ export interface Endpoint<
   scope?: 'company' | 'branch'
   only?: 'cloud'
   approval?: boolean
+  wholeCompany?: boolean
   limit?: { max: number; minutes: number }
   /** The answer holds a code or token. It is then never stored, so a repeated request runs again. */
   secret?: boolean

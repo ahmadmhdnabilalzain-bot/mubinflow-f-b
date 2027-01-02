@@ -39,6 +39,8 @@ export async function createBranch(ctx: Ctx, input: BranchInput): Promise<Branch
 }
 
 export async function updateBranch(ctx: Ctx, id: string, input: BranchInput): Promise<Branch> {
+  // The right has to be held for the branch that is changed, not for some other one.
+  ctx.inBranch(id).require('identity.manage_company')
   const row = await ctx.tx
     .updateTable('identity.branch')
     .set(columns(input))
