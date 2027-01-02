@@ -12,7 +12,7 @@ afterAll(() => t.close())
 async function venue() {
   const company = await t.company({ venueTypes: ['lounge'] })
   const { owner, branchId } = company
-  const park = (more: { orderId?: string } = {}) =>
+  const park = (more: { orderId?: string; plate?: string } = {}) =>
     owner.call(valetApi.park, { body: { plate: 'dubai a 12345', car: 'White Patrol', ...more } })
   const guest = t.anonymous()
   const tokenOf = (url: string) => url.split('/').at(-1) as string
@@ -26,7 +26,7 @@ describe('valet', () => {
   it('gives each car a number and the guest a link from which to ask for it', async () => {
     const v = await venue()
     const first = await v.park()
-    const second = await v.park()
+    const second = await v.park({ plate: 'Dubai B 7' })
     expect([first.number, second.number]).toEqual([1, 2])
     expect(await v.see(first.url)).toMatchObject({ number: 1, plate: 'DUBAI A 12345', status: 'parked' })
 
@@ -49,6 +49,17 @@ describe('valet', () => {
     await v.owner.call(valetApi.mark, { params: { id: first.id }, body: { status: 'returned' } })
     await expect(v.ask(first.url)).rejects.toMatchObject({ code: 'car_gone' })
     expect((await v.owner.call(valetApi.list)).map((x) => x.id)).toEqual([second.id])
+  })
+
+  it('takes one plate in once, however it is typed, until the car has left', async () => {
+    const v = await venue()
+    const car = await v.park()
+    await expect(v.park({ plate: 'Dubai-A 12345 ' })).rejects.toMatchObject({
+      code: 'plate_here',
+      details: { number: car.number },
+    })
+    await v.owner.call(valetApi.mark, { params: { id: car.id }, body: { status: 'returned' } })
+    await expect(v.park()).resolves.toMatchObject({ number: 2 })
   })
 
   it('opens for nobody who only guesses, and for no other branch', async () => {

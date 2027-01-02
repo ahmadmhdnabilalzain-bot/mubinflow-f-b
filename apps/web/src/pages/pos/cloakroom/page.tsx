@@ -1,6 +1,7 @@
 import { nightlifeApi } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { useSettled } from '@/features/nightlife/use-settled.ts'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -58,10 +59,13 @@ function Coats() {
   const [note, setNote] = useState('')
   const [wristband, setWristband] = useState('')
   const REFRESH = [nightlifeApi.cloak]
+  // The form clears itself when answered: a second press would give a second ticket.
+  const [settled, settle] = useSettled()
   const take = useAction(nightlifeApi.takeCoat, {
     refreshes: REFRESH,
     once: true,
     onDone: () => {
+      settle()
       setItems('1')
       setNote('')
       setWristband('')
@@ -70,7 +74,10 @@ function Coats() {
   const back = useAction(nightlifeApi.returnCoat, { refreshes: REFRESH })
   return (
     <div className="grid gap-3">
-      <div className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-3">
+      <div
+        className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-3"
+        inert={settled}
+      >
         <TextField
           label={t('cloak.items')}
           value={items}

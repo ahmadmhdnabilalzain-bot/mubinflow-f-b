@@ -539,6 +539,7 @@
   "nav.valet": "صف السيارات",
   "valet.title": "صف السيارات",
   "valet.plate": "رقم اللوحة",
+  "errors.plate_here": "هذه السيارة مستلمة بالفعل برقم {number}",
   "valet.car": "النوع واللون",
   "valet.bill": "الحساب",
   "valet.no_bill": "بلا حساب",

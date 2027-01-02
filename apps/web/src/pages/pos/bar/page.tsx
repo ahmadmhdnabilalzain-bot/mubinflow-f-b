@@ -710,7 +710,13 @@ function Tokens({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const [count, setCount] = useState('1')
   const [forName, setForName] = useState('')
-  const make = useAction(nightlifeApi.issueTokens, { refreshes: [nightlifeApi.compLeft], once: true })
+  // The form stays as it was: a second press would make as many again.
+  const [settled, settle] = useSettled()
+  const make = useAction(nightlifeApi.issueTokens, {
+    refreshes: [nightlifeApi.compLeft],
+    once: true,
+    onDone: settle,
+  })
   return (
     <Dialog open onClose={onClose} title={t('bar.tokens')}>
       <div className="grid gap-3">
@@ -724,7 +730,7 @@ function Tokens({ onClose }: { onClose: () => void }) {
         <TextField label={t('bar.tokens_for')} value={forName} onChange={(e) => setForName(e.target.value)} />
         <Button
           size="lg"
-          disabled={!Number(count)}
+          disabled={!Number(count) || settled}
           busy={make.isPending}
           onClick={() =>
             make.mutate(

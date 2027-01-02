@@ -51,6 +51,14 @@ export async function valetList(ctx: Ctx): Promise<ValetTicket[]> {
 export async function park(ctx: Ctx, input: z.output<typeof ValetInput>): Promise<ValetTicket> {
   // A bill of this branch, or nothing.
   if (input.orderId) await orderView(ctx, input.orderId)
+  // One car is here once: typed with other spaces, dashes or letters large or small, it is the same plate.
+  await ctx.lock(`nightlife.valet:${ctx.branch}`)
+  const plain = (plate: string) => plate.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const here = await cars(ctx).where('status', '<>', 'returned').execute()
+  const same = here.find((c) => plain(c.plate) === plain(input.plate))
+  if (same) {
+    throw conflict('plate_here', `This car is already here, number ${same.number}`, { number: same.number })
+  }
   const day = await tradingDay(ctx)
   const row = await ctx.tx
     .insertInto('nightlife.valetTicket')

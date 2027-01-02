@@ -524,6 +524,7 @@
   "nav.valet": "Valet",
   "valet.title": "Valet",
   "valet.plate": "Plate",
+  "errors.plate_here": "This car is already here, number {number}",
   "valet.car": "Make and colour",
   "valet.bill": "Bill",
   "valet.no_bill": "No bill",

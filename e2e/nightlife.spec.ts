@@ -1,4 +1,4 @@
-import { catalogApi, nightlifeApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, nightlifeApi, orderingApi, paymentsApi, valetApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockNightVenue } from './support/night.ts'
 
@@ -542,5 +542,36 @@ for (const gap of [0, 80, 200]) {
     await dialog.getByRole('button', { name: 'Yes, the same code' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await api(page.request, nightlifeApi.tabs, { branchId })).toHaveLength(2)
+
+    // A drink is not a form: two taps are two drinks, however close.
+    await page.getByRole('button', { name: /^Samir/ }).click()
+    const mojito = page.getByRole('button', { name: /^Mojito/ })
+    await mojito.click()
+    await page
+      .getByRole('dialog', { name: 'Check the ID' })
+      .getByRole('button', { name: 'Emirates ID' })
+      .click()
+    const served = page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')
+    await expect(served).toHaveCount(1)
+    // The tile itself each time: the list above it grows and moves it.
+    await mojito.click()
+    await page.waitForTimeout(gap)
+    await mojito.click()
+    await expect(served).toHaveCount(3)
+
+    await page.goto('/pos/cloakroom')
+    await twice(page.getByRole('button', { name: 'Give a ticket' }))
+    expect(await api(page.request, nightlifeApi.cloak, { branchId })).toHaveLength(1)
+
+    await page.goto('/pos/valet')
+    await page.getByLabel('Plate').fill('DXB A 100')
+    await twice(page.getByRole('button', { name: 'Take the car in' }))
+    // The code for the guest opens over the page.
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    // Typed again, written differently: the car is already here.
+    await page.getByLabel('Plate').fill('dxb a-100')
+    await page.getByRole('button', { name: 'Take the car in' }).click()
+    await expect(page.getByText('already here').first()).toBeVisible()
+    expect(await api(page.request, valetApi.list, { branchId })).toHaveLength(1)
   })
 }
