@@ -54,7 +54,7 @@ export default function OrderHistoryPage() {
                 { header: t('history.day'), value: (r) => r.businessDay },
                 { header: t('history.where'), value: where },
                 { header: t('history.waiter'), value: (r) => r.waiterName ?? '' },
-                { header: t('history.due'), value: (r) => (r.dueAt ? format.dateTime(r.dueAt) : '') },
+                { header: t('history.due'), kind: 'datetime', value: (r) => r.dueAt ?? '' },
                 { header: t('history.status'), value: (r) => t(`status.${r.status}`) },
                 { header: t('history.total'), kind: 'money', value: (r) => r.totalFils },
                 { header: t('history.discount'), kind: 'money', value: (r) => r.discountFils },
