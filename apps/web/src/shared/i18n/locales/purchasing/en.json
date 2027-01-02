@@ -425,5 +425,6 @@
   "errors.consigned_more": "This is more than the supplier has here on consignment.",
   "errors.consigned_not_here": "That much of theirs is not on the shelf.",
   "errors.rebate_days": "The agreement ends before it starts.",
-  "errors.rebate_more": "That is more than is still owed."
+  "errors.rebate_more": "That is more than is still owed.",
+  "bills.einvoice_was_entered": "This bill was entered before. The e-invoice is now joined to it."
 }

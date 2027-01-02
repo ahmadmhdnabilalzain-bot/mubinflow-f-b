@@ -33,10 +33,13 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   const key = billKey(input.number)
   const same = await ctx.tx
     .selectFrom('purchasing.bill')
-    .select('date')
+    .select(['id', 'date'])
     .where('supplierId', '=', supplier.id)
     .where('numberKey', '=', key)
     .executeTakeFirst()
+  // An e-invoice of a bill already typed in from paper is joined to it: nothing is booked a second time.
+  const joined = same ? await joinEInvoice(ctx, input, same.id) : false
+  if (same && joined) return { id: same.id }
   if (same) throw conflict('bill_duplicate', 'This bill was already entered', { date: same.date })
 
   const id = ctx.newId()
@@ -477,4 +480,32 @@ export async function onSupplierPaid(ctx: Ctx, event: EventPayload<'ledger.suppl
       .execute()
   }
   await ctx.live('purchasing', { branchId: null })
+}
+
+async function joinEInvoice(
+  ctx: Ctx,
+  input: { einvoiceId?: string | null | undefined; draftId?: string | null | undefined },
+  billId: string,
+): Promise<boolean> {
+  const draft = input.draftId
+    ? await ctx.tx
+        .selectFrom('purchasing.billDraft')
+        .select(['id', 'einvoiceId'])
+        .where('id', '=', input.draftId)
+        .where('status', '=', 'ready')
+        .forUpdate()
+        .executeTakeFirst()
+    : undefined
+  const einvoiceId = input.einvoiceId ?? draft?.einvoiceId
+  if (!einvoiceId) return false
+  await markIncomingUsed(ctx, einvoiceId, billId)
+  if (draft) {
+    await ctx.tx
+      .updateTable('purchasing.billDraft')
+      .set({ status: 'posted', billId })
+      .where('id', '=', draft.id)
+      .execute()
+  }
+  await ctx.live('purchasing')
+  return true
 }

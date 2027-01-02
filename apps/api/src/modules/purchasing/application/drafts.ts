@@ -10,7 +10,8 @@ import { runAs } from '../../../platform/http.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
 import { ingredientIndex } from '../../stock/index.ts'
-import { incomingEInvoices } from '../../tax/index.ts'
+import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
+import { billKey } from '../domain/amounts.ts'
 import { joinLine, type KnownIngredient, type Learned, textKey } from '../domain/reading.ts'
 import {
   type BillDocument,
@@ -108,7 +109,10 @@ export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: stri
  * A supplier's e-invoice as a draft, checked on the same screen as a photographed bill. Asking twice gives the same
  * draft.
  */
-export async function draftFromEInvoice(ctx: Ctx, einvoiceId: string): Promise<{ id: string }> {
+export async function draftFromEInvoice(
+  ctx: Ctx,
+  einvoiceId: string,
+): Promise<{ id: string | null; billId: string | null }> {
   await ctx.lock(`purchasing.einvoice:${einvoiceId}`)
   const invoice = (await incomingEInvoices(ctx, { status: 'new' })).find((i) => i.id === einvoiceId)
   if (!invoice) throw notFound('E-invoice')
@@ -116,9 +120,27 @@ export async function draftFromEInvoice(ctx: Ctx, einvoiceId: string): Promise<{
     .where('einvoiceId', '=', einvoiceId)
     .where('status', '=', 'ready')
     .executeTakeFirst()
-  if (open) return { id: open.id }
+  if (open) return { id: open.id, billId: null }
   const given = (invoice.data as { lines?: { description: string; netFils: number; vatFils: number }[] })
     .lines
+  // Typed in from paper already: the e-invoice belongs to that bill, and nothing is booked again.
+  const supplierId = await supplierOf(ctx, {
+    supplierName: invoice.supplierName,
+    supplierTrn: invoice.supplierTrn,
+  })
+  const entered = supplierId
+    ? await ctx.tx
+        .selectFrom('purchasing.bill')
+        .select('id')
+        .where('supplierId', '=', supplierId)
+        .where('numberKey', '=', billKey(invoice.number))
+        .executeTakeFirst()
+    : undefined
+  if (entered) {
+    await markIncomingUsed(ctx, einvoiceId, entered.id)
+    await ctx.live('purchasing')
+    return { id: null, billId: entered.id }
+  }
   const lines = given?.length
     ? given
     : [{ description: invoice.number, netFils: invoice.netFils, vatFils: invoice.vatFils }]
@@ -154,7 +176,7 @@ export async function draftFromEInvoice(ctx: Ctx, einvoiceId: string): Promise<{
     })
     .execute()
   await ctx.live('purchasing')
-  return { id }
+  return { id, billId: null }
 }
 
 const draftsOf = (ctx: Ctx) =>
@@ -202,7 +224,10 @@ const learnedFrom = async (ctx: Ctx, supplierId: string): Promise<Map<string, Le
   )
 
 /** Which of our suppliers printed this: by tax number first, then by name. */
-async function supplierOf(ctx: Ctx, reading: ReadBill): Promise<string | null> {
+async function supplierOf(
+  ctx: Ctx,
+  reading: Pick<ReadBill, 'supplierName' | 'supplierTrn'>,
+): Promise<string | null> {
   const suppliers = (await listSuppliers(ctx)).filter((s) => s.status === 'active')
   const trn = reading.supplierTrn?.replace(/\D/g, '')
   const byTrn = trn ? suppliers.find((s) => s.trn === trn) : undefined

@@ -1102,7 +1102,8 @@ export const purchasingApi = {
     access: 'purchasing.bills',
     scope: 'branch',
     params: IdParams,
-    response: z.object({ id: Id }),
+    /** billId: this bill was typed in before, so the e-invoice was joined to it and there is nothing to check. */
+    response: z.object({ id: Id.nullable(), billId: Id.nullable() }),
   }),
   postBill: endpoint({
     method: 'POST',

@@ -425,5 +425,6 @@
   "errors.consigned_more": "هذا أكثر مما للمورد لدينا من بضاعة أمانة.",
   "errors.consigned_not_here": "هذه الكمية من بضاعتهم ليست على الرف.",
   "errors.rebate_days": "تنتهي الاتفاقية قبل أن تبدأ.",
-  "errors.rebate_more": "هذا أكثر من المتبقي لنا."
+  "errors.rebate_more": "هذا أكثر من المتبقي لنا.",
+  "bills.einvoice_was_entered": "سبق إدخال هذه الفاتورة، ورُبطت الفاتورة الإلكترونية بها."
 }

@@ -39,10 +39,15 @@ export default function BillsPage() {
   // Opened from a received e-invoice.
   const einvoiceId = search.get('einvoice')
   const errorText = useErrorText('purchasing')
+  const toast = useToast()
   const navigate = useNavigate()
   const start = useAction(purchasingApi.draftFromEInvoice, {
     refreshes: [purchasingApi.billDrafts],
-    onDone: ({ id }) => navigate(`/purchasing/bills/read/${id}`, { replace: true }),
+    onDone: ({ id }) => {
+      if (id) return navigate(`/purchasing/bills/read/${id}`, { replace: true })
+      toast('done', t('bills.einvoice_was_entered'))
+      navigate('/purchasing/bills', { replace: true })
+    },
   })
   const { mutate: startDraft } = start
   useEffect(() => {
