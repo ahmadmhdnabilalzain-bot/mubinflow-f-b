@@ -1320,5 +1320,17 @@
   "upkeep:help.ask.restart_screen": "{who} {name} സ്ക്രീൻ റീസ്റ്റാർട്ട് ചെയ്യാൻ അനുമതി ചോദിക്കുന്നു.",
   "upkeep:help.ask.test_print": "{who} {name}-ൽ ടെസ്റ്റ് പേജ് പ്രിന്റ് ചെയ്യാൻ അനുമതി ചോദിക്കുന്നു.",
   "upkeep:help.refuse": "ഇപ്പോൾ വേണ്ട",
-  "upkeep:help.title": "സപ്പോർട്ട് ചോദിക്കുന്നു"
+  "upkeep:help.title": "സപ്പോർട്ട് ചോദിക്കുന്നു",
+  "ordering:iftar.title": "ഇഫ്താർ",
+  "ordering:iftar.maghrib": "മഗ്‌രിബ് {time}",
+  "ordering:iftar.now": "ഇപ്പോൾ ഇഫ്താർ",
+  "ordering:iftar.still": "{total} ടേബിളിൽ {count} എണ്ണം തയ്യാറായിട്ടില്ല",
+  "ordering:iftar.starts": "{time}-ന് അടുക്കളയിലെത്തും",
+  "ordering:iftar.state_held": "ഇനിയും തുടങ്ങിയിട്ടില്ല",
+  "ordering:iftar.state_waiting": "അടുക്കളയിൽ കാത്തിരിക്കുന്നു",
+  "ordering:iftar.state_cooking": "പാചകം ചെയ്യുന്നു",
+  "ordering:iftar.state_ready": "കൊണ്ടുപോകാൻ തയ്യാർ",
+  "ordering:iftar.state_served": "ടേബിളിൽ",
+  "ordering:iftar.serve": "ടേബിളിൽ വെച്ചു",
+  "ordering:iftar.ticket": "മഗ്‌രിബിന് ടേബിളിൽ, {time}"
 }

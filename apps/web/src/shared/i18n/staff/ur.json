@@ -1320,5 +1320,17 @@
   "upkeep:help.ask.restart_screen": "{who} اسکرین {name} ری اسٹارٹ کرنے کی اجازت مانگ رہا ہے۔",
   "upkeep:help.ask.test_print": "{who} {name} پر ٹیسٹ صفحہ پرنٹ کرنے کی اجازت مانگ رہا ہے۔",
   "upkeep:help.refuse": "ابھی نہیں",
-  "upkeep:help.title": "سپورٹ کی درخواست"
+  "upkeep:help.title": "سپورٹ کی درخواست",
+  "ordering:iftar.title": "افطار",
+  "ordering:iftar.maghrib": "مغرب {time}",
+  "ordering:iftar.now": "اب افطار",
+  "ordering:iftar.still": "{total} میں سے {count} میزیں تیار نہیں",
+  "ordering:iftar.starts": "باورچی خانے کو {time} پر ملے گا",
+  "ordering:iftar.state_held": "ابھی شروع نہیں",
+  "ordering:iftar.state_waiting": "باورچی خانے میں انتظار",
+  "ordering:iftar.state_cooking": "پک رہا ہے",
+  "ordering:iftar.state_ready": "لے جانے کو تیار",
+  "ordering:iftar.state_served": "میز پر",
+  "ordering:iftar.serve": "میز پر رکھ دیا",
+  "ordering:iftar.ticket": "مغرب پر میز پر، {time}"
 }

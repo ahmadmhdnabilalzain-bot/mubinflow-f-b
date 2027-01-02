@@ -1320,5 +1320,17 @@
   "upkeep:help.ask.restart_screen": "{who} स्क्रीन {name} को रीस्टार्ट करने की अनुमति माँग रहे हैं।",
   "upkeep:help.ask.test_print": "{who} {name} पर टेस्ट पेज प्रिंट करने की अनुमति माँग रहे हैं।",
   "upkeep:help.refuse": "अभी नहीं",
-  "upkeep:help.title": "सपोर्ट पूछ रहा है"
+  "upkeep:help.title": "सपोर्ट पूछ रहा है",
+  "ordering:iftar.title": "इफ़्तार",
+  "ordering:iftar.maghrib": "मग़रिब {time}",
+  "ordering:iftar.now": "अब इफ़्तार",
+  "ordering:iftar.still": "{total} में से {count} टेबल तैयार नहीं",
+  "ordering:iftar.starts": "रसोई को {time} पर मिलेगा",
+  "ordering:iftar.state_held": "अभी शुरू नहीं",
+  "ordering:iftar.state_waiting": "रसोई में इंतज़ार",
+  "ordering:iftar.state_cooking": "पक रहा है",
+  "ordering:iftar.state_ready": "ले जाने को तैयार",
+  "ordering:iftar.state_served": "टेबल पर",
+  "ordering:iftar.serve": "टेबल पर रख दिया",
+  "ordering:iftar.ticket": "मग़रिब पर टेबल पर, {time}"
 }

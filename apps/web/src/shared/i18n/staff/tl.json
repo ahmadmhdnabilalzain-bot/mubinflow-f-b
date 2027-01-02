@@ -1320,5 +1320,17 @@
   "upkeep:help.ask.restart_screen": "Hinihiling ni {who} na i-restart ang screen na {name}.",
   "upkeep:help.ask.test_print": "Hinihiling ni {who} na mag-print ng test page sa {name}.",
   "upkeep:help.refuse": "Hindi muna",
-  "upkeep:help.title": "May hiling ang support"
+  "upkeep:help.title": "May hiling ang support",
+  "ordering:iftar.title": "Iftar",
+  "ordering:iftar.maghrib": "Maghrib {time}",
+  "ordering:iftar.now": "Iftar na",
+  "ordering:iftar.still": "{count} sa {total} mesa hindi pa handa",
+  "ordering:iftar.starts": "Mapupunta sa kusina sa {time}",
+  "ordering:iftar.state_held": "Hindi pa nasisimulan",
+  "ordering:iftar.state_waiting": "Naghihintay sa kusina",
+  "ordering:iftar.state_cooking": "Niluluto",
+  "ordering:iftar.state_ready": "Handa nang ihatid",
+  "ordering:iftar.state_served": "Nasa mesa",
+  "ordering:iftar.serve": "Nailagay sa mesa",
+  "ordering:iftar.ticket": "Nasa mesa sa Maghrib, {time}"
 }

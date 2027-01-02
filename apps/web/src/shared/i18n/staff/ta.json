@@ -1320,5 +1320,17 @@
   "upkeep:help.ask.restart_screen": "{name} திரையை மறுதொடக்கம் செய்ய {who} கேட்கிறார்.",
   "upkeep:help.ask.test_print": "{name} இல் சோதனைப் பக்கம் அச்சிட {who} கேட்கிறார்.",
   "upkeep:help.refuse": "இப்போது வேண்டாம்",
-  "upkeep:help.title": "உதவிக் குழு கேட்கிறது"
+  "upkeep:help.title": "உதவிக் குழு கேட்கிறது",
+  "ordering:iftar.title": "இஃப்தார்",
+  "ordering:iftar.maghrib": "மஃக்ரிப் {time}",
+  "ordering:iftar.now": "இப்போது இஃப்தார்",
+  "ordering:iftar.still": "{total} மேசைகளில் {count} தயாராகவில்லை",
+  "ordering:iftar.starts": "{time} மணிக்கு சமையலறைக்குச் செல்லும்",
+  "ordering:iftar.state_held": "இன்னும் தொடங்கவில்லை",
+  "ordering:iftar.state_waiting": "சமையலறையில் காத்திருக்கிறது",
+  "ordering:iftar.state_cooking": "சமைக்கப்படுகிறது",
+  "ordering:iftar.state_ready": "எடுத்துச் செல்லத் தயார்",
+  "ordering:iftar.state_served": "மேசையில்",
+  "ordering:iftar.serve": "மேசையில் வைக்கப்பட்டது",
+  "ordering:iftar.ticket": "மஃக்ரிபில் மேசையில், {time}"
 }

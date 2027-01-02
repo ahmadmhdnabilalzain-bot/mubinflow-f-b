@@ -1320,5 +1320,17 @@
   "upkeep:help.ask.restart_screen": "{who} {name} স্ক্রিন রিস্টার্ট করতে চাইছেন।",
   "upkeep:help.ask.test_print": "{who} {name}-এ একটি টেস্ট পেজ প্রিন্ট করতে চাইছেন।",
   "upkeep:help.refuse": "এখন না",
-  "upkeep:help.title": "সাপোর্ট অনুরোধ করছে"
+  "upkeep:help.title": "সাপোর্ট অনুরোধ করছে",
+  "ordering:iftar.title": "ইফতার",
+  "ordering:iftar.maghrib": "মাগরিব {time}",
+  "ordering:iftar.now": "এখন ইফতার",
+  "ordering:iftar.still": "{total}টির মধ্যে {count}টি টেবিল প্রস্তুত নয়",
+  "ordering:iftar.starts": "রান্নাঘর পাবে {time}-এ",
+  "ordering:iftar.state_held": "এখনও শুরু হয়নি",
+  "ordering:iftar.state_waiting": "রান্নাঘরে অপেক্ষায়",
+  "ordering:iftar.state_cooking": "রান্না হচ্ছে",
+  "ordering:iftar.state_ready": "নিয়ে যাওয়ার জন্য প্রস্তুত",
+  "ordering:iftar.state_served": "টেবিলে",
+  "ordering:iftar.serve": "টেবিলে দেওয়া হলো",
+  "ordering:iftar.ticket": "মাগরিবে টেবিলে, {time}"
 }
