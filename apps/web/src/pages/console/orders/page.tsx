@@ -1,6 +1,7 @@
 import { type HistoryRow, orderingApi } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useDueText } from '@/entities/order'
 import { callAll, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -19,6 +20,7 @@ import {
 export default function OrderHistoryPage() {
   const t = useT('ordering')
   const format = useFormat()
+  const dueText = useDueText()
   const navigate = useNavigate()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -52,6 +54,7 @@ export default function OrderHistoryPage() {
                 { header: t('history.day'), value: (r) => r.businessDay },
                 { header: t('history.where'), value: where },
                 { header: t('history.waiter'), value: (r) => r.waiterName ?? '' },
+                { header: t('history.due'), value: (r) => (r.dueAt ? format.dateTime(r.dueAt) : '') },
                 { header: t('history.status'), value: (r) => t(`status.${r.status}`) },
                 { header: t('history.total'), kind: 'money', value: (r) => r.totalFils },
                 { header: t('history.discount'), kind: 'money', value: (r) => r.discountFils },
@@ -84,7 +87,12 @@ export default function OrderHistoryPage() {
                     key: 'when',
                     header: t('history.opened'),
                     optional: true,
-                    cell: (r) => format.dateTime(r.openedAt),
+                    cell: (r) => (
+                      <>
+                        {format.dateTime(r.openedAt)}
+                        {r.dueAt && <span className="block font-semibold">{dueText(r.dueAt)}</span>}
+                      </>
+                    ),
                   },
                   { key: 'where', header: t('history.where'), cell: where },
                   {

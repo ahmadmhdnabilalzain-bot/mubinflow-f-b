@@ -2293,6 +2293,8 @@ export interface OrderingGuestOrder {
   rowNode: string | null
   payBy: string | null
   unproven: Generated<boolean>
+  idCheckedAge: number | null
+  idCheckedBy: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -2364,6 +2366,7 @@ export interface OrderingOrderLine {
   rowNode: string | null
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
+  clientKey: string | null
 }
 
 export interface OrderingOrderTable {
@@ -2377,6 +2380,7 @@ export interface OrderingOrderTable {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clearedAt: string | null
 }
 
 export interface OrderingReason {
@@ -2457,6 +2461,8 @@ export interface OrderingTicket {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allergySeen: Generated<string[]>
+  allergySeenBy: string | null
 }
 
 export interface OrderingTicketLine {

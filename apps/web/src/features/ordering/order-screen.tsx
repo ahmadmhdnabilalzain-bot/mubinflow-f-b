@@ -9,9 +9,9 @@ import {
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Ellipsis, ReceiptText, Send, TriangleAlert } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useFoodWords } from '@/entities/order'
+import { useDueText, useFoodWords } from '@/entities/order'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
 import { ApiError, call, useAction } from '@/shared/api'
@@ -20,17 +20,20 @@ import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { Button, Dialog, useErrorText, useToast } from '@/shared/ui'
 import { OrderSpendMeter } from '../nightlife/order-meter.tsx'
+import { type AllergyHit, useAllergyQuestion } from './allergy-question.tsx'
 import {
   type BasketLine,
   conflictsOf,
   estimate,
   needsChoice,
   newLine,
+  stillToSend,
   toRequest,
   useBasket,
 } from './basket.ts'
 import { BillDialog } from './bill-dialog.tsx'
 import { Chip } from './choice-chip.tsx'
+import { ageAsked, useIdQuestion } from './id-question.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { MenuPane } from './menu-pane.tsx'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
@@ -52,6 +55,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const localName = useLocalName()
   const format = useFormat()
   const words = useFoodWords()
+  const dueText = useDueText()
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const navigate = useNavigate()
@@ -64,7 +68,8 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     found: Allergen[]
     confirm: () => void
   } | null>(null)
-  const [confirmSend, setConfirmSend] = useState<string | null>(null)
+  const sendQuestion = useAllergyQuestion(t('allergy.send_anyway'))
+  const acceptQuestion = useAllergyQuestion()
   const [last, setLast] = useState<string | null>(null)
   const [seat, setSeat] = useState<number | null>(null)
   const [course, setCourse] = useState(0)
@@ -82,12 +87,16 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const seats = Math.max(order.covers ?? 4, 4)
   const open = order.status === 'open'
 
-  const put = (next: BasketLine) => setLast(basket.add(next))
+  // What the server already has leaves the basket: the answer to a send can be lost while the send itself arrived.
+  useEffect(() => basket.setLines((all) => stillToSend(all, order.lines)), [order.lines, basket.setLines])
+
+  const id = useIdQuestion(order)
+  const put = (next: BasketLine) => id.ensure(ageAsked([next], items), () => setLast(basket.add(next)))
   /** Adds at once, unless the guest is allergic to something in it. */
   const addChecked = (item: SellableItem, next: BasketLine) => {
     const found = conflictsOf(next, items, allergies)
     if (found.length && !next.confirmAllergy) {
-      setWarning({ item, found, confirm: () => put({ ...next, confirmAllergy: true }) })
+      setWarning({ item, found, confirm: () => put({ ...next, confirmAllergy: true, sawAllergens: found }) })
     } else put(next)
   }
   const pick = (item: SellableItem) => {
@@ -118,7 +127,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         : [...others, { optionId: option.id, qty: 1 }]
     const changed = { ...lastLine, options }
     const found = conflictsOf(changed, items, allergies)
-    const next = { ...changed, confirmAllergy: found.length > 0 }
+    const next = { ...changed, confirmAllergy: found.length > 0, sawAllergens: found }
     const apply = () => {
       if (lastLine.qty > 1_000) {
         const one = { ...next, key: newId(), qty: 1_000 }
@@ -127,7 +136,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           one,
         ])
         setLast(one.key)
-      } else basket.replace(lastLine.key, next)
+      } else setLast(basket.replace(lastLine.key, next))
     }
     // A change that brings in an allergen is confirmed like a new item.
     const before = conflictsOf(lastLine, items, allergies)
@@ -152,42 +161,54 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
   const drafts = order.lines.filter((l) => l.state === 'draft')
   const waiting = basket.lines.length + drafts.length
-  const failed = (error: unknown, lines: BasketLine[]) => {
-    const e = error as { code?: string; details?: { lines?: { name: string; allergens: Allergen[] }[] } }
-    if (e.code === 'allergy' && e.details?.lines) {
-      setConfirmSend(e.details.lines.map((l) => `${l.name}: ${words.allergens(l.allergens)}`).join(' · '))
-    } else {
-      toast('error', errorText(error))
-      if (lines.length === 0) setConfirmSend(null)
+  /** `hits` are the dishes the person just said yes to. */
+  const submit = (hits?: AllergyHit[]) => {
+    const lines = hits
+      ? basket.lines.map((l) => {
+          const hit = hits.find((h) => h.key === l.key)
+          return hit ? { ...l, confirmAllergy: true, sawAllergens: hit.allergens } : l
+        })
+      : basket.lines
+    const onError = (e: unknown) => {
+      if (id.ask(e, () => submit(hits))) return
+      if (!sendQuestion.ask(e, submit)) toast('error', errorText(e))
     }
-  }
-  const submit = (confirmed: boolean) => {
-    setConfirmSend(null)
-    const lines = confirmed ? basket.lines.map((l) => ({ ...l, confirmAllergy: true })) : basket.lines
-    const onError = (e: unknown) => failed(e, lines)
+    // Only a yes about dishes that were on the order before covers those.
+    const confirmAllergy = Boolean(hits?.some((h) => h.lineId))
     if (lines.length) {
       add.mutate(
         {
           params: { id: order.id },
-          body: { lines: lines.map(toRequest), send: true, holdCourses: hold, rush },
-          ...(confirmed ? {} : { requestKey }),
+          body: { lines: lines.map(toRequest), send: true, holdCourses: hold, rush, confirmAllergy },
+          ...(hits ? {} : { requestKey }),
         },
         { onError },
       )
     } else {
       send.mutate(
-        { params: { id: order.id }, body: { holdCourses: hold, rush, confirmAllergy: confirmed } },
+        { params: { id: order.id }, body: { holdCourses: hold, rush, confirmAllergy } },
         { onError },
       )
     }
   }
 
   const answer = useAction(orderingApi.acceptGuestLines, { refreshes })
+  const accept = (confirmAllergy: boolean) =>
+    answer.mutate(
+      { params: { id: order.id }, body: { accept: true, confirmAllergy } },
+      {
+        onError: (e) => {
+          if (id.ask(e, () => accept(confirmAllergy))) return
+          if (!acceptQuestion.ask(e, () => accept(true))) toast('error', errorText(e))
+        },
+      },
+    )
   const fire = useAction(orderingApi.fire, {
     refreshes,
     onDone: () => toast('done', t('ticket.fired')),
   })
   const serve = useAction(orderingApi.serve, { refreshes })
+  const hurry = useAction(orderingApi.rush, { refreshes, onDone: () => toast('done', t('ticket.rushed')) })
 
   const counts = new Map<string, number>()
   for (const l of basket.lines)
@@ -196,8 +217,16 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const pending = order.lines.filter((l) => l.state === 'pending').length
   const held = [...new Set(order.lines.filter((l) => l.kitchen === 'held').map((l) => l.course))]
   const holdable = [
-    ...new Set([...basket.lines, ...drafts].map((l) => l.course).filter((c) => c >= 2)),
+    ...new Set([...basket.lines, ...drafts].map((l) => l.course).filter((c) => c >= 1)),
   ].sort()
+  const cooking = order.lines.some(
+    (l) => l.state === 'sent' && ['held', 'new', 'preparing'].includes(l.kitchen ?? ''),
+  )
+  const fireCourse = (course?: number, inMinutes?: number) =>
+    fire.mutate(
+      { params: { id: order.id }, body: { course, inMinutes } },
+      { onError: (e) => toast('error', errorText(e)) },
+    )
   const title = order.tableNames.length
     ? `${order.tableNames.join(' + ')} · #${order.number}`
     : `#${order.number} · ${order.customerName ?? t(`channel.${order.channel}`)}`
@@ -294,6 +323,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           {t('allergy.table', { allergens: words.allergens(allergies) })}
         </p>
       )}
+      {order.dueAt && <p className="border-b border-line px-4 py-1 font-semibold">{dueText(order.dueAt)}</p>}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
           {order.guest.name}
@@ -307,15 +337,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       {pending > 0 && (
         <div className="flex flex-wrap items-center gap-2 bg-warn-soft px-4 py-2">
           <p className="me-auto font-semibold">{t('guest.waiting', { count: pending })}</p>
-          <Button
-            size="lg"
-            onClick={() =>
-              answer.mutate(
-                { params: { id: order.id }, body: { accept: true } },
-                { onError: (e) => toast('error', errorText(e)) },
-              )
-            }
-          >
+          <Button size="lg" onClick={() => accept(false)}>
             {t('guest.accept')}
           </Button>
           <Button
@@ -407,32 +429,52 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
         {open &&
-          (held.length > 0 || holdable.length > 0 || order.lines.some((l) => l.kitchen === 'ready')) && (
+          (held.length > 0 ||
+            holdable.length > 0 ||
+            cooking ||
+            order.lines.some((l) => l.kitchen === 'ready')) && (
             <div className="flex flex-wrap gap-2">
               {order.lines.some((l) => l.kitchen === 'ready') && (
                 <Button
                   size="lg"
                   variant="secondary"
-                  onClick={() => serve.mutate({ params: { id: order.id } })}
-                >
-                  {t('ticket.served')}
-                </Button>
-              )}
-              {held.map((c) => (
-                <Button
-                  key={c}
-                  size="lg"
-                  variant="secondary"
                   onClick={() =>
-                    fire.mutate(
-                      { params: { id: order.id }, body: { course: c } },
+                    serve.mutate(
+                      { params: { id: order.id } },
                       { onError: (e) => toast('error', errorText(e)) },
                     )
                   }
                 >
-                  {t('ticket.fire', { course: t(`course.${c}`) })}
+                  {t('ticket.served')}
                 </Button>
-              ))}
+              )}
+              {held.flatMap((c) => [
+                <Button key={c} size="lg" variant="secondary" onClick={() => fireCourse(c)}>
+                  {t('ticket.fire', { course: t(`course.${c}`) })}
+                </Button>,
+                <Button key={`later-${c}`} size="lg" variant="quiet" onClick={() => fireCourse(c, 10)}>
+                  {t('ticket.fire_in', { course: t(`course.${c}`), count: 10 })}
+                </Button>,
+              ])}
+              {held.length > 1 && (
+                <Button size="lg" variant="secondary" onClick={() => fireCourse()}>
+                  {t('ticket.fire_all')}
+                </Button>
+              )}
+              {cooking && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() =>
+                    hurry.mutate(
+                      { params: { id: order.id } },
+                      { onError: (e) => toast('error', errorText(e)) },
+                    )
+                  }
+                >
+                  {t('ticket.rush_sent')}
+                </Button>
+              )}
               {holdable.map((c) => (
                 <Chip
                   key={`hold-${c}`}
@@ -474,7 +516,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
                 className="min-w-32"
                 disabled={waiting === 0}
                 busy={add.isPending || send.isPending}
-                onClick={() => submit(false)}
+                onClick={() => submit()}
                 icon={<Send className="size-5 rtl:-scale-x-100" aria-hidden />}
               >
                 {t('ticket.send')}
@@ -494,7 +536,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           onClose={() => setSheet(null)}
           onSave={(next) => {
             if (sheet.isNew) put(next)
-            else basket.replace(sheet.key, next)
+            else id.ensure(ageAsked([next], items), () => basket.replace(sheet.key, next))
             setSheet(null)
           }}
           onRemove={
@@ -536,26 +578,9 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           </p>
         </Dialog>
       )}
-      {confirmSend && (
-        <Dialog
-          open
-          size="sm"
-          onClose={() => setConfirmSend(null)}
-          title={t('allergy.title')}
-          footer={
-            <>
-              <Button size="lg" variant="secondary" onClick={() => setConfirmSend(null)}>
-                {t('common:cancel')}
-              </Button>
-              <Button size="lg" variant="danger" onClick={() => submit(true)}>
-                {t('allergy.send_anyway')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-lg font-semibold text-danger">{confirmSend}</p>
-        </Dialog>
-      )}
+      {id.dialog}
+      {sendQuestion.dialog}
+      {acceptQuestion.dialog}
       {line && <LineDialog order={order} line={line} onClose={() => setLine(null)} />}
       {more && (
         <MoreDialog order={order} basketEmpty={basket.lines.length === 0} onClose={() => setMore(false)} />

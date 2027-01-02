@@ -1,8 +1,8 @@
-import type { EventPayload, OrderGuest } from '@mubinflow/contracts'
+import type { Allergen, EventPayload, OrderGuest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
-import type { OrderRow } from './state.ts'
+import { knownAllergies, type OrderRow } from './state.ts'
 
 /** The part every ordering event carries. */
 export function about(order: OrderRow, tableIds: string[]): EventPayload<'ordering.guest_attached'> {
@@ -32,6 +32,12 @@ export async function tableNames(ctx: Ctx): Promise<(ids: readonly string[]) => 
 
 export async function guestOf(ctx: Ctx, order: Pick<OrderRow, 'guestId'>): Promise<OrderGuest | null> {
   return order.guestId ? guestForOrder(ctx, order.guestId) : null
+}
+
+/** Every allergy known for the order: told to the waiter, or on the guest's profile. */
+export async function allergiesOf(ctx: Ctx, order: OrderRow): Promise<Allergen[]> {
+  const guest = await guestOf(ctx, order)
+  return knownAllergies(order, guest?.allergies.map((a) => a.allergen) ?? [])
 }
 
 /** Tells open screens, and notes that somebody looked after the table. */

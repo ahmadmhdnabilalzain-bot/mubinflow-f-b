@@ -106,6 +106,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
           }
       return {
         id: l.id,
+        key: l.clientKey,
         menuItemId: l.menuItemId,
         name: l.name,
         nameAr: l.nameAr,
@@ -159,6 +160,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     billAskedAt: row.billAskedAt,
     payBy: row.status === 'open' ? row.payBy : null,
     changedAfterBill: row.changedAfterBill,
+    idCheckedAge: row.idCheckedAge,
     lines,
     discounts: state.discounts.map((d) => ({
       id: d.id,

@@ -1,5 +1,5 @@
 import { identityApi } from '@mubinflow/contracts'
-import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Martini, Settings } from 'lucide-react'
+import { Ban, Banknote, ChefHat, Languages, LayoutGrid, LogOut, Martini, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
@@ -7,6 +7,7 @@ import { call, useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
+import { CallBell } from './call-bell.tsx'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -70,6 +71,18 @@ export function PosHeader({
             <span className="hidden lg:inline">{t('nav.kitchen')}</span>
           </NavLink>
         )}
+        {/* A screen in the kitchen has no side menu, and this is where something runs out. */}
+        {can('catalog.mark_sold_out') && (
+          <NavLink
+            to="/sold-out"
+            // A phone has no room for a fourth tab. Somebody with the side menu finds it there.
+            className={(at) => cx(tab(at), !me.device && 'max-sm:hidden')}
+            aria-label={t('catalog:nav.soldOut')}
+          >
+            <Ban className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('catalog:nav.soldOut')}</span>
+          </NavLink>
+        )}
       </nav>
       <h1
         className={cx(
@@ -80,6 +93,7 @@ export function PosHeader({
       >
         {title}
       </h1>
+      {can('ordering.take_orders') && <CallBell />}
       {children}
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
