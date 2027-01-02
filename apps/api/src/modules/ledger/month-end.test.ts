@@ -107,3 +107,53 @@ describe('costs used and not billed yet', () => {
     expect(await step('2026-11')).toMatchObject({ done: true, amountFils: 0 })
   })
 })
+
+describe('costs not billed yet, sent twice or booked wrongly', () => {
+  it('books them once however often they are sent, and can be taken back in full and answered again', async () => {
+    const company = await t.company()
+    const accounts = await company.owner.call(ledgerApi.accounts)
+    const rent = accounts.find((a) => a.key === 'rent')?.id ?? ''
+    const book = (amountFils: number) =>
+      company.owner.call(ledgerApi.answerAccruals, {
+        body: {
+          month: '2026-12',
+          branchId: company.branchId,
+          items: [{ accountId: rent, amountFils, note: 'Rent for December' }],
+        },
+      })
+    const books = async (from: string, to: string) => {
+      const s = await company.owner.call(ledgerApi.statements, { query: { from, to } })
+      return (code: string) =>
+        s.trialBalance.filter((r) => r.code === code).reduce((n, r) => n + r.debitFils - r.creditFils, 0)
+    }
+    const december = async () => {
+      const of = await books('2026-12-01', '2026-12-31')
+      return [of('6100'), of('2030')]
+    }
+    const step = async () =>
+      (await company.owner.call(ledgerApi.monthEnd, { query: { month: '2026-12' } })).steps.find(
+        (s) => s.key === 'accruals',
+      )
+
+    // The answer gets lost and the button is pressed again, also twice in the same instant.
+    const [first, second] = await Promise.all([book(416_667), book(416_667)])
+    const third = await book(416_667)
+    expect([second, third]).toEqual([first, first])
+    expect(await december()).toEqual([416_667, -416_667])
+    expect(await step()).toMatchObject({ done: true, amountFils: 416_667 })
+
+    await company.owner.call(ledgerApi.takeBackAccruals, { body: { month: '2026-12' } })
+    await company.owner.call(ledgerApi.takeBackAccruals, { body: { month: '2026-12' } })
+    expect(await december()).toEqual([0, 0])
+    // The first day of the next month, where it had been taken out again, holds nothing of it either.
+    const january = await books('2027-01-01', '2027-01-31')
+    expect([january('6100'), january('2030')]).toEqual([0, 0])
+    expect(await step()).toMatchObject({ done: false, amountFils: 0 })
+    // None of what the taking back wrote can itself be reversed into a second booking.
+    const { items } = await company.owner.call(ledgerApi.journal)
+    expect(items.filter((e) => !e.reversed && !e.reversesId)).toEqual([])
+
+    await book(400_000)
+    expect(await december()).toEqual([400_000, -400_000])
+  })
+})

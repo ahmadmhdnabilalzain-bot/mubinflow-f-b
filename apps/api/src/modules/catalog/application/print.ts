@@ -1,11 +1,15 @@
 import type { Allergen, Diet, ItemType, PrintableMenu, SoldBy, WeeklySchedule } from '@mubinflow/contracts'
 import { DAILY_KCAL, menuRules } from '@mubinflow/uae-rules'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
+import { feeProfile } from '../../tax/index.ts'
 import { type PriceRule, priceNow } from '../domain/pricing.ts'
 import { branchChanges } from './branch-menu.ts'
 import { menuStyle } from './menu-style.ts'
+import { marked } from './recipe-marks.ts'
 import { today } from './shared.ts'
 
 /**
@@ -35,8 +39,10 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     .where('i.status', '=', 'active')
     .orderBy('p.position')
     .execute()
+  const marks = await recipeMarks(ctx)
   const own = await branchChanges(ctx)
   const items = rows
+    .map((r) => marked(r, marks))
     .filter(
       (i) =>
         !i.notInBranches.includes(branch.id) &&
@@ -111,6 +117,8 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
       }))
       .filter((s) => s.items.length > 0)
   return {
+    serviceChargeBp: (await feeProfile(ctx, { channel: 'waiter' })).serviceChargeBp,
+    minimumChargeFils: (await consumerNotice(ctx)).minimumChargeFils,
     name: menu.name,
     nameAr: menu.nameAr,
     brandName: brand?.name ?? '',

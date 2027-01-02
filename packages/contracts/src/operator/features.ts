@@ -76,6 +76,7 @@ export function featuresOf(plan: PlanCode, addons: readonly AddonCode[]): PlanFe
  */
 export const EVERY_PLAN_API: readonly string[] = [
   // The venue's own address for guests is part of every plan. What it offers follows the booking and shop features.
+  '/my',
   '/public-page',
   '/public-page-settings',
   '/identity',
@@ -87,6 +88,9 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  // The venue's own front door for guests. What a plan leaves out is not offered on it.
+  '/public-page',
+  '/public-page-settings',
   '/tax',
   '/sync',
   '/operator',
@@ -101,6 +105,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/segments/quote',
   '/insights/home',
   '/insights/heartbeat',
+  // The law on personal data applies whatever the company pays for.
+  '/privacy',
   // How a person is told about things is their own, whatever the company pays for.
   '/notices',
 ]
@@ -113,6 +119,7 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/people/advances', 'payroll'],
   ['/people/adjustments', 'payroll'],
   ['/people', 'staff'],
+  ['/public/jobs', 'staff'],
   ['/stock', 'stock'],
   ['/purchasing', 'stock'],
   ['/compliance', 'compliance'],
@@ -136,6 +143,7 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/segments/catering', 'catering'],
   ['/segments/popups', 'catering'],
   ['/segments/private-events', 'reservations'],
+  ['/public/segments/private-request', 'reservations'],
   ['/segments/groups', 'groups'],
   ['/segments/packing', 'delivery'],
 ]
@@ -143,12 +151,17 @@ const API_PATHS: [string, PlanFeature][] = [
 /** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
 export const EVERY_PLAN_PAGES: readonly string[] = [
   'v/:slug',
+  // Leftovers sell through the ordering every plan has.
+  'leftovers',
+  'leftovers/:branchId',
+  'me/:slug',
   'settings/public-page',
   // Learning the system is not something a plan withholds.
   'guide',
   '',
   'account',
   'approvals',
+  'settings/privacy',
   'clock',
   'connect',
   'device',
@@ -196,6 +209,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'operator/plans',
   'operator/resellers',
   'operator/team',
+  'operator/texts',
   'orders',
   'orders/:id',
   'pickup',
@@ -278,15 +292,20 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['compliance', 'compliance'],
   ['safety', 'compliance'],
   ['print/label', 'compliance'],
+  ['print/sign', 'compliance'],
   ['host', 'reservations'],
+  ['print/queue-code', 'reservations'],
   ['book', 'reservations'],
+  ['events', 'reservations'],
   ['settings/bookings', 'reservations'],
+  ['print/queue-code', 'reservations'],
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
   ['settings/alerts', 'reports'],
   ['guests', 'guests'],
   ['find-guest', 'guests'],
   ['join', 'guests'],
+  ['jobs', 'staff'],
   ['rate', 'guests'],
   ['print/guest-cards', 'guests'],
   ['inbox', 'inbox'],

@@ -38,4 +38,14 @@ export const reservationsEvents = {
   'reservations.left': Reservation,
   /** A waiting party's table is ready. */
   'reservations.table_ready': Reservation,
+  /** A time somebody asked for is bookable again. */
+  'reservations.table_free': z.object({
+    wantedId: Id,
+    name: z.string(),
+    phone: z.string(),
+    language: z.enum(['en', 'ar']),
+    at: IsoDateTime,
+    partySize: z.int(),
+    link: z.string(),
+  }),
 } satisfies EventDefs

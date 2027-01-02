@@ -1,4 +1,5 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
+import { DAILY_KCAL } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../../platform/context.ts'
 import { approvedTranslations, menuStyle, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
@@ -52,7 +53,9 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         imageFileId: i.imageFileId,
         pictureCredit: i.pictureCredit,
         ...(i.pictureMade ? { pictureMade: true } : {}),
+        // The menu counts what the recipe holds too, also where nobody marked the dish with it.
         allergens: i.allergens,
+        allergensKnown: known(i),
         substituteAllergens: i.substituteAllergens,
         diets: i.diets,
         containsAlcohol: i.containsAlcohol,
@@ -92,8 +95,18 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
     style: await menuStyle(ctx),
     sections,
     items,
+    ...(items.some((i) => i.calories !== null) ? { dailyKcal: DAILY_KCAL } : {}),
     ...(Object.keys(translations).length > 0 ? { translations } : {}),
   }
 }
 
 export const guestMenu = (ctx: Ctx, brandId?: string) => menuFor(ctx, visitData(ctx).place, brandId)
+
+/** Sizes and things left out add nothing to a dish. Every other question, and what it asks in turn, has to be checked. */
+function known(item: SellableItem): boolean {
+  const groups = item.groups.flatMap((g) => [g, ...g.options.flatMap((o) => o.followUp ?? [])])
+  return (
+    item.allergensConfirmed &&
+    groups.every((g) => g.kind === 'size' || g.kind === 'remove' || g.allergensChecked)
+  )
+}

@@ -3,6 +3,26 @@
 **Floor** (`modules/floor`): areas, tables, waiter sections and the QR card of each table.
 **Reservations** (`modules/reservations`): bookings by phone, online and by walk-in, the waiting list, the host's day, booking rules and the report.
 
+## Something extra while booking
+
+A venue that takes food ordered ahead picks up to 12 menu items (a set menu, a cake, a bottle) to offer on the booking page. The choice is kept on the guest's phone and opens, already filled, as the order-ahead card of the booking: size, time, the refund rule and payment happen there, so there is one way to pay and one set of checks (allergies, age, minimum spend, refunds). A booking with a deposit pays the table first; the choice waits in the same browser tab. Nothing chosen this way is reserved until it is paid. An item the chosen table or hour does not serve is left out and said so.
+
+## Offering a better table
+
+Off until switched on (settings, bookings, beside choosing a table). A guest who takes a table without a view is told of one free table that has the view feature and whose price rule asks a higher minimum spend: the smallest step up, shown once below the plan. Nothing changes unless the guest takes it.
+
+## Telling guests a table came free
+
+Off until switched on. Under the times, the booking page lists the full ones; a guest picks one and leaves name and mobile (three requests a day per number). When a booking is cancelled or marked no-show, everyone waiting for a time of that day that can now be booked gets a message (`table_free`, WhatsApp template of that name) with a link that opens the booking page on that day, time and party. Nothing is held: the first to finish booking, and pay where the rules ask, has it. Each request is told once. A table freed by a lapsed hold or by shortening a booking does not send messages, and WhatsApp has never been tried with Meta (the template must be approved there).
+
+## Occasions
+
+In the booking rules the venue writes, per occasion (birthday, anniversary, business, other), what staff get ready, one task a line. Guests are offered the occasions that have tasks; booking one notifies the staff, and the booking on the host screen shows the tasks with ticks. Cake, flowers or a bottle that are paid ahead are menu items under "offered while booking"; music and decoration have no price of their own unless the venue makes a menu item for them.
+
+## Joining the queue from a phone
+
+Off until the venue switches it on (settings, bookings). The settings page then shows a code for the door (`/book/<branch>/wait`); the public page links to it while the queue is open: from half an hour before the first arrival to the last, on the venue's own hours. A guest gives name, mobile, party size and allergies, and watches how many parties are before them on the booking page until the host presses "ready". Leaving is free. One place per number and day; somebody else's place is never handed to whoever types their number. Over 60 waiting, the phone is told to ask the host. Nothing is sent by message: the guest's page asks again every 15 seconds, and the host's existing "table ready" message still works.
+
 ## How it works
 
 - One change to the bookings of a branch at a time: every use case takes `lockBook` first. So two people cannot both take the last table.

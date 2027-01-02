@@ -75,7 +75,7 @@ export async function suggest(
     await ctx.tx
       .selectFrom('people.shift')
       .select(['staffId', 'branchId', 'day', 'startTime', 'endTime', 'breakMinutes', 'job'])
-      .where('day', '>=', addDays(week, -6))
+      .where('day', '>=', addDays(week, -20))
       .where('day', '<=', addDays(week, 13))
       .execute()
   ).map((s) => ({
@@ -120,6 +120,7 @@ export async function suggest(
     isRamadan: cal.isRamadan,
     onLeave: (id, day) => leave.some((l) => l.staffId === id && l.from <= day && l.to >= day),
     alcoholBranch: branch.alcoholLicensed,
+    abuDhabi: branch.emirate === 'AUH',
   })
   return {
     settings,

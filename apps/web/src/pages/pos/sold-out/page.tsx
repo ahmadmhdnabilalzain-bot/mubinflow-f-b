@@ -19,6 +19,7 @@ import {
   EmptyState,
   IconButton,
   QueryView,
+  ScreenBody,
   Tabs,
   TextField,
   Toggle,
@@ -53,7 +54,7 @@ export default function SoldOutPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('soldOut.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ScreenBody>
         <div className="mx-auto grid max-w-6xl gap-4 p-4">
           <header className="flex flex-wrap items-center gap-3">
             <div className="flex-1">
@@ -103,7 +104,7 @@ export default function SoldOutPage() {
           </QueryView>
           {can('catalog.manage_menu') && <StockSettings />}
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

@@ -6,13 +6,17 @@ import { startCampaignEmails } from './application/email-campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
+import { forgetStaleGuests } from './application/records.ts'
+import { fetchAllReviews, sendReplies } from './application/reviews.ts'
 import { findMissingRegulars } from './application/rhythm.ts'
 import { expireValue } from './application/value.ts'
 import { guestsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from guests. */
+export { profileIds, renameGuest } from './application/account.ts'
 export { appOffersOpen, type PushAddress, subscribeApp, unsubscribeApp } from './application/app-offers.ts'
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
+export { lastComplaints } from './application/complaints.ts'
 export { type GuestContact, guestContact, servedBefore } from './application/contact.ts'
 export { deliverCampaignEmails } from './application/email-campaigns.ts'
 export { eraseAllGuests } from './application/everybody.ts'
@@ -26,7 +30,8 @@ export {
   type Redemption,
   redeem,
 } from './application/loyalty.ts'
-export { findOrCreateGuest } from './application/profiles.ts'
+export { eraseGuest, exportPerson } from './application/privacy.ts'
+export { findOrCreateGuest, setAllergies } from './application/profiles.ts'
 export { joinPath } from './application/public.ts'
 export { lookupGuests } from './application/queries.ts'
 export {
@@ -50,12 +55,15 @@ export {
   spend,
   takeBackGiftCard,
 } from './application/value.ts'
+// For the connections page: which review sites can be connected.
+export { reviewCompanies } from './infrastructure/reviews/registry.ts'
 
 export const guestsModule: AppModule = {
   name: 'guests',
   routes: guestsRoutes,
   start: async (services) => startCampaignEmails(services),
   handlers: [
+    on('guests.review_reply_approved', 'guests.send_review_reply', (ctx) => sendReplies(ctx)),
     on('sync.rows_arrived', 'guests.work_out_arrivals', (ctx, { table, ids }) =>
       rowsArrived(ctx, table, ids),
     ),
@@ -93,6 +101,14 @@ export const guestsModule: AppModule = {
   ],
   // All decide for the whole company from every branch's records, so they run in the cloud only.
   schedules: [
+    {
+      name: 'guests.retention',
+      every: { day: '03:00' },
+      each: 'company',
+      run: async (ctx) => {
+        await forgetStaleGuests(ctx)
+      },
+    },
     // Company work: offers to installed apps leave from where the other campaigns do.
     { name: 'guests.app_offers', every: { minutes: 1 }, each: 'company', run: sendAppOffers },
 
@@ -115,6 +131,9 @@ export const guestsModule: AppModule = {
         await expireValue(ctx)
       },
     },
+    { name: 'guests.reviews', every: { minutes: 15 }, each: 'company', run: fetchAllReviews },
+    // Retries what did not go the first time.
+    { name: 'guests.review_replies', every: { minutes: 1 }, each: 'company', run: sendReplies },
     { name: 'guests.campaigns', every: { minutes: 10 }, each: 'company', run: prepareCampaigns },
   ],
 }

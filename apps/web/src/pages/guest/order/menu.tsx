@@ -1,6 +1,7 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
 import { legendOf, menuPrice, type SignChoice, signsOf } from '@mubinflow/core'
 import { contained, containsText } from './allergens.ts'
+import { NOTHING, verdict, type Wants } from './filter.ts'
 import { useText } from './text.ts'
 import { cx } from './ui.tsx'
 
@@ -8,7 +9,15 @@ import { cx } from './ui.tsx'
 export const picture = (id: string, width: 160 | 640) =>
   `/api/files/${id}?w=${width}&crop=${width === 160 ? 'square' : 'wide'}`
 
-export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestItem) => void }) {
+export function Menu({
+  menu,
+  wants = NOTHING,
+  onPick,
+}: {
+  menu: GuestMenu
+  wants?: Wants
+  onPick: (item: GuestItem) => void
+}) {
   const x = useText()
   const items = new Map(menu.items.map((i) => [i.id, i]))
   // Written as the branch writes its menus.
@@ -19,11 +28,17 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
   if (menu.sections.length === 0) return <p className="py-8 text-center">{x.t('menu.empty')}</p>
   // The small pictures in the list are credited together at the foot of the page.
   const credited = menu.items.filter((i) => i.imageFileId && i.pictureCredit)
+  const said = new Map(menu.items.map((i) => [i.id, verdict(i, items, wants)]))
+  const listed = [...new Set(menu.sections.flatMap((s) => s.itemIds))]
+  const leftOut = listed.filter((id) => said.get(id) === 'hide').length
+  const sections = menu.sections
+    .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => said.get(id) !== 'hide') }))
+    .filter((s) => s.itemIds.length > 0)
   return (
     <>
       <nav aria-label={x.t('menu.sections')} className="sticky top-0 z-10 -mx-3 bg-canvas px-3 py-2">
         <ul className="flex gap-2 overflow-x-auto">
-          {menu.sections.map((s) => (
+          {sections.map((s) => (
             <li key={s.id} className="shrink-0">
               <a
                 href={`#s-${s.id}`}
@@ -35,7 +50,8 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
           ))}
         </ul>
       </nav>
-      {menu.sections.map((section) => (
+      {leftOut > 0 && <p className="pb-2 text-ink-soft">{x.t('filter.left_out', { n: leftOut })}</p>}
+      {sections.map((section) => (
         <section key={section.id} id={`s-${section.id}`} className="scroll-mt-16 pb-4">
           <h2 className="py-2 text-xl font-bold">{x.name(section)}</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
@@ -46,6 +62,7 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
                   <Dish
                     items={items}
                     item={item}
+                    ask={said.get(id) === 'ask'}
                     price={price}
                     signs={signsOf(item, chosen)}
                     onPick={() => onPick(item)}
@@ -56,6 +73,7 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
           </ul>
         </section>
       ))}
+      {menu.dailyKcal && <p className="pb-4 text-sm text-ink-soft">{x.t('daily_kcal', menu.dailyKcal)}</p>}
       {(legend.length > 0 || note) && (
         <footer className="grid gap-1 border-t border-line py-3 text-sm text-ink-soft">
           {legend.length > 0 && (
@@ -89,6 +107,7 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
 function Dish({
   item,
   items,
+  ask,
   price,
   signs,
   onPick,
@@ -97,6 +116,8 @@ function Dish({
   items: ReadonlyMap<string, GuestItem>
   price: (fils: number) => string
   signs: readonly SignChoice[]
+  /** Not known to be as they asked. */
+  ask: boolean
   onPick: () => void
 }) {
   const x = useText()
@@ -120,9 +141,22 @@ function Dish({
             </bdi>
           )}
         </span>
+        {/* In bold in the list itself, as Ras Al Khaimah asks. Used in every emirate. */}
+        {(item.containsPork || item.containsAlcohol) && (
+          <span className="text-sm font-bold uppercase">
+            {[
+              item.containsPork && x.t('mark.pork'),
+              item.containsAlcohol && x.t('mark.alcohol'),
+              x.t('mark.non_halal'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
         {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
         {contains && <span className="text-sm text-ink-soft">{contains}</span>}
         <Sizes item={item} price={price} />
+        {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
         <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
           <span className="font-semibold num">{priceWords(x, item, price)}</span>
           {item.usualPriceFils !== null && (

@@ -2,7 +2,8 @@ import { randomInt } from 'node:crypto'
 import type { CompInput, CompLeft } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict, notFound } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { addDiscount, orderView } from '../../ordering/index.ts'
 import { ownDiscountFils } from './follow-sums.ts'
 import { givenFils, lockLimit, ofPerson } from './limit.ts'
@@ -124,6 +125,11 @@ export async function redeemToken(ctx: Ctx, input: { orderId: string; lineId: st
   const line = await lineOn(ctx, input.orderId, input.lineId)
   if (line.type !== 'drink' && line.type !== 'alcohol') {
     throw conflict('token_for_drinks', 'Drink tokens are for drinks')
+  }
+  if (line.menuItemId && (await singleDrinksHere(ctx))) {
+    if ((await alcoholicItems(ctx, [line.menuItemId])).size > 0) {
+      throw invalid('alcohol_offer', 'Free drinks and several drinks for one price are not allowed here')
+    }
   }
   // One token, one drink: not a bottle, a package or a round, which a manager's money limit may not cover.
   if (line.qty !== 1000) throw conflict('token_one_drink', 'A drink token covers one drink')

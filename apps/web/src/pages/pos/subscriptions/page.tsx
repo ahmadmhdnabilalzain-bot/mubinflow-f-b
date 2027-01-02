@@ -22,6 +22,7 @@ import {
   EmptyState,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -50,7 +51,7 @@ export default function SubscriptionsPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('meal.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-3xl gap-3">
           <div className="flex flex-wrap justify-end gap-2">
             {can('guests.credit') && (
@@ -123,7 +124,7 @@ export default function SubscriptionsPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
       {open?.what === 'new' && <Sell onClose={close} />}
       {open?.what === 'renew' && <Renew row={open.row} onClose={close} />}
       {open?.what === 'plan' && <PlanForm onClose={close} />}

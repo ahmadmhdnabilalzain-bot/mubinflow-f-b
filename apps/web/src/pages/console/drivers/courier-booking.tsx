@@ -1,5 +1,4 @@
 import { type CourierJob, channelsApi, type Delivery } from '@mubinflow/contracts'
-import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -8,7 +7,7 @@ import { Button, useErrorText, useToast } from '@/shared/ui'
 
 const REFRESH = [channelsApi.deliveries, channelsApi.courierCosts]
 
-/** Calls another company's rider for an order: the price first, then the booking. */
+/** Calls another company's rider for an order: the couriers side by side first, then the booking. */
 export function CallCourier({ delivery }: { delivery: Delivery }) {
   const t = useT('channels')
   const format = useFormat()
@@ -16,48 +15,67 @@ export function CallCourier({ delivery }: { delivery: Delivery }) {
   const errorText = useErrorText('channels')
   const onError = (e: unknown) => toast('error', errorText(e))
   const couriers = useApi(channelsApi.couriers)
-  const [asked, setAsked] = useState<{ courierId: string; feeFils: number; etaMinutes: number } | null>(null)
-  const quote = useAction(channelsApi.courierQuote)
-  const book = useAction(channelsApi.bookCourier, { refreshes: REFRESH, onDone: () => setAsked(null) })
+  const compare = useAction(channelsApi.courierOffers)
+  const book = useAction(channelsApi.bookCourier, { refreshes: REFRESH })
+  const best = useAction(channelsApi.bookBestCourier, {
+    refreshes: REFRESH,
+    onDone: (made) =>
+      toast('done', t('courier.booked_by', { name: made.courierName, amount: format.money(made.feeFils) })),
+  })
   const params = { id: delivery.orderId }
+  if (!(couriers.data ?? []).some((c) => c.active && c.usable)) return null
+  const offers = compare.data?.offers ?? []
+  const first = offers.find((o) => o.feeFils !== null)
+  if (!compare.data) {
+    return (
+      <Button
+        variant="secondary"
+        size="lg"
+        busy={compare.isPending}
+        onClick={() => compare.mutate({ params }, { onError })}
+      >
+        {t('courier.compare')}
+      </Button>
+    )
+  }
   return (
-    <div className="flex flex-wrap gap-2">
-      {asked ? (
-        <>
-          <Button
-            size="lg"
-            busy={book.isPending}
-            onClick={() =>
-              book.mutate(
-                { params, body: { courierId: asked.courierId, feeFils: asked.feeFils } },
-                { onError },
-              )
-            }
-          >
-            {t('courier.book', { amount: format.money(asked.feeFils), minutes: asked.etaMinutes })}
-          </Button>
-          <Button size="lg" variant="quiet" onClick={() => setAsked(null)}>
-            {t('common:cancel')}
-          </Button>
-        </>
-      ) : (
-        (couriers.data ?? [])
-          .filter((c) => c.active && c.usable)
-          .map((c) => (
-            <Button
-              key={c.id}
-              variant="secondary"
-              onClick={() =>
-                quote.mutate(
-                  { params, body: { courierId: c.id } },
-                  { onSuccess: (answer) => setAsked({ courierId: c.id, ...answer }), onError },
-                )
-              }
-            >
-              {t('courier.ask', { name: c.name })}
-            </Button>
-          ))
+    <div className="grid w-full gap-2">
+      {first && (
+        <Button
+          size="lg"
+          busy={best.isPending}
+          onClick={() => best.mutate({ params, body: { upToFils: first.feeFils ?? 0 } }, { onError })}
+        >
+          {t(`courier.by_rule.${compare.data.rule}`)}
+        </Button>
       )}
+      <ul className="grid gap-2">
+        {offers.map((offer) => (
+          <li key={offer.courierId} className="flex flex-wrap items-center justify-between gap-2">
+            <bdi className="font-medium">{offer.name}</bdi>
+            {offer.feeFils === null ? (
+              <span className="text-sm text-ink-soft">{t(`courier.cannot.${offer.reason}`)}</span>
+            ) : (
+              <Button
+                variant="secondary"
+                size="lg"
+                busy={book.isPending}
+                onClick={() =>
+                  book.mutate(
+                    { params, body: { courierId: offer.courierId, feeFils: offer.feeFils ?? 0 } },
+                    { onError },
+                  )
+                }
+              >
+                {t('courier.book', { amount: format.money(offer.feeFils), minutes: offer.etaMinutes ?? 0 })}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Button size="lg" variant="quiet" onClick={() => compare.reset()}>
+        {t('common:cancel')}
+      </Button>
     </div>
   )
 }

@@ -2,7 +2,7 @@
 import { reservationsApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { describeApproval } from '../../identity/index.ts'
-import { orderStake } from '../../ordering/index.ts'
+import { aheadOrder, orderStake } from '../../ordering/index.ts'
 
 const booking = (ctx: Ctx, id: string) =>
   ctx.tx
@@ -15,6 +15,20 @@ const said = (name: string, people: number, at: string) =>
   `${name} · ${people} · ${at.slice(0, 16).replace('T', ' ')}`
 
 export function describeReservationsApprovals(): void {
+  describeApproval(reservationsApi.aheadCannotServe, async (ctx, { params, body }) => {
+    const row = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['name', 'aheadOrderId'])
+      .where('id', '=', params.id)
+      .executeTakeFirst()
+    if (!row?.aheadOrderId) return null
+    const { lines } = await aheadOrder(ctx, row.aheadOrderId)
+    const dishes = lines.filter((l) => body.lineIds.includes(l.id))
+    return {
+      name: [row.name, ...dishes.map((l) => l.name)].join(' · '),
+      amountFils: dishes.reduce((sum, l) => sum + l.amountFils, 0),
+    }
+  })
   describeApproval(reservationsApi.overbook, async (ctx, { body }) => {
     if ('book' in body && body.book) {
       const { name, partySize, date, time } = body.book

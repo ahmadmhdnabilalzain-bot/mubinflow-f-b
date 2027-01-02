@@ -111,7 +111,11 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
   await costs.getByLabel('Amount without VAT').fill('100')
   await costs.getByLabel('What is it for?').fill('Rent not billed')
   await costs.getByRole('button', { name: 'Book these costs' }).click()
-  await expect(page.getByRole('button', { name: 'Add another cost' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Take them back' })).toBeVisible()
+  // Booked wrongly: all of it comes off again, and the question is asked anew.
+  await page.getByRole('button', { name: 'Take them back' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Take them back' }).click()
+  await expect(page.getByRole('button', { name: 'Yes, book them' })).toBeVisible()
 
   // Reversing the entry that the statement line is matched to says so, and frees the line.
   await page.goto('/money/accounts')

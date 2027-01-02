@@ -20,6 +20,7 @@ import {
   LinkButton,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   Tabs,
   TextField,
@@ -38,7 +39,7 @@ export default function VipPage() {
   return (
     <div className="flex h-full flex-col">
       <NightHeader title={t('vip.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <QueryView query={board}>
           {(data) => {
             if (!data.event) {
@@ -67,7 +68,7 @@ export default function VipPage() {
             )
           }}
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

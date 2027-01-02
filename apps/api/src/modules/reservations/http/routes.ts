@@ -11,8 +11,10 @@ import {
   setStatus,
   walkIn,
 } from '../application/booking.ts'
+import { briefing } from '../application/briefing.ts'
 import { listChannels, practiceBooking, replaceChannelSecret, saveChannel } from '../application/channels.ts'
 import { hostDay, report } from '../application/host.ts'
+import { occasionList, tickTask } from '../application/occasion.ts'
 import {
   manageLink,
   myAllergies,
@@ -26,14 +28,18 @@ import {
   myWallet,
   onlineBook,
   onlineCalendar,
+  onlineFull,
   onlineHold,
   onlinePlan,
   onlineTimes,
+  onlineWait,
+  onlineWant,
   venue,
 } from '../application/public.ts'
 import { getRules, saveRules } from '../application/rules.ts'
 
 export function reservationsRoutes(implement: Implement): void {
+  implement(api.briefing, (ctx) => briefing(ctx))
   implement(api.day, (ctx, { query }) => hostDay(ctx, query.date))
   implement(api.availability, (ctx, { query }) =>
     availability(ctx, { ...query, smoking: query.smoking === 'true' }),
@@ -46,6 +52,8 @@ export function reservationsRoutes(implement: Implement): void {
       : change(ctx, body.reservationId, body.change, { force: true }),
   )
   implement(api.change, (ctx, { params, body }) => change(ctx, params.id, body))
+  implement(api.occasionList, (ctx, { params }) => occasionList(ctx, params.id))
+  implement(api.occasionTick, (ctx, { params, body }) => tickTask(ctx, params.id, body.task, body.done))
   implement(api.setStatus, (ctx, { params, body }) => setStatus(ctx, params.id, body))
   implement(api.guestLink, async (ctx, { params }) => ({ url: await manageLink(ctx, params.id) }))
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
@@ -77,6 +85,9 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.myOrderAhead, (ctx, { params }) => myOrderAhead(ctx, params.token))
   implement.public(api.myOrderSend, (ctx, { params, body }) => myOrderSend(ctx, params.token, body))
   implement.public(api.myOrderTime, (ctx, { params, body }) => myOrderTime(ctx, params.token, body))
+  implement.public(api.onlineWait, (ctx, { params, body }) => onlineWait(ctx, params.branchId, body))
+  implement.public(api.onlineFull, (ctx, { params, query }) => onlineFull(ctx, params.branchId, query))
+  implement.public(api.onlineWant, (ctx, { params, body }) => onlineWant(ctx, params.branchId, body))
   implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
   implement.public(api.myWallet, (ctx, { params }) => myWallet(ctx, params.token))

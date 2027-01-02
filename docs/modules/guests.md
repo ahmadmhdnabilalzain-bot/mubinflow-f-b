@@ -52,3 +52,13 @@ sentence and the offer, never a guest.
 - The id of a guest made from a phone number is derived from that number. It stays on an erased profile, so someone with the database could test a number against it.
 - A merge does not move points earned at a venue for the old profile after the merge was made.
 - Withdrawing allergy consent does not remove an allergy added on the other server while the two were apart.
+
+## Personal data (Federal Decree-Law 45/2021)
+
+- Marketing calls are written down before they are made: 09:00 to 18:00, once a day, two unanswered in seven days, never to a do-not-call number.
+- Settings, Personal data: retention periods (off until set), processing record, breach log, breach contact.
+- Retention forgets guest profiles and takes names off old bookings. Open: online orders, deliveries and inbox messages keep their names and numbers.
+
+## Public reviews
+
+Google reviews stand in the feedback list (`application/reviews.ts`). Each has a prepared answer in the review's language; the shared assistant can write another from the words and stars alone. Nothing is published until somebody approves it, and the cloud sends it. Keys are in `guests.review_account`, which no venue computer receives. The Google driver (`infrastructure/reviews/companies/google.ts`) was written from search summaries of the reference and never tried: Google has to approve the project first. Public reviews are left out of the average of our own guests.

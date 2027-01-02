@@ -68,6 +68,7 @@ export default function LabelPage() {
             onChange={(e) => setCopies(e.target.value)}
           />
         </div>
+        <p className="text-sm text-ink-soft">{t('label.chilled_rule')}</p>
         <ChipGroup
           label={t('label.allergens')}
           options={ALLERGENS.map((a) => ({ value: a, label: t(`allergen.${a}`) }))}

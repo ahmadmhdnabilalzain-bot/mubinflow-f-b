@@ -291,13 +291,17 @@ export function checkEInvoice(data: EInvoiceData): string[] {
   return problems
 }
 
-/** Counts Monday to Friday. Public holidays are not known here, so the real date can only be later. */
-export function addBusinessDays(date: string, days: number): string {
+/** Counts Monday to Friday, leaving out the public holidays given. */
+export function addBusinessDays(
+  date: string,
+  days: number,
+  holidays: ReadonlySet<string> = new Set(),
+): string {
   let day = date
   for (let left = days; left > 0; ) {
     day = addDays(day, 1)
     const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
-    if (weekday !== 0 && weekday !== 6) left -= 1
+    if (weekday !== 0 && weekday !== 6 && !holidays.has(day)) left -= 1
   }
   return day
 }

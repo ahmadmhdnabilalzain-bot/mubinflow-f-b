@@ -63,6 +63,10 @@ export const ComboStepInput = inEitherLanguage(
 )
 export type ComboStepInput = z.infer<typeof ComboStepInput>
 
+/** How a dish's calories were worked out. The list is CALORIE_METHODS in uae-rules. */
+export const CalorieMethod = z.enum(['sehhi', 'laboratory', 'food_database', 'software', 'other'])
+export type CalorieMethod = z.infer<typeof CalorieMethod>
+
 const itemShape = {
   brandId: Id,
   name: Name,
@@ -92,6 +96,8 @@ const itemShape = {
   containsPork: z.boolean(),
   minAge: z.int().min(1).max(99).nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
+  /** How the figure was worked out. */
+  calorieMethod: CalorieMethod.nullish(),
   prepMinutes: z.int().min(0).max(600).nullable(),
   barcode: z.string().trim().max(60).nullable(),
   sku: z.string().trim().max(60).nullable(),
@@ -258,6 +264,8 @@ export const GroupInput = inEitherLanguage(
       nameAr: OptionalName,
       min: z.int().min(0).max(20),
       max: z.int().min(1).max(20),
+      /** The allergens of every choice were looked at. A guest's menu may then call a dish free of one. */
+      allergensChecked: z.boolean().optional(),
       options: z.array(GroupOption).min(1).max(40),
     })
     .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] }),
@@ -271,6 +279,7 @@ export const OptionGroup = z.object({
   nameAr: z.string().nullable(),
   min: z.int(),
   max: z.int(),
+  allergensChecked: z.boolean(),
   options: z.array(
     z.object(optionShape).extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() }),
   ),
@@ -639,6 +648,10 @@ export const MenuStyle = z.object({
 export type MenuStyle = z.infer<typeof MenuStyle>
 
 export const PrintableMenu = z.object({
+  /** Charged on top at this branch when eating in: 0 when none. */
+  serviceChargeBp: z.int(),
+  /** Per guest. Null: there is none. */
+  minimumChargeFils: z.int().nullable(),
   style: MenuStyle.optional(),
   name: z.string(),
   nameAr: z.string().nullable(),

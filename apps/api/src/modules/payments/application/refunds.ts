@@ -11,7 +11,9 @@ import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, gatewayFor } from './account.ts'
 import { type AttemptRow, finish } from './attempts.ts'
+import { matchDepositInvoice } from './deposit-invoices.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
+import { creditFollower } from './followers.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney, today } from './money.ts'
 import { owedOnCheck } from './owed.ts'
@@ -108,6 +110,18 @@ export function plan(sources: Source[], totalFils: number, tips: boolean): Part[
   return parts
 }
 
+/** What a follower is told of a credit note and where its money goes. */
+export const credited = (
+  note: { totals: { totalFils: number; vatFils: number } },
+  parts: readonly Part[],
+) => ({
+  onAccountFils: parts
+    .filter((p) => p.source.method === 'house_account')
+    .reduce((s, p) => s + p.amountFils, 0),
+  totalFils: note.totals.totalFils,
+  vatFils: note.totals.vatFils,
+})
+
 export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundView> {
   const detail = await getInvoice(ctx, invoiceId)
   const checkId = await checkOfInvoice(ctx, invoiceId)
@@ -126,7 +140,15 @@ export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundVie
 export type Lines = { lineId: string; qty?: number | null | undefined }[] | null | undefined
 
 /** Issues the credit note and works out the money. Nothing left of the sale: all that was paid goes back. */
-export async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: string, tips: boolean) {
+export async function credit(
+  ctx: Ctx,
+  invoiceId: string,
+  lines: Lines,
+  reason: string,
+  tips: boolean,
+  /** What was put on account comes off before anything is handed back, so that a debt is what shrinks. */
+  accountFirst = false,
+) {
   const checkId = await checkOfInvoice(ctx, invoiceId)
   const note = await issueCreditNote(ctx, { invoiceId, reason, lines })
   const { left } = await getInvoice(ctx, invoiceId)
@@ -134,8 +156,11 @@ export async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: 
   const nothingLeft = Object.values(left).every((qty) => qty <= 0)
   const paid = sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0)
   const total = nothingLeft ? paid : Math.min(paid, note.totals.totalFils)
-  return { checkId, note, parts: plan(sources, total, tips) }
+  return { checkId, note, parts: plan(accountFirst ? onAccountFirst(sources) : sources, total, tips) }
 }
+
+export const onAccountFirst = <T extends { method: string }>(sources: T[]) =>
+  [...sources].sort((a, b) => Number(b.method === 'house_account') - Number(a.method === 'house_account'))
 
 export async function refundPreview(
   ctx: Ctx,
@@ -146,7 +171,8 @@ export async function refundPreview(
   await lockCheckMoney(ctx, await checkOfInvoice(ctx, invoiceId))
   // The credit note is the one place that knows the sum, so it is made and thrown away.
   await sql`savepoint preview`.execute(ctx.tx)
-  const { parts } = await credit(ctx, invoiceId, lines, 'Preview', tips)
+  const follow = await creditFollower(ctx, (await getInvoice(ctx, invoiceId)).invoice.orderId)
+  const { parts } = await credit(ctx, invoiceId, lines, 'Preview', tips, follow !== null)
   await sql`rollback to savepoint preview`.execute(ctx.tx)
   return {
     totalFils: parts.reduce((s, p) => s + p.amountFils + p.tipFils, 0),
@@ -220,6 +246,10 @@ async function writeRefund(
     businessDay: day,
     ...(about.roundingFils ? { roundingFils: about.roundingFils } : {}),
   })
+  // An advance invoice follows the deposit the money left, or came back to.
+  const deposit =
+    source.purpose === 'deposit' ? source.id : source.method === 'deposit' ? source.valueAccountId : null
+  if (deposit) await matchDepositInvoice(ctx, deposit)
   await ctx.audit('payments.refunded', {
     entity: 'payment',
     entityId: source.id,
@@ -403,7 +433,9 @@ export async function refund(
   await lockCheckMoney(ctx, checkId)
   const before = await done(ctx, input.refundId)
   if (before) return before
-  const { note, parts } = await credit(ctx, invoiceId, input.lines, input.reason, input.tips)
+  const follow = await creditFollower(ctx, (await getInvoice(ctx, invoiceId)).invoice.orderId)
+  const { note, parts } = await credit(ctx, invoiceId, input.lines, input.reason, input.tips, follow !== null)
+  await follow?.(credited(note, parts))
   // Counted over the whole bill, so that a large refund cannot be cut into small ones.
   const already = (await sourcesWhere(ctx, { checkId })).reduce(
     (s, p) => s + p.amountFils + p.tipFils - p.leftFils - p.leftTipFils,

@@ -20,3 +20,7 @@ Areas, tables, waiter sections and QR cards (`modules/floor`, screens `/floor`, 
 ## Open
 
 - A combination of tables cannot be drawn as one.
+
+## What a guest is told before choosing a table
+
+Per area, the owner can say when the sun is on it (outdoor areas, one stretch of the day) and how loud it is (quiet, lively, loud). The booking page shows sun or shade at the hour asked for, the noise, and for a table in a room with a stage on the plan, the distance to it in metres (worked out from the layout). Nothing is shown where nobody said. The sun is the venue's own statement, not worked out from the sun's position, and one stretch a day for the whole year.

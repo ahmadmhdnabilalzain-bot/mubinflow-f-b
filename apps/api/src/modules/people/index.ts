@@ -1,22 +1,26 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { forgetOldApplicants } from './application/hiring.ts'
 import { lessonForMistake } from './application/lessons.ts'
 import {
   noteAddedTip,
   noteCreditNote,
   noteReturnedTip,
   noteSale,
+  remindEmiratisation,
   remindExpiringDocuments,
   remindOpenTasks,
   remindWages,
 } from './application/reminders.ts'
 import { peopleRoutes } from './http/routes.ts'
 
-export { type StaffToday, staffToday } from './application/attendance.ts'
 /** The only file other modules may import from people. */
+export { underAlcoholAge } from './application/age.ts'
+export { type StaffToday, staffToday } from './application/attendance.ts'
 export { holidaysOf } from './application/common.ts'
 export { takeBackImportedStaff } from './application/import.ts'
 export { addPay, listStaff, saveStaff } from './application/staff.ts'
 export { suggest as suggestedShifts } from './application/suggest.ts'
+export { branchWagesTonight } from './application/tonight.ts'
 export {
   type BranchCertificates,
   certificatesOfBranch,
@@ -40,6 +44,13 @@ export const peopleModule: AppModule = {
       run: remindExpiringDocuments,
     },
     { name: 'people.wages_due', every: { day: '08:00' }, each: 'company', run: remindWages },
+    { name: 'people.emiratisation', every: { day: '08:30' }, each: 'company', run: remindEmiratisation },
+    {
+      name: 'people.applicants_forgotten',
+      every: { day: '03:00' },
+      each: 'company',
+      run: forgetOldApplicants,
+    },
     { name: 'people.open_tasks', every: { day: '13:00' }, each: 'branch', run: remindOpenTasks },
   ],
 }

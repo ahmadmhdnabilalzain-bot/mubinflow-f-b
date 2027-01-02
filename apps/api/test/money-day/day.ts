@@ -12,6 +12,7 @@ import type { Client } from '../harness.ts'
 import { idChecked } from '../id-checked.ts'
 import { payOnline } from '../payments-fixture.ts'
 import { type Bought, COUPON, officeDay, clock as punch } from './office.ts'
+import { onlineDay } from './online.ts'
 import type { Random } from './random.ts'
 import type { Venue } from './venue.ts'
 
@@ -384,22 +385,13 @@ export async function playDays(
 
   /** The same from the back office: a credit note now, the money when somebody is at the till. */
   const officeRefund = async () => {
-    // A walked-out bill is settled through its debt, and is not credited here.
-    if (walkedOut.length && rng.chance(0.3)) {
-      const refused = await till
-        .call(paymentsApi.creditInvoice, {
-          params: { id: rng.pick(walkedOut) },
-          body: { refundId: rng.id(), reason: 'Disputed' },
-        })
-        .then(
-          () => false,
-          (error: { code: string }) => error.code === 'walked_out_bill',
-        )
-      if (!refused) throw new Error('A walked-out bill was credited')
-      return
-    }
-    if (invoices.length === 0) return
-    const invoiceId = rng.pick(invoices)
+    // A walked-out bill can be wrong too: its debt comes down with the credit note.
+    const walked = walkedOut.length > 0 && rng.chance(0.4)
+    if (!walked && invoices.length === 0) return
+    await correct(rng.pick(walked ? walkedOut : invoices), walked)
+  }
+
+  const correct = async (invoiceId: string, walked: boolean) => {
     const seen = await till.call(paymentsApi.refundView, { params: { id: invoiceId } })
     const open = seen.invoice.lines.filter((l) => (seen.left[l.lineId] ?? 0) > 0)
     if (open.length === 0) return
@@ -410,7 +402,7 @@ export async function playDays(
         body: { refundId: rng.id(), reason: 'Complaint', lines: [{ lineId: rng.pick(open).lineId }] },
       }),
     )
-    note(`credit note ${number}, ${owedFils} owed`)
+    note(`credit note ${number}${walked ? ' on a walk-out' : ''}, ${owedFils} owed`)
   }
 
   const handOver = async () => {
@@ -505,6 +497,38 @@ export async function playDays(
     note(`tip ${tipFils} from a slip`)
   }
 
+  const online = venue.world
+    ? onlineDay({
+        t,
+        company,
+        till,
+        rng,
+        day: () => day,
+        order,
+        settleCheck: settle,
+        openChecks: async (id) => {
+          const full = await read(id)
+          const open = []
+          for (const check of full.checks.filter((c) => c.status === 'open')) {
+            open.push({ id: check.id, openFils: (await view(check.id)).openFils })
+          }
+          return open
+        },
+        invoicesOf: async (id) => {
+          for (const check of (await read(id)).checks) {
+            if (check.invoiceId && check.totals.totalFils > 0) invoices.push(check.invoiceId)
+          }
+        },
+        record,
+        noting,
+        note,
+        lines,
+        settle: () => venue.settle(),
+        menu,
+        world: venue.world,
+      })
+    : null
+
   const moveCash = async () => {
     const kind = rng.pick(['pay_in', 'pay_out', 'safe_drop', 'bank_deposit'] as const)
     const amountFils = rng.pick([500, 1_000, 2_500])
@@ -528,6 +552,9 @@ export async function playDays(
     // What was walked out on is owed, and the till tells it as put on account.
     record('house_account', left.outstandingFils)
     note(`walk-out owing ${left.outstandingFils}`)
+    // Somebody sees at once that a dish on it was wrong.
+    const [wrong] = done.checks.flatMap((c) => c.invoiceId ?? [])
+    if (wrong && rng.chance(0.4)) await correct(wrong, true)
   }
 
   const collect = async () => {
@@ -583,6 +610,15 @@ export async function playDays(
     [4, supplierBill],
     [2, priceCredit],
     [2, paySupplier],
+    // A guest's own phone: only where it can reach the server.
+    ...(online
+      ? ([
+          [5, online.payByLink],
+          [5, online.payLater],
+          [4, online.bookAhead],
+          [6, online.bookedGuestComes],
+        ] as [number, () => Promise<void>][])
+      : []),
   ]
   const total = moves.reduce((s, [w]) => s + w, 0)
   const move = async () => {
@@ -607,6 +643,8 @@ export async function playDays(
     await move()
   }
   clock.set('2027-01-01T19:55:00Z')
+  // Whoever booked for tonight has arrived by now.
+  while (online?.waiting()) await online.bookedGuestComes()
   await sale()
   clock.set('2027-01-01T20:10:00Z')
   await sale()

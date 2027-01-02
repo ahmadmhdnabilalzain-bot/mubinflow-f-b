@@ -15,6 +15,7 @@ import {
   EmptyState,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -35,7 +36,7 @@ export default function GiftCardsPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('cards.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           <Sell />
           <LostCode />
@@ -76,7 +77,7 @@ export default function GiftCardsPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
       {back && <Return sale={back} onClose={() => setBack(null)} />}
     </div>
   )

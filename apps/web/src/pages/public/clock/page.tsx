@@ -6,7 +6,7 @@ import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { StaffLanguagePicker } from '@/features/people/staff-language'
 import { useAction, useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useHoldStaffLanguage, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, ErrorState, Loading, PinPad, useErrorText } from '@/shared/ui'
 
@@ -19,6 +19,8 @@ export default function ClockPage() {
   const client = useQueryClient()
   const staff = useApi(identityApi.deviceStaff)
   const [chosenId, setChosen] = useState<string | null>(null)
+  // The screen turns into the chosen person's language, and back when they are done.
+  useHoldStaffLanguage(chosenId)
   const [signedIn, setSignedIn] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const chosen = staff.data?.find((s) => s.id === chosenId)

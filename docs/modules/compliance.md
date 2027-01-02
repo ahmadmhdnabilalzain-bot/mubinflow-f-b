@@ -41,9 +41,19 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - What both servers can make (list entries, schedules, renewal ticks, recalls) gets an id from `platform.stable_id`.
 - A lot blocked at a venue is blocked in the other branches by the cloud when the block arrives. Releasing is done branch by branch unless the person may release in all of them.
 
+## Food law controls
+
+- Food out of temperature (2 h hot, 4 h cold) and thawing are timers: a start and an end, like cooling. The thawing figure (72 h) is unsure, so each branch confirms or changes it. Reheated food is not cooled again unless the person says it is a new batch.
+- What is refused or accepted in spite of a problem at the door, and deliveries to guests out over 30 minutes (Dubai), become `delivery` records, filled from `purchasing.goods_deviation` and `channels.delivery_overtime`.
+- A lapsed supplier licence warns; in Dubai it blocks until somebody who may approve orders says why. Pork in Dubai needs the permit, and a stand-alone restaurant or café cannot sell it.
+- Ramadan is applied only once the branch has typed the dates and hours of that year's circular (page Alcohol and shisha).
+- The alcohol sales report is filled from the tax events, so it starts with the first sale after this version. "In stock" is now, not the end of the period. A set menu counts only when the item itself is marked as containing alcohol.
+
 ## Open
 
 - Temperature sensors. Readings are typed.
+- Rota warnings for a certified person in charge (Dubai), the food safety in-charge (RAK) and two managers with GHP (Sharjah) are not built: they belong to the rota.
+- Courier riders' time on the way is not watched, only our own drivers.
 - No municipal platform has an official way to send records.
 - A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.
 - Nothing is deleted when a retention period ends. Records are append-only by design, and removing books is an owner's act, not a job. A legal hold (`/settings/subscription`) also stops guests being erased when an account closes.

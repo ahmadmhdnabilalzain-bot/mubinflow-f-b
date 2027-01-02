@@ -13,6 +13,7 @@ import {
   type Tracking,
 } from '@mubinflow/contracts'
 import { businessDay, localDate } from '@mubinflow/core'
+import { deliveryOverTime } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -26,7 +27,7 @@ import { getBranch, listNames } from '../../identity/index.ts'
 import { sendTrackingLink } from '../../inbox/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { cashRounding, takePayment, useDrawer } from '../../payments/index.ts'
-import { dispatchBlock, documentState } from '../domain/rules.ts'
+import { dispatchBlock, documentState, middayBlocked } from '../domain/rules.ts'
 import { jobOf, jobViews } from './couriers.ts'
 import { addFloat, ownOrDispatched } from './driver-work.ts'
 import { stableId } from './shared.ts'
@@ -88,6 +89,7 @@ async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[
     payPerTripFils: row.payPerTripFils,
     payPerHourFils: row.payPerHourFils,
     onDutySince: duty.find((d) => d.driverId === row.id)?.startedAt ?? null,
+    middayConsentOn: row.middayConsentOn,
   }))
 }
 
@@ -185,6 +187,12 @@ export async function board(ctx: Ctx) {
       return byOrder.has(d.orderId) || order?.status === 'open' || order?.gone === false
     })
     .filter((d) => all || (me !== null && d.driverId === me.id))
+  const lateness = await transitRule(ctx)
+  for (const d of deliveries) {
+    if (!d.outAt || d.courier) continue
+    const until = d.deliveredAt ? Date.parse(d.deliveredAt) : d.state === 'out' ? ctx.now.getTime() : null
+    if (until !== null) d.overTime = lateness(minutesBetween(d.outAt, until))
+  }
   const views = await driverViews(ctx, drivers, rows)
   return {
     proofRequired: await proofRequired(ctx),
@@ -207,6 +215,30 @@ async function orderOf(ctx: Ctx, orderId: string): Promise<DeliveryOrder> {
   const [order] = await deliveryOrders(ctx, { businessDay: await today(ctx), ids: [orderId] })
   if (!order) throw notFound('Order')
   return order
+}
+
+const minutesBetween = (from: string, until: number) => Math.floor((until - Date.parse(from)) / 60_000)
+
+/** Whether a delivery out for this many minutes breaks the rule in this branch. */
+async function transitRule(ctx: Ctx): Promise<(minutes: number) => boolean> {
+  const { emirate } = await getBranch(ctx, ctx.branch)
+  const { temperatureControlled } = await driverRules(ctx)
+  return (minutes) => deliveryOverTime(emirate, minutes, temperatureControlled ?? false)
+}
+
+/** Nobody is made to ride in the summer midday hours without having agreed to it. */
+async function refuseMidday(ctx: Ctx, driverId: string, at: Date): Promise<void> {
+  const driver = await ctx.tx
+    .selectFrom('channels.driver')
+    .select(['name', 'middayConsentOn'])
+    .where('id', '=', driverId)
+    .executeTakeFirst()
+  const { middayBan } = await driverRules(ctx)
+  if (driver && middayBlocked(at, driver.middayConsentOn, middayBan)) {
+    throw invalid('driver_midday_ban', `${driver.name} has not agreed to ride at midday in summer`, {
+      name: driver.name,
+    })
+  }
 }
 
 export async function assign(ctx: Ctx, orderId: string, driverId: string | null): Promise<void> {
@@ -244,6 +276,11 @@ export async function assign(ctx: Ctx, orderId: string, driverId: string | null)
         name: driver.name,
       })
     }
+  }
+  // Asked for the time the food is wanted as well: an order taken at noon is still on the road at one.
+  if (driverId) {
+    const due = order.dueAt ? new Date(Math.max(Date.parse(order.dueAt), ctx.now.getTime())) : ctx.now
+    await refuseMidday(ctx, driverId, due)
   }
   const values = {
     driverId,
@@ -321,6 +358,7 @@ export async function setState(
   }
   // Only whoever dispatches sees the picture: it shows a guest's door.
   if (proof.fileId) await protectFile(ctx, proof.fileId, 'channels.dispatch')
+  if (state === 'out') await refuseMidday(ctx, row.driverId, ctx.now)
   const now = ctx.now.toISOString()
   const order = await orderOf(ctx, orderId)
   await ctx.tx
@@ -347,6 +385,23 @@ export async function setState(
         guestId: order.guestId,
         link: trackingUrl(ctx.services.guestUrl(), row.trackingToken),
         key: row.id,
+      })
+    }
+  }
+  // The food was out from the moment it left until it was handed over or brought back.
+  if (state !== 'out' && row.outAt) {
+    const minutes = minutesBetween(row.outAt, ctx.now.getTime())
+    if ((await transitRule(ctx))(minutes)) {
+      const driver = await ctx.tx
+        .selectFrom('channels.driver')
+        .select('name')
+        .where('id', '=', row.driverId)
+        .executeTakeFirst()
+      await ctx.emit('channels.delivery_overtime', {
+        deliveryId: row.id,
+        orderNumber: row.orderNumber,
+        minutes,
+        driverName: driver?.name ?? '',
       })
     }
   }
@@ -499,6 +554,8 @@ export async function saveDriver(ctx: Ctx, id: string, input: z.output<typeof Dr
     active: input.active,
     payPerTripFils: input.payPerTripFils,
     payPerHourFils: input.payPerHourFils,
+    // Left out keeps what was agreed.
+    ...(input.middayConsentOn === undefined ? {} : { middayConsentOn: input.middayConsentOn }),
   }
   if (existing) await ctx.tx.updateTable('channels.driver').set(values).where('id', '=', id).execute()
   else {
@@ -514,7 +571,7 @@ export async function saveDriver(ctx: Ctx, id: string, input: z.output<typeof Dr
 const RULES = 'channels.driver_rules'
 
 export const driverRules = (ctx: Ctx): Promise<DriverRules> =>
-  ctx.setting(RULES, DriverRules, { permitNeeded: true })
+  ctx.setting(RULES, DriverRules, { permitNeeded: true, middayBan: true })
 
 export async function saveDriverRules(ctx: Ctx, rules: DriverRules): Promise<void> {
   await ctx.saveSetting(RULES, rules)
@@ -524,6 +581,22 @@ export async function saveDriverRules(ctx: Ctx, rules: DriverRules): Promise<voi
 
 export async function driverUsers(ctx: Ctx): Promise<{ id: string; name: string }[]> {
   return (await listNames(ctx)).filter((p) => p.active).map(({ id, name }) => ({ id, name }))
+}
+
+/** Whose delivery each order is: the driver's sign-in, or nobody's when a courier company carried it. */
+export async function ridersOfOrders(
+  ctx: Ctx,
+  orderIds: readonly string[],
+): Promise<Map<string, { userId: string | null }>> {
+  if (orderIds.length === 0) return new Map()
+  const rows = await ctx.tx
+    .selectFrom('channels.delivery as d')
+    .leftJoin('channels.driver as r', 'r.id', 'd.driverId')
+    .select(['d.orderId', 'r.userId'])
+    .where('d.orderId', 'in', orderIds)
+    .where('d.state', 'in', ['assigned', 'out', 'delivered'])
+    .execute()
+  return new Map(rows.map((r) => [r.orderId, { userId: r.userId }]))
 }
 
 /** Once a day: papers of drivers that ran out or soon will. */

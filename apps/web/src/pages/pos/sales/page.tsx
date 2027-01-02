@@ -5,7 +5,7 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, EmptyState, LinkButton, QueryView, TextField } from '@/shared/ui'
+import { Button, EmptyState, LinkButton, QueryView, ScreenBody, TextField } from '@/shared/ui'
 
 /** Paid bills, to print again or to give money back. */
 export default function SalesPage() {
@@ -21,7 +21,7 @@ export default function SalesPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('till.past_sales')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-3xl gap-3">
           <TextField label={t('sales.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <QueryView query={sales}>
@@ -74,7 +74,7 @@ export default function SalesPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

@@ -35,6 +35,7 @@ export async function listGroups(ctx: Ctx): Promise<OptionGroup[]> {
     nameAr: g.nameAr,
     min: g.minChoices,
     max: g.maxChoices,
+    allergensChecked: g.allergensChecked,
     usedBy: Number(used.find((u) => u.groupId === g.id)?.count ?? 0),
     options: (optionsOf.get(g.id) ?? []).map((o) => ({
       id: o.id,
@@ -131,6 +132,8 @@ export async function saveGroup(ctx: Ctx, id: string, input: z.output<typeof Gro
         kind: input.kind,
         name: input.name,
         nameAr: blankToNull(input.nameAr),
+        // Left out means nobody has looked.
+        allergensChecked: input.allergensChecked ?? false,
         status: 'active' as const,
         ...limits(input),
       }

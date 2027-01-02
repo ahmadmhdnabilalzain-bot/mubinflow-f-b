@@ -38,6 +38,7 @@ export {
   openDrawers,
   paymentsOfDays,
 } from './application/export.ts'
+export { type Credited, followCredit } from './application/followers.ts'
 export {
   type AccountPayment,
   payFromAccount,
@@ -55,6 +56,7 @@ export {
   onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
+export { tipsOfOrders } from './application/order-tips.ts'
 /** The only file other modules may import from payments. */
 export { creditInvoice } from './application/owed-refunds.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'

@@ -11,22 +11,22 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E1 | See your table before you book: photo of the view, sun or shade at that hour, noise, distance to the stage | Fewer calls, better tables sold | building (venue-booking) |
-| E2 | Table worth more: a better table offered for a higher minimum spend while booking | More income from the same room | idea |
+| E1 | See your table before you book: photo of the view, sun or shade at that hour, noise, distance to the stage | Fewer calls, better tables sold | building (venue-booking): photos, sun or shade, noise and distance to the stage built, not yet on main |
+| E2 | Table worth more: a better table offered for a higher minimum spend while booking | More income from the same room | building (venue-booking): built, not yet on main |
 | E3 | One allergy card for life: told once, warned at every table, shop and booking of the company, checked against each recipe as it is today | Trust, safety | idea |
 | E4 | Group order from many phones: everyone sees the shared basket, who ordered what, pays their own or a share | Big tables without a waiter | idea |
 | E5 | Order before arriving: book, choose the food, it is fired when the party sits down | Faster lunch turns | idea |
 | E6 | "When will my food come": an honest time worked out from the kitchen's load now | Fewer complaints | idea |
 | E7 | Ask the menu: "something light without nuts under 60 dirhams", in any of the offered languages, answers only from real recipes | Sells more, helps tourists | idea |
-| E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | idea |
-| E9 | Waiting list that fills gaps: a cancelled table is offered by WhatsApp to those waiting, first to answer and pay has it | No empty tables | idea |
+| E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | building (venue-booking): built, not yet on main |
+| E9 | Waiting list that fills gaps: a cancelled table is offered by WhatsApp to those waiting, first to answer and pay has it | No empty tables | building (venue-booking): built, not yet on main; WhatsApp never tried with Meta |
 | E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | idea |
 
 ## Regulars
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | idea |
+| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | building (people-rest) |
 | E12 | Win-back by itself: a slipping regular gets the offer that worked for similar guests, with consent and a limit, and the owner sees what came back in dirhams | Measured return | idea |
 | E13 | What a regular is worth in a year, and what losing them costs | Right decisions on comps | idea |
 | E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | idea |
@@ -47,7 +47,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | idea |
+| E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | done: the owner’s home (`/`), "Net profit today" and what it is made of |
 | E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | done: `/money/cash-flow` (13 weeks; warns of a cheque the money will not cover) |
 | E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | done: `/money/fee-check` (claim letters for payment companies and delivery apps; never tried on a real statement) |
 | E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
@@ -84,7 +84,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | idea |
+| E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | built, never tried with a real WhatsApp account |
 | E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | built (setup); no real till’s file tried |
 
 ## Not without a clear yes

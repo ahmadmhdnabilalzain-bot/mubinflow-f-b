@@ -32,6 +32,12 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn: 'Hello {name}, your table at {venue} is ready. Please come to the front desk.',
     bodyAr: 'مرحباً {name}، طاولتكم في {venue} جاهزة. تفضلوا إلى الاستقبال.',
   },
+  table_free: {
+    bodyEn:
+      'Hello {name}, a table for {people} at {venue} is free on {date} at {time}. First to book has it: {link}',
+    bodyAr:
+      'مرحباً {name}، توفرت طاولة لعدد {people} في {venue} بتاريخ {date} الساعة {time}. الأولوية لمن يحجز أولاً: {link}',
+  },
   order_ready: {
     bodyEn: 'Hello {name}, your order from {venue} is ready.',
     bodyAr: 'مرحباً {name}، طلبكم من {venue} جاهز.',
@@ -84,6 +90,7 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   booking_cancelled: 'booking_cancelled',
   booking_reminder: 'booking_reminder',
   table_ready: 'table_ready',
+  table_free: 'table_free',
   order_ready: 'order_ready',
   driver_on_way: 'driver_on_way',
   receipt: 'receipt',
@@ -103,6 +110,7 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   booking_cancelled: ['name', 'venue', 'date', 'time', 'people'],
   booking_reminder: ['name', 'venue', 'date', 'time', 'people', 'link'],
   table_ready: ['name', 'venue'],
+  table_free: ['name', 'venue', 'date', 'time', 'people', 'link'],
   order_ready: ['name', 'venue'],
   driver_on_way: ['name', 'venue', 'link'],
   receipt: ['venue', 'link'],
