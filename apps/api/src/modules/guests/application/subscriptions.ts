@@ -50,6 +50,19 @@ export async function mealPlan(ctx: Ctx, id: string): Promise<MealPlan> {
   return plan
 }
 
+/** A plan and its price, for whoever is asked to approve it. Never refuses: a plan gone shows nothing. */
+export const planStake = async (ctx: Ctx, id: string): Promise<MealPlan | null> =>
+  (await listMealPlans(ctx)).find((p) => p.id === id) ?? null
+
+export async function subscriptionStake(ctx: Ctx, id: string): Promise<MealPlan | null> {
+  const row = await ctx.tx
+    .selectFrom('guests.subscription')
+    .select('planId')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  return row ? planStake(ctx, row.planId) : null
+}
+
 async function lockSubscription(ctx: Ctx, id: string) {
   const row = await ctx.tx
     .selectFrom('guests.subscription')

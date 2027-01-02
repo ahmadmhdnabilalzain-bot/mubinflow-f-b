@@ -1,6 +1,7 @@
 import { addBundleSection, addHealthCheck } from '../../platform/health-checks.ts'
 import { addHelpAction } from '../../platform/help-actions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { describeDevicesApprovals } from './application/approval-subjects.ts'
 import { hardwareSection } from './application/bundle.ts'
 import { ringForReady } from './application/buzzers.ts'
 import { hardwareHealth } from './application/health.ts'
@@ -40,6 +41,8 @@ addHealthCheck(hardwareHealth)
 addBundleSection('hardware', hardwareSection)
 addHelpAction('restart_screen', restartHelp)
 addHelpAction('test_print', testPrintHelp)
+
+describeDevicesApprovals()
 
 export const devicesModule: AppModule = {
   name: 'devices',
