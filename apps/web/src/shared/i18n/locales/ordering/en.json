@@ -384,6 +384,8 @@
   "audit.station_saved": "saved a kitchen station",
   "audit.reason_saved": "saved a reason",
   "audit.settings_saved": "changed the order rules",
+  "notice.guest_allergy_served": "Order #{number}: a guest is allergic to something already served: {dishes}. Go to them now.",
+  "notice.guest_allergy": "Order #{number}: the guest has just told of an allergy. Open it and check with them.",
   "notice.guest_order": "Order #{number} from a guest’s phone waits for you",
   "errors.allergy": "This contains something the guest is allergic to.",
   "errors.already_paid": "Money was already taken for this.",
