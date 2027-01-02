@@ -40,7 +40,7 @@ Name: "{commonprograms}\MubinFlow\Back up now"; Filename: "powershell.exe"; Para
 Name: "{commonprograms}\MubinFlow\Put a backup back"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\task.ps1"" -Do restore -App ""{app}"" -Data ""{commonappdata}\MubinFlow"""
 
 [Run]
-Filename: "http://localhost"; Description: "Open MubinFlow"; Flags: shellexec postinstall skipifsilent nowait
+Filename: "http://localhost"; Description: "Open MubinFlow"; Flags: shellexec postinstall skipifsilent nowait; Check: Works
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\stop.ps1"" -App ""{app}"" -Data ""{commonappdata}\MubinFlow"""; Flags: runhidden waituntilterminated; RunOnceId: "stop"
@@ -53,6 +53,21 @@ Type: filesandordirs; Name: "{app}"
 [Code]
 var
   CloudPage, CopyPage, HttpsPage, RestorePage: TInputQueryWizardPage;
+  SetupFailed: Boolean;
+
+{ An exception after the files are copied is only shown: setup would still end as if all were well. }
+function GetCustomSetupExitCode: Integer;
+begin
+  if SetupFailed then
+    Result := 1
+  else
+    Result := 0;
+end;
+
+function Works: Boolean;
+begin
+  Result := not SetupFailed;
+end;
 
 function Installed: Boolean;
 begin
@@ -128,7 +143,9 @@ begin
   if (not Exec('powershell.exe', Parameters, '', SW_HIDE, ewWaitUntilTerminated, Code)) or (Code <> 0) then
   begin
     DeleteFile(Answers);
-    RaiseException(ExpandConstant('MubinFlow could not be set up. See {commonappdata}\MubinFlow\setup.log'));
+    SetupFailed := True;
+    SuppressibleMsgBox(ExpandConstant('MubinFlow could not be set up. Nothing of yours was changed. Run this installer again, and if it fails again send us the file {commonappdata}\MubinFlow\setup.log'), mbCriticalError, MB_OK, IDOK);
+    exit;
   end;
   DeleteFile(Answers);
   if LoadStringFromFile(ResultFile, Said) then

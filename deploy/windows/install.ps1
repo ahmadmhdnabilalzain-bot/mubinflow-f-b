@@ -8,6 +8,12 @@ param(
   [string] $Result = ''
 )
 $ErrorActionPreference = 'Stop'
+# Whatever stops this script is written where the installer tells people to look.
+trap {
+  New-Item -ItemType Directory -Force -Path $Data | Out-Null
+  "$_`n$($_.InvocationInfo.PositionMessage)" | Out-File -FilePath (Join-Path $Data 'setup.log') -Append -Encoding utf8
+  exit 1
+}
 $release = Join-Path $App "versions\$Version"
 $node = Join-Path $release 'node\node.exe'
 $existing = Test-Path (Join-Path $Data 'current-version')

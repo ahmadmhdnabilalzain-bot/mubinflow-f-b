@@ -5,19 +5,30 @@ $ErrorActionPreference = 'Stop'
 $data = Join-Path $env:ProgramData 'MubinFlow'
 $app = Join-Path $env:ProgramFiles 'MubinFlow'
 
+# Everything that tells why it does not work.
+function Show-Cause {
+  $ErrorActionPreference = 'Continue'
+  Write-Host '--- installer.log'; Get-Content installer.log -Tail 30 | Out-Host
+  Write-Host '--- data folder'; Get-ChildItem $data -Force | Select-Object Mode, Length, Name | Format-Table | Out-Host
+  foreach ($log in @(Join-Path $data 'setup.log') + @(Get-ChildItem (Join-Path $data 'logs') -File -ErrorAction SilentlyContinue).FullName) {
+    if ($log) { Write-Host "--- $log"; Get-Content $log -Tail 60 -ErrorAction SilentlyContinue | Out-Host }
+  }
+  Write-Host '--- task'; Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo | Format-List | Out-Host
+  Write-Host '--- port 80'; Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue | Format-Table | Out-Host
+  Write-Host '--- programs'; Get-Process node, postgres, caddy -ErrorAction SilentlyContinue | Select-Object Name, Id, Path | Format-Table | Out-Host
+}
 function Install {
   $run = Start-Process $Installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=installer.log' -Wait -PassThru
   if ($run.ExitCode -ne 0) {
-    Get-Content installer.log -Tail 40
-    Get-Content (Join-Path $data 'setup.log') -ErrorAction SilentlyContinue
+    Show-Cause
     throw "The installer ended with $($run.ExitCode)"
   }
 }
 function Wait-Healthy {
-  foreach ($i in 1..120) {
+  foreach ($i in 1..60) {
     try { return Invoke-RestMethod http://localhost/api/health -TimeoutSec 2 } catch { Start-Sleep 2 }
   }
-  Get-Content (Join-Path $data 'logs\*.log') -Tail 40
+  Show-Cause
   throw 'The server does not answer'
 }
 
