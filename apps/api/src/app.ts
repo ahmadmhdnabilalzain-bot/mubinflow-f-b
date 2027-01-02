@@ -79,7 +79,10 @@ export async function buildApp(
     log: http.log,
     files: new FileStore(config.dataDir),
     live: new LiveHub(config.databaseUrl),
-    handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
+    handlersFor: (event, table) =>
+      handlers
+        .filter((h) => h.event === event && (!h.tables || (table !== undefined && h.tables.includes(table))))
+        .map((h) => h.name),
     gate: null,
     entitlement: null,
     newOrder: null,
