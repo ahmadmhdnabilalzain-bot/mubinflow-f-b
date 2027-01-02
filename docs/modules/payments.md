@@ -34,6 +34,7 @@
 
 - A page of ours (practice page, posted form, card widget) opened for a bill that has since been paid or changed says so and takes nothing.
 - When a bill is closed, its other open payment pages are closed at the companies.
+- Replacing a guest's page (a changed tip or amount) is one step: the old page is closed at the company, the new payment is written, and only then is the old one given up. So a split part is never without its money, and no offer takes it away in between.
 - A real company's own page cannot be changed by us. Money that arrives from it and finds no room on the bill is written down and sent back at once; the guest's screen says so. What the company will not send back waits for a person, as before. Money for a bill that only grew counts as a part of it.
 
 ## Payment companies
