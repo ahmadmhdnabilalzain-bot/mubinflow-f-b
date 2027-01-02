@@ -6,7 +6,7 @@
 | --- | --- |
 | Take-over of a till | Done: the PIN of somebody who takes money, a question naming the device signed out, a notice to managers (who, when, which device); a second take-over within ten minutes needs a manager (`ordering/take-over.test.ts`) |
 | Support "restart" and "test print" | Done: only support asks, only inside an allowed window, the venue's screen asks again, both logs written, five minutes to answer (`operator/support.test.ts`, `upkeep/two-servers.test.ts`) |
-| Handheld journey in CI | Written: job `handheld`, its own, browsers cached. **Never run in CI** (no pull request). 41 s on this machine without the download |
+| Handheld journey in CI | Job `handheld`, its own, browsers cached. Your handover of 13:28 says it is green on pull request 12; I have not seen the run |
 | 7.24.12 hosting in the UAE | Ready, nothing created: `docs/HOSTING.md`, `deploy/hosting/`, `deploy/box/ship.ts` |
 | Safari and phone faults | Three corrected (below). Looks left to the visuals work |
 | E20 fridge alarm with money | Done from typed readings: `/stock/cold`, a notice with the amount |
@@ -23,25 +23,41 @@ the account and the stored file back. The signature and multipart upload against
   home bar. Removed. **Not seen on a real iPhone.**
 - A cloud kitchen's cashier on a phone had no "switch person", sound or language on till screens.
 
-**Proof** (final code, `claude/stage-5` merged; commit in the table's last row)
+**Proof**, on `c08d796c`: `claude/installer` with `claude/stage-5` at `b14c737b` merged. This report is the only change after it.
 
 ```
-Not in yet: the full run on this commit is still going.
+pnpm lint                     Checked 2705 files. No fixes applied.
+pnpm typecheck                no errors
+pnpm db:types                 no diff
+pnpm test                     Test Files 470 passed (470)   Tests 3622 passed | 1 skipped
+pnpm build                    built
+pnpm e2e                      4 failed | 388 passed (22.0m)
+MF_E2E_HANDHELD=1 handheld    4 passed (Android phone and tablet, iPhone, iPad)
+deploy/test.sh                All good
+hosting, update under load    2,076 requests, 0 failed, slowest 210 ms
 ```
+
+**Not green, so not done by the project's rule. The same four fail on an untouched checkout of `b14c737b`:**
+
+- `devices.spec` "a weight label is printed and read back" and "a label with the price in it": the scanned label adds
+  nothing to the order.
+- `ordering.spec` "cancelling again after the answer got lost": the test finds three "Latte" buttons.
+- `segments.spec` "a bakery takes a cake order": a click waits until the time runs out.
 
 **Not done**
-- The CI job, the Windows runner job and everything on real hardware, as before.
+- Everything on real hardware, as before.
 - Hosting: prices are from third-party pages (the providers' own could not be opened) and say so. Azure Blob does not
   speak S3, so the suggested host needs a UAE provider's storage. One installation holds about 30 busy branches.
 - The AWS warning rests on third-party reports that I could not confirm.
 - Fridge alarm: no sensors; the demo restaurant has no warm fridge.
+- The update under load was measured with the front door in `deploy/hosting`, not with the new extra processes.
 - The order screen on a very short phone shows two rows of dishes: tight, left to the visuals work.
 
 **Outside my folder:** identity (`pinHolder`), ordering (`takeOverUnsent`), contracts `devices.takeOverDevice`,
 `platform/help-actions.ts`, `platform/http.ts` (support may ask for help), operator (`noteInSellerLog`), upkeep,
 widgets `help-request`, counter page and till header, `apps/web/index.html`, `deploy/compose.yaml` (venue domain
 settings, which the hosted cloud could not be given), compliance (`coldUnitsOut`, event `compliance.unit_too_warm`),
-stock (`/stock/cold`), `uae-rules` (`COLD_DISCARD`). Migrations 2303 and 2554.
+stock (`/stock/cold`), the notice list (`stock.cold_risk`), `uae-rules` (`COLD_DISCARD`). Migrations 2303 and 2554.
 
 **For the lead**
 - The owner picks the host. Check the AWS Health Dashboard before anybody chooses `me-central-1`.

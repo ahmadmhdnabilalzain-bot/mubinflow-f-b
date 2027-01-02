@@ -5,6 +5,7 @@ import {
   type OrderLine,
   orderingApi,
   type Tab,
+  type TerminalTask,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Moon, Sun } from 'lucide-react'
@@ -13,6 +14,7 @@ import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
 import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
+import { TerminalTasks, TerminalTasksDialog } from '@/features/nightlife/terminal-tasks.tsx'
 import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -47,6 +49,8 @@ export default function BarPage() {
   const tabs = useApi(nightlifeApi.tabs, { live: ['nightlife', 'ordering'] })
   const [chosen, setChosen] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
+  // Kept here: the tab it came from is gone from the list once it is closed.
+  const [byHand, setByHand] = useState<TerminalTask[]>([])
   return (
     <div data-theme={night ? 'night' : 'day'} className="flex h-full flex-col bg-canvas">
       <NightHeader title={t('bar.title')}>
@@ -74,7 +78,7 @@ export default function BarPage() {
                   </ul>
                 </div>
                 {current ? (
-                  <OpenTab key={current.id} tab={current} />
+                  <OpenTab key={current.id} tab={current} onByHand={setByHand} />
                 ) : (
                   all.length > 0 && <p className="text-ink-soft">{t('bar.choose')}</p>
                 )}
@@ -83,6 +87,7 @@ export default function BarPage() {
           }}
         </QueryView>
       </div>
+      <TerminalTasksDialog tasks={byHand} onClose={() => setByHand([])} />
       {opening && (
         <NewTab
           onClose={() => setOpening(false)}
@@ -217,7 +222,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
 
 type Ask = 'move' | 'hold' | 'credit' | 'walkout' | 'writeoff' | 'tokens' | 'keep' | 'giveup' | null
 
-function OpenTab({ tab }: { tab: Tab }) {
+function OpenTab({ tab, onByHand }: { tab: Tab; onByHand: (tasks: TerminalTask[]) => void }) {
   const t = useT('nightlife')
   const format = useFormat()
   const localName = useLocalName()
@@ -231,10 +236,13 @@ function OpenTab({ tab }: { tab: Tab }) {
   const act = { refreshes: REFRESH }
   const drink = useAction(nightlifeApi.addDrink, act)
   const repeat = useAction(nightlifeApi.repeatRound, act)
-  const release = useAction(nightlifeApi.releaseHold, act)
+  // Said by the action itself: the tab may be gone from the screen before a callback of this one call would run.
+  const toldBy = { ...act, onDone: (r: { byHand: TerminalTask[] }) => onByHand(r.byHand) }
+  const release = useAction(nightlifeApi.releaseHold, toldBy)
   const collect = useAction(nightlifeApi.collectDebt, act)
   const keep = useAction(nightlifeApi.keepTab, act)
-  const giveUp = useAction(nightlifeApi.writeOffTab, act)
+  const giveUp = useAction(nightlifeApi.writeOffTab, toldBy)
+  const close = useAction(nightlifeApi.closeTab, toldBy)
   const id = useIdQuestion(order.data ?? null)
   // Alcohol asks for an ID once per tab, as on every other till screen. Then the same tap goes through.
   const askOrFail = (retry: () => void) => ({
@@ -293,6 +301,16 @@ function OpenTab({ tab }: { tab: Tab }) {
                 <LinkButton size="lg" to={`/pos/pay/${toPay.id}`}>
                   {t('bar.pay')}
                 </LinkButton>
+              )}
+              {lines.length === 0 && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  busy={close.isPending}
+                  onClick={() => close.mutate({ params }, failed)}
+                >
+                  {t('bar.close_empty')}
+                </Button>
               )}
               {can('nightlife.floor') && (
                 <Button size="lg" variant="danger" onClick={() => setAsk('walkout')}>
@@ -373,19 +391,20 @@ function OpenTab({ tab }: { tab: Tab }) {
           confirm={t(ask === 'keep' ? 'bar.keep_open' : 'bar.give_up')}
           busy={keep.isPending || giveUp.isPending}
           onClose={() => setAsk(null)}
-          onConfirm={(reason) =>
-            (ask === 'keep' ? keep : giveUp).mutate(
-              { params, body: { reason } },
-              { ...failed, onSuccess: () => setAsk(null) },
-            )
-          }
+          onConfirm={(reason) => {
+            if (ask === 'keep') {
+              keep.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => setAsk(null) })
+              return
+            }
+            giveUp.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => setAsk(null) })
+          }}
         />
       )}
       {ask === 'move' && <Move tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'tokens' && <Tokens onClose={() => setAsk(null)} />}
-      {ask === 'walkout' && <WalkOut tab={tab} onClose={() => setAsk(null)} />}
+      {ask === 'walkout' && <WalkOut tab={tab} onClose={() => setAsk(null)} onByHand={onByHand} />}
       {ask === 'writeoff' && <WriteOff tab={tab} onClose={() => setAsk(null)} />}
       {picked && <Give tab={tab} line={picked} onClose={() => setPicked(null)} />}
     </div>
@@ -660,12 +679,34 @@ function Tokens({ onClose }: { onClose: () => void }) {
   )
 }
 
-function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+function WalkOut({
+  tab,
+  onClose,
+  onByHand,
+}: {
+  tab: Tab
+  onClose: () => void
+  onByHand: (tasks: TerminalTask[]) => void
+}) {
   const t = useT('nightlife')
   const errorText = useErrorText('nightlife')
   const toast = useToast()
   const [code, setCode] = useState('')
-  const walk = useAction(nightlifeApi.walkOut, { refreshes: REFRESH, onDone: onClose })
+  const walk = useAction(nightlifeApi.walkOut, {
+    refreshes: REFRESH,
+    onDone: (r) => {
+      onClose()
+      onByHand(r.byHand)
+    },
+  })
+  // Before it is confirmed: what will have to be taken on the terminal, hold by hold.
+  let left = tab.openFils
+  const toTake: TerminalTask[] = []
+  for (const hold of tab.holdUnconfirmed ? tab.holds : []) {
+    const amountFils = Math.min(hold.amountFils, left)
+    left -= amountFils
+    if (amountFils > 0) toTake.push({ action: 'take', name: tab.name, amountFils, code: hold.ref })
+  }
   return (
     <Dialog
       open
@@ -688,6 +729,9 @@ function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
         </Button>
       }
     >
+      <div className="mb-3 empty:hidden">
+        <TerminalTasks tasks={toTake} />
+      </div>
       {tab.holds.length > 1 && (
         <div className="mb-3 grid gap-1">
           <p className="text-sm text-ink-soft">{t('bar.holds_to_take')}</p>

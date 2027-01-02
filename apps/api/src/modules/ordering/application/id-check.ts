@@ -7,7 +7,7 @@ import { touched } from './shared.ts'
 import { type LineRow, lockOpenOrder, type OrderRow, partsOf } from './state.ts'
 
 /** The age a line asks of whoever has it, and what for. Nothing for most things. */
-function ageAsked(line: LineRow): { minAge: number; kind: ServeKind } | null {
+export function ageAsked(line: LineRow): { minAge: number; kind: ServeKind } | null {
   const shisha =
     line.itemType === 'shisha' ||
     line.prepArea === 'shisha' ||

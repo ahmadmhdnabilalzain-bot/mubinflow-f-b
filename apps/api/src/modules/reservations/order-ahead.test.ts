@@ -2,8 +2,11 @@ import {
   reservationsApi as api,
   BookingRules,
   floorApi,
+  guestOrderingApi,
   identityApi,
   orderingApi,
+  ShopSettings,
+  taxApi,
 } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
@@ -22,9 +25,9 @@ const DAY = '2027-01-01'
 /** 20:00 in Dubai. */
 const START = '2027-01-01T16:00:00.000Z'
 
-async function venue(rules: Record<string, unknown> = {}) {
+async function venue(rules: Record<string, unknown> = {}, branch: Record<string, unknown> = {}) {
   t.clock.set('2027-01-01T08:00:00Z')
-  const company = await t.company()
+  const company = await t.company(branch)
   await company.owner.call(floorApi.quickSetup, { body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] } })
   const menu: SeededMenu = await seedMenu(t, company)
   await giveTrn(company)
@@ -38,33 +41,46 @@ async function venue(rules: Record<string, unknown> = {}) {
     }),
   })
   const guest = t.anonymous()
-  const made = await guest.call(api.onlineBook, {
-    params: { branchId: company.branchId },
-    body: {
-      date: DAY,
-      time: '20:00',
-      partySize: 2,
-      name: 'Omar',
-      phone: '0501234567',
-      language: 'en',
-      allergies: ['milk'],
-      allergyConsent: true,
-      requestKey: crypto.randomUUID(),
-    },
-  })
-  const token = made.token
-  const view = () => guest.call(api.myOrderAhead, { params: { token } })
-  const send = (more: Record<string, unknown> = {}) =>
-    guest.call(api.myOrderSend, {
-      params: { token },
+  let phone = 0
+  const bookOne = async () => {
+    phone += 1
+    const made = await guest.call(api.onlineBook, {
+      params: { branchId: company.branchId },
       body: {
-        lines: [{ menuItemId: menu.items.margherita, qty: 1_000, confirmAllergy: true }],
-        readyAt: START,
-        acceptRule: true,
+        date: DAY,
+        time: '20:00',
+        partySize: 2,
+        name: 'Omar',
+        phone: `050123456${phone}`,
         language: 'en',
-        ...more,
+        allergies: ['milk'],
+        allergyConsent: true,
+        requestKey: crypto.randomUUID(),
       },
     })
+    const token = made.token
+    const view = () => guest.call(api.myOrderAhead, { params: { token } })
+    const send = (more: Record<string, unknown> = {}) =>
+      guest.call(api.myOrderSend, {
+        params: { token },
+        body: {
+          lines: [{ menuItemId: menu.items.margherita, qty: 1_000, confirmAllergy: true }],
+          readyAt: START,
+          acceptRule: true,
+          language: 'en',
+          ...more,
+        },
+      })
+    return { token, view, send }
+  }
+  const first = await bookOne()
+  const license = async () => {
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    await company.owner.call(floorApi.saveArea, {
+      params: { id: hall?.id as string },
+      body: { name: 'Hall', smoking: false, outdoor: false, licensed: true },
+    })
+  }
   const pay = async (payUrl: string) => {
     await payOnline(t, payUrl)
     await t.drainEvents()
@@ -73,7 +89,19 @@ async function venue(rules: Record<string, unknown> = {}) {
   const booking = async () => (await company.owner.call(api.day, { query: { date: DAY } })).reservations[0]
   const notices = async () =>
     (await company.owner.call(identityApi.listNotifications, { query: {} })).items.map((n) => n.kind)
-  return { company, owner: company.owner, menu, guest, token, view, send, pay, kitchen, booking, notices }
+  return {
+    company,
+    owner: company.owner,
+    menu,
+    guest,
+    ...first,
+    bookAnother: bookOne,
+    license,
+    pay,
+    kitchen,
+    booking,
+    notices,
+  }
 }
 
 const tickets = async (v: Awaited<ReturnType<typeof venue>>) =>
@@ -152,20 +180,132 @@ describe('ordering ahead', () => {
     expect(await v.notices()).not.toContain('reservations.ahead_to_return')
   })
 
-  it('tells the staff to give it back when the venue cancels, or within a softer rule', async () => {
+  const refunds = async (v: Awaited<ReturnType<typeof venue>>) => {
+    await t.drainEvents()
+    let credited = 0
+    for (const invoice of (await v.owner.call(taxApi.listInvoices, { query: {} })).items) {
+      const { creditNotes } = await v.owner.call(taxApi.getInvoice, { params: { id: invoice.id } })
+      credited += creditNotes.reduce((sum, n) => sum + n.totals.totalFils, 0)
+    }
+    return credited
+  }
+
+  it('sends the money back by itself when the venue cancels, or within a softer rule', async () => {
     const v = await venue()
     await v.pay((await v.send()).payUrl)
+    const total = (await v.view()).order?.totalFils ?? 0
     await v.owner.call(api.setStatus, {
       params: { id: (await v.booking())?.id as string },
       body: { action: 'cancel', waiveFee: true },
     })
-    expect(await v.notices()).toContain('reservations.ahead_to_return')
+    expect(await refunds(v)).toBe(total)
+    expect((await v.booking())?.aheadFils).toBe(0)
+    // Asked again, nothing is paid twice.
+    await t.drainEvents()
+    expect(await refunds(v)).toBe(total)
 
     const soft = await venue({ aheadFreeHours: 2 })
     expect((await soft.view()).freeHours).toBe(2)
     await soft.pay((await soft.send()).payUrl)
+    const mine = await soft.guest.call(api.myBooking, { params: { token: soft.token } })
+    expect(mine.aheadBackFils).toBe(mine.aheadFils)
     await soft.guest.call(api.myCancel, { params: { token: soft.token } })
-    expect(await soft.notices()).toContain('reservations.ahead_to_return')
+    expect(await refunds(soft)).toBe(mine.aheadFils)
+  })
+
+  it('keeps it when staff cancel for the guest and the rule says so', async () => {
+    const v = await venue()
+    await v.pay((await v.send()).payUrl)
+    await v.owner.call(api.setStatus, {
+      params: { id: (await v.booking())?.id as string },
+      body: { action: 'cancel' },
+    })
+    expect(await refunds(v)).toBe(0)
+  })
+
+  it('credits and pays back at once what the venue cannot serve', async () => {
+    const v = await venue()
+    await v.pay(
+      (
+        await v.send({
+          lines: [
+            { menuItemId: v.menu.items.margherita, qty: 1_000, confirmAllergy: true },
+            {
+              menuItemId: v.menu.items.latte,
+              qty: 1_000,
+              options: [{ optionId: v.menu.options['Full fat'] ?? '' }],
+              confirmAllergy: true,
+            },
+          ],
+        })
+      ).payUrl,
+    )
+    const id = (await v.booking())?.id as string
+    const before = (await v.owner.call(api.aheadOfBooking, { params: { id } })).order
+    const pizza = before?.lines.find((l) => l.name === 'Margherita')
+    const requestId = crypto.randomUUID()
+    const body = { requestId, lineIds: [pizza?.id as string], message: 'No more dough tonight' }
+    await v.owner.call(api.aheadCannotServe, { params: { id }, body })
+    await v.owner.call(api.aheadCannotServe, { params: { id }, body })
+    const back = await refunds(v)
+    expect(back).toBeGreaterThan(0)
+    expect((await v.booking())?.aheadFils).toBe((before?.totalFils ?? 0) - back)
+    const kitchen = (await v.kitchen()).tickets.flatMap((x) => x.lines.map((l) => l.name))
+    expect(kitchen).not.toContain('Margherita')
+    const now = (await v.owner.call(api.aheadOfBooking, { params: { id } })).order
+    expect(now?.lines.map((l) => l.name)).not.toContain('Margherita')
+    expect((await v.view()).order?.totalFils).toBe((before?.totalFils ?? 0) - back)
+    expect(await v.guest.call(api.myBooking, { params: { token: v.token } })).toMatchObject({
+      venueNote: 'No more dough tonight',
+    })
+    const waiter = await t.person(v.company, 'waiter')
+    await expect(
+      waiter.call(api.aheadCannotServe, {
+        params: { id },
+        body: { ...body, requestId: crypto.randomUUID() },
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('takes alcohol ahead only with the yes, a licensed table, the age, and makes it once the ID is seen', async () => {
+    const drink = (v: Awaited<ReturnType<typeof venue>>) => ({
+      lines: [{ menuItemId: v.menu.items.mojito, qty: 1_000, confirmAllergy: true }],
+    })
+    const no = await venue({}, { alcoholLicensed: true })
+    await expect(no.send(drink(no))).rejects.toMatchObject({ code: 'not_sold_here' })
+
+    const v = await venue({ aheadAlcohol: true }, { alcoholLicensed: true })
+    // The table is not in the licensed part yet.
+    expect((await v.view()).menu.items.map((i) => i.id)).not.toContain(v.menu.items.mojito)
+    await v.license()
+    expect((await v.view()).menu.items.map((i) => i.id)).toContain(v.menu.items.mojito)
+    await expect(v.send(drink(v))).rejects.toMatchObject({ code: 'age_needed' })
+    await v.pay((await v.send({ ...drink(v), confirmedAge: 21 })).payUrl)
+
+    t.clock.set(START)
+    await t.app.worker.runDueSchedules()
+    const held = (await v.kitchen()).tickets
+    expect(held.map((x) => x.state)).toEqual(['held'])
+    const id = (await v.booking())?.id as string
+    expect((await v.owner.call(api.aheadOfBooking, { params: { id } })).idNeeded).toBe(true)
+    await expect(
+      v.owner.call(orderingApi.fire, { params: { id: held[0]?.orderId as string }, body: {} }),
+    ).rejects.toMatchObject({ code: 'order_closed' })
+    await v.owner.call(api.aheadIdSeen, { params: { id }, body: { document: 'passport' } })
+    expect((await v.kitchen()).tickets.map((x) => x.state)).toEqual(['new'])
+    expect((await v.owner.call(api.aheadOfBooking, { params: { id } })).idNeeded).toBe(false)
+  })
+
+  it('refuses a time the kitchen is already full for', async () => {
+    const v = await venue()
+    await v.owner.call(guestOrderingApi.saveShop, { body: ShopSettings.parse({ busyPerQuarter: 1 }) })
+    await v.owner.call(guestOrderingApi.slowShop, { body: { busy: true } })
+    await v.send()
+    const other = await v.bookAnother()
+    // The busy kitchen also needs longer notice.
+    expect((await other.view()).earliest).toBe(START)
+    await expect(other.send()).rejects.toMatchObject({ code: 'slot_full' })
+    await other.send({ readyAt: '2027-01-01T16:15:00.000Z' })
   })
 
   it('is closed where the venue has not switched it on', async () => {

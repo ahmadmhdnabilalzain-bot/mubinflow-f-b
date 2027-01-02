@@ -19,7 +19,7 @@ import { getBranch, listBrands } from '../../identity/index.ts'
 import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { ofThisDish } from '../domain/set-allergens.ts'
 import { bringAllergensUpToDate, setDishAllergens } from './allergens.ts'
-import { assertIdChecked } from './id-check.ts'
+import { ageAsked, assertIdChecked } from './id-check.ts'
 import { assertPacked, stillToPack } from './packing.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
@@ -121,13 +121,19 @@ export async function sendLines(
   // Also for what was paid before it is cooked, which nobody is asked about: the ticket still says it.
   const current = await bringAllergensUpToDate(ctx, lines)
   const dishes = current.flatMap(dishesOf).filter((d) => d.area !== 'none')
-  const groups = Map.groupBy(dishes, (d) => `${stationFor(d.area, stations) ?? ''}:${d.line.course}`)
+  // Alcohol and shisha ordered ahead and paid wait on tickets of their own until the ID has been seen.
+  const waitsForId = (line: LineRow) => aheadPaid(order) && !order.idCheckedAge && ageAsked(line) !== null
+  const groups = Map.groupBy(
+    dishes,
+    (d) => `${stationFor(d.area, stations) ?? ''}:${d.line.course}:${waitsForId(d.line)}`,
+  )
   const now = ctx.now.toISOString()
   const fired: string[] = []
   for (const group of groups.values()) {
     const first = group[0]
     if (!first) continue
-    const held = later !== null || (options.holdCourses ?? []).includes(first.line.course)
+    const forId = waitsForId(first.line)
+    const held = forId || later !== null || (options.holdCourses ?? []).includes(first.line.course)
     const ticketId = ctx.newId()
     const prep = group.flatMap((d) => d.prepMinutes ?? [])
     await ctx.tx
@@ -144,7 +150,9 @@ export async function sendLines(
         prepMinutes: prep.length ? Math.max(...prep) : null,
         sentAt: now,
         // A dish that takes longer than the usual notice is started that much earlier.
-        releaseAt: later && earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0),
+        // No time releases what waits for an ID: a person does.
+        releaseAt:
+          forId || !later ? null : earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0),
         firedAt: held ? null : now,
       })
       .execute()
@@ -190,6 +198,10 @@ export async function sendLines(
   })
   await ctx.live('ordering', { id: order.id })
 }
+
+/** An order placed ahead of a booking: at a table later, paid before it is made. */
+const aheadPaid = (order: Pick<OrderRow, 'channel' | 'dueAt'>) =>
+  order.channel === 'table_qr' && order.dueAt !== null
 
 /** Starts held tickets now, or sets them to start by themselves in a while. */
 export async function fireHeld(

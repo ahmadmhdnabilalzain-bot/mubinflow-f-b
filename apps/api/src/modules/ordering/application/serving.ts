@@ -46,7 +46,14 @@ export async function checkServing(
     const names = lines.filter(of[kind]).map((l) => l.name)
     if (names.length === 0) continue
     const at = when
-    const { allowed, reason } = await mayServe(ctx, { kind, at, channel: channel as Channel })
+    // Ordered ahead with a booking, the only table-code order with a time on it: the venue's own yes to drinks
+    // ahead was asked when the menu was offered, and staff see the ID at the table.
+    const ahead = channel === 'table_qr' && order.dueAt !== null
+    const { allowed, reason } = await mayServe(ctx, {
+      kind,
+      at,
+      channel: ahead ? undefined : (channel as Channel),
+    })
     if (!allowed && reason) throw conflict(`serve_${reason}`, WHY[reason], { kind, names })
     // Abu Dhabi: nobody under 21 sells, serves or handles it. Guests ordering by themselves have no staff file.
     if (kind === 'alcohol' && (await getBranch(ctx)).emirate === 'AUH' && (await underAlcoholAge(ctx))) {

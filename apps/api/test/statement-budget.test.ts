@@ -52,9 +52,9 @@ const BUDGET: Record<string, number> = {
   'start card': 51,
   'card result': 123,
   'pay cash': 129,
-  'guest order': 136,
+  'guest order': 134,
   'guest state': 43,
-  'guest menu': 38,
+  'guest menu': 37,
   board: 31,
   kitchen: 28,
 }

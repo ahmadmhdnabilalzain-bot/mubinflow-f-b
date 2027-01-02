@@ -10,6 +10,8 @@ const Count = z.int().min(1).max(10_000)
 const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
+export * from './tickets.ts'
+
 export const NightSettings = z.object({
   /** An open-price dish the cover charge and entry tickets are sold as. */
   entryItemId: Id.nullable().default(null),
@@ -269,6 +271,29 @@ export type VipBoard = z.infer<typeof VipBoard>
 export const SpendMeter = z.object({ minSpendFils: Money, spentFils: Money, remainingFils: Money }).nullable()
 
 /** The same at the till. mustSettle: no money is taken until it is charged or a manager lets it go. */
+/** What staff have to do themselves on a card terminal that is not connected. */
+export const TerminalTask = z.object({
+  action: z.enum(['take', 'release']),
+  name: z.string(),
+  amountFils: Money,
+  code: z.string(),
+})
+export type TerminalTask = z.infer<typeof TerminalTask>
+const ByHand = z.object({ byHand: z.array(TerminalTask) })
+
+/** An open tab as whoever closes a drawer has to see it. */
+export const TillOpenTab = z.object({
+  id: Id,
+  name: z.string(),
+  openFils: Money,
+  holdFils: Money,
+  codes: z.array(z.string()),
+  /** Left from an earlier night: it has to be dealt with, not just seen. */
+  lastNight: z.boolean(),
+  keptReason: z.string().nullable(),
+})
+export type TillOpenTab = z.infer<typeof TillOpenTab>
+
 export const TillMinimum = z
   .object({ minSpendFils: Money, spentFils: Money, remainingFils: Money, mustSettle: z.boolean() })
   .nullable()
@@ -826,7 +851,33 @@ export const nightlifeApi = {
     summary: 'Give the held card back after the tab was paid another way',
     ...bar,
     params: IdParams,
-    response: Ok,
+    response: ByHand,
+  }),
+  closeTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/close',
+    summary: 'Close a tab nothing was served on',
+    ...bar,
+    params: IdParams,
+    response: ByHand,
+  }),
+  // Under /payments: these are read at the till, by whoever takes money.
+  tillOpenTabs: endpoint({
+    method: 'GET',
+    path: '/payments/open-tabs',
+    summary: 'Tabs still open, with what they owe and what their cards hold',
+    access: 'payments.take',
+    ...branch,
+    response: z.array(TillOpenTab),
+  }),
+  terminalTasks: endpoint({
+    method: 'GET',
+    path: '/payments/orders/:id/terminal',
+    summary: 'What to take or release on the card terminal for a bill',
+    access: 'payments.take',
+    ...branch,
+    params: IdParams,
+    response: z.array(TerminalTask),
   }),
   keepTab: endpoint({
     method: 'POST',
@@ -846,7 +897,7 @@ export const nightlifeApi = {
     approval: true,
     params: IdParams,
     body: z.object({ reason: z.string().trim().min(1).max(200) }),
-    response: Ok,
+    response: ByHand,
   }),
   walkOut: endpoint({
     method: 'POST',
@@ -857,7 +908,7 @@ export const nightlifeApi = {
     approval: true,
     params: IdParams,
     body: WalkOutInput,
-    response: z.object({ capturedFils: Money, outstandingFils: Money }),
+    response: ByHand.extend({ capturedFils: Money, outstandingFils: Money }),
   }),
   collectDebt: endpoint({
     method: 'POST',

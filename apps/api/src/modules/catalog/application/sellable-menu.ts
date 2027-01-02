@@ -20,7 +20,7 @@ import { branchChanges } from './branch-menu.ts'
 import { loadRules } from './price-history.ts'
 import { marked } from './recipe-marks.ts'
 import { stockAllergens } from './stock-allergens.ts'
-import { stockFacts } from './stock-follow.ts'
+import { followsStock, stockFacts } from './stock-follow.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
@@ -102,6 +102,8 @@ export async function sellableMenu(
 }
 
 async function hiddenByStock(ctx: Ctx, items: readonly SellableItem[]): Promise<ReadonlySet<string>> {
+  // A branch whose menu does not follow its stock hides nothing, and an order is not the place to read stock figures.
+  if (!(await followsStock(ctx))) return new Set()
   const stock = await stockFacts(ctx)
   if (stock.settings.show !== 'hide') return new Set()
   const emptied = (item: SellableItem) =>
@@ -201,20 +203,16 @@ async function loadItems(
           .execute()
   const followOptions = await optionRows(followGroups.map((g) => g.id))
   const rules = await loadRules(ctx)
+  // One read for both kinds that change what is shown: whom to credit, and what a machine made.
+  const noted = await tx
+    .selectFrom('catalog.picture')
+    .select(['fileId', 'origin', 'credit'])
+    .where('origin', 'in', ['licensed', 'ai'])
+    .execute()
   const pictures = new Map(
-    (
-      await tx
-        .selectFrom('catalog.picture')
-        .select(['fileId', 'origin', 'credit'])
-        .where('origin', '=', 'licensed')
-        .execute()
-    ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
+    noted.filter((p) => p.origin === 'licensed').map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
   )
-  const made = new Set(
-    (await tx.selectFrom('catalog.picture').select('fileId').where('origin', '=', 'ai').execute()).map(
-      (p) => p.fileId,
-    ),
-  )
+  const made = new Set(noted.filter((p) => p.origin === 'ai').map((p) => p.fileId))
   const stateOf = await availabilityNow(ctx)
   const upsellRules = new Map(
     (await tx.selectFrom('catalog.upsell').select(['targetId', 'itemIds']).execute()).map((r) => [

@@ -639,5 +639,8 @@
   "assistant.approve_two": "وافقوا وأرسلوا إلى شخصين",
   "assistant.approve_few": "وافقوا وأرسلوا إلى {count} أشخاص",
   "assistant.approve_many": "وافقوا وأرسلوا إلى {count} شخصاً",
-  "assistant.approve_other": "وافقوا وأرسلوا إلى {count} شخص"
+  "assistant.approve_other": "وافقوا وأرسلوا إلى {count} شخص",
+  "errors.pause_too_short": "أقل مدة للإيقاف المؤقت {days} أيام",
+  "errors.pause_same_day": "استؤنف اليوم، ويمكن إيقافه مؤقتاً من جديد غداً",
+  "errors.pause_limit": "بلغ الحد المسموح لمرات الإيقاف المؤقت هذا العام"
 }

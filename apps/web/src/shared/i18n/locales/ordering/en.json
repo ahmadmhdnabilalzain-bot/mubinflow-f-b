@@ -942,5 +942,9 @@
   "price.keep_old": "Keep the old price",
   "price.send_new": "Send at the new price",
   "price.moved_title": "The price has changed",
-  "errors.no_terminal": "No card machine is connected here"
+  "errors.no_terminal": "No card machine is connected here",
+  "cards.pay_off": "Paying by phone is chosen, but online payment is off: phones do not offer it.",
+  "cards.print": "Print cards",
+  "cards.outdated": "Print the cards of these tables again: {tables}. What they say is no longer true.",
+  "cards.title": "Table cards"
 }

@@ -761,5 +761,15 @@
   "report.on_account": "On account, not yet paid",
   "errors.ask_staff": "Ask a member of staff before paying again",
   "errors.nothing_to_pay": "There is nothing to pay",
-  "tip_prompt.thanks": "Thank you"
+  "tip_prompt.thanks": "Thank you",
+  "pay.deposit_held": "Deposit held",
+  "pay.deposit_then_left": "Then left to pay",
+  "pay.use_deposit": "Take {amount} from the deposit",
+  "errors.pause_too_short": "A pause lasts at least {days} days",
+  "errors.pause_same_day": "It went on today: it can pause again tomorrow",
+  "errors.pause_limit": "It has paused as often as it can this year",
+  "meal.save_rules": "Save rules",
+  "meal.pause_rules": "Pause rules",
+  "meal.pause_min_days": "Shortest pause, in days",
+  "meal.pause_per_year": "Pauses in twelve months"
 }

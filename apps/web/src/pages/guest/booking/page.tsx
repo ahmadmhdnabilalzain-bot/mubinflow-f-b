@@ -189,7 +189,13 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           onClose={() => setAsking(false)}
           onConfirm={() => cancel.mutate({ params: { token } })}
           title={t('guest.cancel_title')}
-          body={
+          body={`${
+            booking.aheadFils > 0
+              ? `${t(booking.aheadBackFils > 0 ? 'ahead.cancel_back' : 'ahead.cancel_kept', {
+                  amount: format.money(booking.aheadFils),
+                })} `
+              : ''
+          }${
             booking.depositPaidFils > 0
               ? `${t('guest.cancel_body')} ${t(
                   booking.cancelKeptFils > 0 ? 'guest.cancel_kept' : 'guest.cancel_back',
@@ -199,7 +205,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
                   },
                 )}`
               : t('guest.cancel_body')
-          }
+          }`}
           action={t('guest.cancel')}
           busy={cancel.isPending}
         />
