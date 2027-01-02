@@ -6938,6 +6938,9 @@ export interface ReservationsReservation {
   occasionDone: Generated<string[]>
   madeFrom: string | null
   phoneProven: Generated<boolean>
+  confirmBy: string | null
+  blind: Generated<boolean>
+  declined: Generated<boolean>
 }
 
 export interface ReservationsRules {

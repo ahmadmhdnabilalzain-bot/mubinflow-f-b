@@ -623,3 +623,41 @@ test('a cancel window left open past the last free moment asks again with the ne
   await expect(page.getByRole('dialog')).toContainText('has changed since you opened this')
   await expectGoodPage(page)
 })
+
+// A venue with its own server cannot be cut off here (two-servers.test does that), so the server's answer is shaped.
+test('a guest whose booking is a request is told by when, and what to do if it cannot be had', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
+  await page.goto('/settings/bookings')
+  await expect(page.getByLabel('Online bookings while the venue')).toBeVisible()
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.getByLabel('Name').fill('Reem')
+  await page.getByLabel('Phone').fill('0501230014')
+  await page.getByRole('button', { name: 'Book my table' }).click()
+  await expect(page.getByText('Your table is booked')).toBeVisible()
+  let shaped: Record<string, unknown> = { confirmBy: new Date(Date.now() + 15 * 60_000).toISOString() }
+  await page.route('**/reservations/manage/*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), ...shaped } })
+  })
+  await page.getByRole('link', { name: 'Change or cancel' }).click()
+  await expect(page.getByTestId('request')).toContainText('We will confirm by')
+  await expectGoodPage(page)
+  shaped = { status: 'cancelled', declined: true }
+  await page.reload()
+  await expect(page.getByTestId('declined')).toContainText('could not confirm')
+  await expect(page.getByRole('link', { name: 'See other free times' })).toHaveAttribute('href', /party=2/)
+  await expectGoodPage(page)
+  await page.evaluate(() => localStorage.setItem('mf.lang', 'ar'))
+  await page.reload()
+  await expect(page.getByTestId('declined')).toContainText('تعذّر')
+  await expectGoodPage(page)
+})

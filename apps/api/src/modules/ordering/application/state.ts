@@ -259,11 +259,15 @@ export const hasPayments = (state: OrderState) =>
 /** Money that keeps the order's discounts and charges as they are. */
 export const hasFixedPayments = (state: OrderState) => state.checks.some(fixesItsLines)
 
-/** Splits that nobody has paid are undone when prices change, because their amounts would be wrong. */
-export async function resetSplit(ctx: Ctx, state: OrderState): Promise<void> {
-  const stale = state.checks.filter(
+/** The parts of a split that nobody has paid anything of. */
+export const unpaidParts = (state: OrderState) =>
+  state.checks.filter(
     (c) => !c.row.rest && c.row.status === 'open' && c.paidFils === 0 && !c.row.reopenedInvoiceId,
   )
+
+/** Splits that nobody has paid are undone when prices change, because their amounts would be wrong. */
+export async function resetSplit(ctx: Ctx, state: OrderState): Promise<void> {
+  const stale = unpaidParts(state)
   if (stale.length === 0) return
   await ctx.tx
     .updateTable('ordering.guestCheck')

@@ -243,6 +243,15 @@ async function keepFee(
   return before + kept
 }
 
+async function givenBack(ctx: Ctx, depositId: string): Promise<number> {
+  const { fils } = await ctx.tx
+    .selectFrom('payments.refund')
+    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
+    .where('paymentId', '=', depositId)
+    .executeTakeFirstOrThrow()
+  return fils
+}
+
 /**
  * A booking that will not happen: the agreed fee is kept from its deposit and the rest goes back. What cannot be
  * done by itself is told to the staff.
@@ -264,7 +273,15 @@ export async function settleBookingMoney(
     })
   }
   for (const deposit of await heldFor(ctx, input.reservationId)) {
-    const requestId = await stableId(ctx, input.reservationId, 'return', deposit.id)
+    // A booking brought back can be cancelled again: what its fee gave back is a new return, not the first one again.
+    const before = await givenBack(ctx, deposit.id)
+    const requestId = await stableId(
+      ctx,
+      input.reservationId,
+      'return',
+      deposit.id,
+      ...(before > 0 ? [String(before)] : []),
+    )
     let returned = false
     try {
       returned = await returnOnlineDeposit(ctx, deposit.id, deposit.leftFils, {
