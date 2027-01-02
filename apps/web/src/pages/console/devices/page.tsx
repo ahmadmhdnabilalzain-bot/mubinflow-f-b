@@ -15,17 +15,22 @@ import {
   Table,
   TextField,
   useErrorText,
+  useToast,
 } from '@/shared/ui'
 
 export default function DevicesPage() {
   const t = useT('identity')
   const format = useFormat()
+  const toast = useToast()
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Device | null>(null)
   const devices = useApi(identityApi.listDevices, { live: ['identity'] })
   const remove = useAction(identityApi.revokeDevice, {
     refreshes: [identityApi.listDevices],
     onDone: () => setRemoving(null),
+  })
+  const restart = useAction(identityApi.restartScreen, {
+    onDone: () => toast('done', t('devices.restarted')),
   })
   const add = (
     <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)}>
@@ -59,9 +64,20 @@ export default function DevicesPage() {
                   header: '',
                   align: 'end',
                   cell: (d) => (
-                    <Button variant="quiet" size="sm" onClick={() => setRemoving(d)}>
-                      {t('devices.remove')}
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      {d.pairedAt && d.kind !== 'bridge' && (
+                        <Button
+                          variant="quiet"
+                          size="sm"
+                          onClick={() => restart.mutate({ params: { id: d.id } })}
+                        >
+                          {t('devices.restart')}
+                        </Button>
+                      )}
+                      <Button variant="quiet" size="sm" onClick={() => setRemoving(d)}>
+                        {t('devices.remove')}
+                      </Button>
+                    </div>
                   ),
                 },
               ]}

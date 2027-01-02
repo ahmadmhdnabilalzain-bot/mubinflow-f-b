@@ -1,4 +1,13 @@
-import { floorApi, guestOrderingApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  floorApi,
+  guestOrderingApi,
+  identityApi,
+  type Order,
+  orderingApi,
+  paymentsApi,
+  taxApi,
+} from '@mubinflow/contracts'
+import { billRows, type Fils } from '@mubinflow/core'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -190,6 +199,12 @@ test('a tablet at the counter takes an order and starts over', async ({ page, br
   await tablet.getByRole('button', { name: 'Connect' }).click()
   await expect(tablet.getByText('Nobody has a PIN yet.', { exact: false })).toBeVisible()
   await tablet.goto('/kiosk')
+  // Somebody seated brings everything into reach; the next guest starts at full height again.
+  const height = async () => (await dish(tablet, 'Latte').boundingBox())?.y ?? 0
+  await expect(dish(tablet, 'Latte')).toBeVisible()
+  const high = await height()
+  await tablet.getByRole('button', { name: 'Bring it lower' }).click()
+  expect(await height()).toBeGreaterThan(high + 300)
   await dish(tablet, 'Latte').click()
   await dialog(tablet).getByRole('button', { name: /^Add/ }).click()
   await tablet.getByRole('button', { name: /^See your order/ }).click()
@@ -202,6 +217,7 @@ test('a tablet at the counter takes an order and starts over', async ({ page, br
   await tablet.getByRole('button', { name: 'Next guest' }).click()
   await expect(dish(tablet, 'Latte')).toBeVisible()
   await expect(tablet.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
+  await expect(tablet.getByRole('button', { name: 'Bring it lower' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -240,5 +256,97 @@ test('a guest pays from the phone, with a tip, and keeps the receipt', async ({ 
   ])
   await expect(receipt.getByText('Latte')).toBeVisible()
   await expectGoodPage(receipt)
+  expect(errors).toEqual([])
+})
+
+for (const arabic of [false, true]) {
+  test(`the bill shows its charges and adds up, on the phone and on the till (${arabic ? 'ar' : 'en'})`, async ({
+    page,
+    browser,
+  }) => {
+    const words = arabic
+      ? { dish: 'لاتيه', add: /^أضف/, cart: /^اعرض/, send: /^أرسل/, table: 'طاولتك', service: 'رسوم الخدمة' }
+      : {
+          dish: 'Latte',
+          add: /^Add/,
+          cart: /^See your order/,
+          send: /^Send to the kitchen/,
+          table: 'Your table',
+          service: 'Service charge',
+        }
+    const { company, tables, address } = await venue(page)
+    await api(page.request, identityApi.updateCompany, {
+      body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+    })
+    // Charges on top of menu prices, as a hotel restaurant writes them.
+    await api(page.request, taxApi.saveFeeSettings, {
+      body: {
+        validFrom: new Date().toISOString().slice(0, 10),
+        serviceChargeBp: 1000,
+        serviceChargeChannels: ['table_qr', 'waiter'],
+        municipalityFeeBp: 700,
+        feeOnServiceCharge: false,
+        vatOnFee: false,
+        priceBasis: 'vat_inclusive',
+        acceptServiceChargeWarning: true,
+      },
+      branchId: company.branchId,
+    })
+    const errors: string[] = []
+    const guest = await phone(browser, errors, arabic)
+    await guest.goto(address(tables.T1))
+    await dish(guest, words.dish).click()
+    await dialog(guest).getByRole('button', { name: words.add }).click()
+    await guest.getByRole('button', { name: words.cart }).click()
+    await dialog(guest).getByRole('button', { name: words.send }).click()
+    await guest.getByRole('button', { name: words.table }).click()
+    await expect(guest.getByText(words.service)).toBeVisible()
+    await expectGoodPage(guest)
+
+    const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+    const order = await api(page.request, orderingApi.order, {
+      params: { id: orders[0]?.id ?? '' },
+      branchId: company.branchId,
+    })
+    const check = order.checks[0]
+    const lines = check?.lines.reduce((sum, l) => sum + l.amountFils, 0) ?? 0
+    const { added } = billRows(lines as Fils, check?.totals as Order['totals'])
+    // Service, fee and the VAT on them, and with the dishes they come to the total to the fils.
+    expect(added.map((r) => r.kind)).toEqual(['service', 'municipality', 'vat'])
+    expect(lines + added.reduce((sum, r) => sum + r.fils, 0)).toBe(check?.totals.totalFils)
+
+    if (arabic) await useArabic(page)
+    await page.goto(`/pos/pay/${check?.id}`)
+    await expect(page.getByText(words.service)).toBeVisible()
+    await page.setViewportSize(PHONE)
+    await expectGoodPage(page)
+    expect(errors).toEqual([])
+  })
+}
+
+test('the floor pauses table orders and the guest is told, in Arabic', async ({ page, browser }) => {
+  const errors: string[] = []
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser, errors, true)
+  await guest.goto(address(tables.T1))
+  // The switch is offered where phones have ordered lately.
+  await dish(guest, 'لاتيه').click()
+  await dialog(guest).getByRole('button', { name: /^أضف/ }).click()
+  await guest.getByRole('button', { name: /^اعرض/ }).click()
+  await dialog(guest).getByRole('button', { name: /^أرسل/ }).click()
+  await expect(dialog(guest)).toHaveCount(0)
+
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Pause table orders' }).click()
+  await expect(page.getByRole('button', { name: 'Take table orders again' })).toBeVisible()
+  await expectGoodPage(page)
+  await expect(guest.getByText('لا نستقبل الطلبات من هنا مؤقتًا.', { exact: false })).toBeVisible({
+    timeout: 15_000,
+  })
+  await expectGoodPage(guest)
+  await page.getByRole('button', { name: 'Take table orders again' }).click()
+  await expect(guest.getByText('لا نستقبل الطلبات من هنا مؤقتًا.', { exact: false })).toHaveCount(0, {
+    timeout: 15_000,
+  })
   expect(errors).toEqual([])
 })

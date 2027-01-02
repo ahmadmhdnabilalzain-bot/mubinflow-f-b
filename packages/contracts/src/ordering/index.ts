@@ -231,8 +231,18 @@ export const UnsentInput = z.object({
   /** Made once by each browser, to tell its own note from others'. */
   holder: Id,
   items: z.int().min(0).max(999),
+  /** The items themselves, so that a spare till can carry on if this one breaks. */
+  lines: z.array(OrderLineInput).max(100).optional(),
 })
 export type UnsentInput = z.infer<typeof UnsentInput>
+
+/** What a device that broke had typed and not sent. */
+export const LostDevice = z.object({ deviceId: Id, orders: z.int(), items: z.int() })
+export type LostDevice = z.infer<typeof LostDevice>
+
+/** No order: the sale that was on the counter screen. */
+export const TakenBasket = z.object({ orderId: Id.nullable(), lines: z.array(OrderLineInput) })
+export type TakenBasket = z.infer<typeof TakenBasket>
 
 export const Order = z.object({
   id: Id,
@@ -658,6 +668,14 @@ export const orderingApi = {
     body: z.object({ userId: Id.optional() }),
     response: PracticeStatus,
   }),
+  spendPerGuest: endpoint({
+    method: 'GET',
+    path: '/ordering/spend-per-guest',
+    summary: 'What a guest has spent on average lately, to put a value on bookings ahead',
+    ...branch,
+    access: 'reservations.view_report',
+    response: z.object({ fils: z.int().nullable() }),
+  }),
   board: endpoint({
     method: 'GET',
     path: '/ordering/board',
@@ -677,6 +695,29 @@ export const orderingApi = {
     params: IdParams,
     body: UnsentInput,
     response: Ok,
+  }),
+  noteCounterUnsent: endpoint({
+    method: 'PUT',
+    path: '/ordering/unsent/counter',
+    summary: 'Say what is on this device’s counter sale',
+    ...take,
+    body: UnsentInput,
+    response: Ok,
+  }),
+  unsentByDevice: endpoint({
+    method: 'GET',
+    path: '/ordering/unsent/devices',
+    summary: 'Which devices hold items that are not sent',
+    ...take,
+    response: z.array(LostDevice),
+  }),
+  takeOverUnsent: endpoint({
+    method: 'POST',
+    path: '/ordering/unsent/take-over',
+    summary: 'Carry on the baskets of a device that broke, on this one',
+    ...take,
+    body: z.object({ deviceId: Id, holder: Id }),
+    response: z.array(TakenBasket),
   }),
   popularItems: endpoint({
     method: 'GET',

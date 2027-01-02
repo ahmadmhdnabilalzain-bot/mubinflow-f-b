@@ -536,6 +536,7 @@
   "cards.print": "Print receipt",
   "pay.no_cash": "Cards only here. No cash.",
   "errors.cashless_here": "This branch takes no cash",
+  "counter.buzzer": "Buzzer number",
   "owed.title": "To give back",
   "owed.intro": "Credited in the back office. Give each one back the way it was paid.",
   "owed.give": "Give back",

@@ -4,6 +4,7 @@ import { conflict } from '../../../../platform/errors.ts'
 import type { PublicCtx } from '../../../../platform/http.ts'
 import { mailReady, openMail } from '../../../../platform/mail/account.ts'
 import { getCompany } from '../../../identity/index.ts'
+import { guestBase } from '../web-address.ts'
 import { countSend, withReceipt } from './receipt.ts'
 
 /** Takes a request to email the link. It is sent by the server that holds the company's email account. */
@@ -37,7 +38,7 @@ export function emailReceiptByLink(
         branchId: inside.branch,
         invoiceId,
         addressSealed: await inside.seal(address),
-        linkSealed: await inside.seal(`${inside.services.guestUrl()}/receipt/${token}`),
+        linkSealed: await inside.seal(`${await guestBase(inside)}/receipt/${token}`),
         language: input.language,
         at: inside.now.toISOString(),
       })

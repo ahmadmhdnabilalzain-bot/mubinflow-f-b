@@ -323,5 +323,15 @@
   "allergies_of": "حساسية: {list}",
   "list_comma": "، ",
   "guest.allergies": "هل لدى أحد من مجموعتكم حساسية من طعام ما؟",
-  "guest.allergies_hint": "اختر ما يجب ألا يتناوله. نستخدم هذه المعلومة لسلامة طاولتكم فقط. ويرجى إبلاغ النادل أيضاً."
+  "guest.allergies_hint": "اختر ما يجب ألا يتناوله. نستخدم هذه المعلومة لسلامة طاولتكم فقط. ويرجى إبلاغ النادل أيضاً.",
+  "notice.allergy_to_check": "كتب {name} عن حساسية في حجز عبر {channel}: «{note}». اسألوه وأضيفوها إلى الحجز.",
+  "rules.widget": "على موقعكم الإلكتروني",
+  "rules.widget_hint": "ألصقوا هذا الرمز حيث تريدون ظهور نموذج الحجز. يُدفع العربون في تبويب جديد.",
+  "rules.widget_copy": "نسخ الرمز",
+  "report.ahead": "قيمة الحجوزات القادمة",
+  "report.ahead_note_one": "ضيف واحد لم يصل بعد، بمعدل {each} للضيف",
+  "report.ahead_note_two": "ضيفان لم يصلا بعد، بمعدل {each} للضيف",
+  "report.ahead_note_few": "{count} ضيوف لم يصلوا بعد، بمعدل {each} للضيف",
+  "report.ahead_note_many": "{count} ضيفًا لم يصلوا بعد، بمعدل {each} للضيف",
+  "report.ahead_note_other": "{count} ضيف لم يصلوا بعد، بمعدل {each} للضيف"
 }

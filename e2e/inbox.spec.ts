@@ -120,6 +120,40 @@ test('the phone rings on the host screen, who it is appears, and a table is book
   await expect(call).toHaveCount(0)
 })
 
+test('on a phone the call card is small, stays away once closed, and shows the booking’s allergy', async ({
+  page,
+}) => {
+  const { branchId } = await venue(page)
+  await regular(page, branchId)
+  await api(page.request, reservationsApi.book, {
+    body: {
+      date: today(),
+      time: '23:30',
+      partySize: 2,
+      name: 'Sara',
+      phone: '0505557777',
+      allergies: ['peanuts'],
+    },
+    branchId,
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await api(page.request, inboxApi.incomingCall, { body: { phone: '0505557777' }, branchId })
+  await page.goto('/host')
+  const call = page.getByRole('region', { name: 'Call from Sara' })
+  // Folded: one row at the top, which says there is something to read.
+  await expect(call.getByRole('button', { name: 'Show' })).toBeVisible()
+  expect((await call.boundingBox())?.height).toBeLessThan(200)
+  await expect(call).toContainText('Has allergies')
+  await call.getByRole('button', { name: 'Show' }).click()
+  await expect(call.getByText('Peanuts')).toBeVisible()
+  await expectGoodPage(page)
+  await call.getByRole('button', { name: 'Close' }).click()
+  await expect(call).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(call).toHaveCount(0)
+})
+
 test('the caller changes their booking, then cancels it, from the call window', async ({ page }) => {
   const { branchId } = await venue(page)
   await regular(page, branchId)
@@ -313,6 +347,8 @@ const WORDS = {
     confirm: 'Book table',
     arrived: 'Arrived',
     badge: 'Allergy: nuts',
+    bookings: 'Bookings',
+    cardNuts: 'Tree nuts',
     warning: 'Allergy check',
     anyway: 'Add anyway, guest agrees',
     send: 'Send',
@@ -335,6 +371,8 @@ const WORDS = {
     confirm: 'تأكيد الحجز',
     arrived: 'وصل',
     badge: 'حساسية: المكسرات',
+    bookings: 'الحجوزات',
+    cardNuts: 'المكسرات',
     warning: 'تنبيه حساسية',
     anyway: 'أضف، الضيف موافق',
     send: 'إرسال',
@@ -369,6 +407,14 @@ for (const lang of ['en', 'ar'] as const) {
     await page.goto(`/host?date=${tomorrow()}`)
     const row = page.locator('[data-reservation="Layla"]')
     await expect(row).toContainText(w.badge)
+    // The next time they ring, the card says it before anybody has to ask.
+    await page.getByRole('button', { name: w.incoming }).click()
+    await page.getByRole('dialog').getByLabel(w.number).fill('050 444 0002')
+    await page.getByRole('dialog').getByRole('button', { name: w.show }).click()
+    const card = page.getByRole('list', { name: w.bookings })
+    await expect(card.getByText(w.cardNuts, { exact: true })).toBeVisible()
+    await page.screenshot({ path: `.data/shots/call-card-allergy-${lang}.png` })
+    await page.goto(`/host?date=${tomorrow()}`)
     await expectGoodPage(page)
     await row.getByRole('button', { name: w.arrived }).click()
 

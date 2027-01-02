@@ -26,3 +26,22 @@ export async function eventDishes(ctx: Ctx, from: string, to: string): Promise<E
     ),
   )
 }
+
+/** What the clients agreed to pay for the events of each day. */
+export async function eventValues(
+  ctx: Ctx,
+  from: string,
+  to: string,
+): Promise<{ day: string; totalFils: number }[]> {
+  return ctx.tx
+    .selectFrom('segments.event as e')
+    .innerJoin('segments.quote as q', (join) =>
+      join.onRef('q.eventId', '=', 'e.id').onRef('q.version', '=', 'e.acceptedVersion'),
+    )
+    .select(['e.day', 'q.totalFils'])
+    .where('e.branchId', '=', ctx.branch)
+    .where('e.day', '>=', from)
+    .where('e.day', '<=', to)
+    .where('e.status', 'in', ['accepted', 'done'])
+    .execute()
+}
