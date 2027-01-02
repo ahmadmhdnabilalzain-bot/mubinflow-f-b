@@ -251,10 +251,15 @@ test('a guest pays from the phone, with a tip, and keeps the receipt', async ({ 
   await expect(guest.getByText('The bill is paid.', { exact: false })).toBeVisible()
   await expectGoodPage(guest)
 
+  // The receipt is asked for where the connection is bad: it offers another try.
+  await guest.context().route('**/api/guest/receipt/**', (route) => route.abort())
   const [receipt] = await Promise.all([
     guest.waitForEvent('popup'),
     guest.getByRole('link', { name: 'Open the receipt' }).click(),
   ])
+  await expect(receipt.getByText('No connection.', { exact: false })).toBeVisible()
+  await guest.context().unroute('**/api/guest/receipt/**')
+  await receipt.getByRole('button', { name: 'Try again' }).click()
   await expect(receipt.getByText('Latte')).toBeVisible()
   await expectGoodPage(receipt)
   expect(errors).toEqual([])
@@ -469,4 +474,74 @@ test('an allergy said after ordering reaches the kitchen screen, and the phone o
   await expect(page.getByRole('article')).toContainText('milk')
   const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   expect(orders).toHaveLength(1)
+})
+
+test('an answer lost on the way, and the page loaded anew, orders nothing twice', async ({
+  page,
+  browser,
+}) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  const basket = async () => {
+    await dish(guest, 'Latte').click()
+    await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+    await guest.getByRole('button', { name: /^See your order/ }).click()
+  }
+  const send = () =>
+    dialog(guest)
+      .getByRole('button', { name: /^Send to the kitchen/ })
+      .click()
+  // The venue takes the order, and the phone never hears of it.
+  const cut = () =>
+    guest.route('**/api/guest/orders', async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+  const dishes = async () => {
+    const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+    expect(orders).toHaveLength(1)
+    const order = await api(page.request, orderingApi.order, {
+      params: { id: orders[0]?.id ?? '' },
+      branchId: company.branchId,
+    })
+    return order.lines.reduce((sum, l) => sum + l.qty / 1000, 0)
+  }
+
+  await basket()
+  await cut()
+  await send()
+  await expect(dialog(guest).getByRole('alert')).toBeVisible()
+  await guest.unroute('**/api/guest/orders')
+  await guest.reload()
+  // Asked of the venue on loading: it is there, so the basket is empty and says sent.
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  await expect(guest.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
+  expect(await dishes()).toBe(1)
+
+  // A second tap without loading anew is the same basket.
+  await guest.getByRole('button', { name: 'Menu', exact: true }).click()
+  await basket()
+  await cut()
+  await send()
+  await expect(dialog(guest).getByRole('alert')).toBeVisible()
+  await guest.unroute('**/api/guest/orders')
+  await send()
+  await expect(guest.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
+  expect(await dishes()).toBe(2)
+})
+
+test('a set meal says what it contains, and what each choice would add', async ({ page, browser }) => {
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  // The card in the menu: what is in it whatever is chosen. The main of this set is always the pizza.
+  await expect(dish(guest, 'Lunch set')).toContainText(/Contains: .*Milk/)
+  await dish(guest, 'Lunch set').click()
+  const line = dialog(guest).getByTestId('contains')
+  await expect(line).toContainText(/Contains: .*Gluten/)
+  await expect(line).toContainText(/Contains: .*Milk/)
+  await expect(dialog(guest).getByRole('button', { name: /^Latte/ })).toContainText('Contains: Milk')
+  await expect(dialog(guest).getByRole('button', { name: /^Mojito/ })).not.toContainText('Contains')
+  await expectGoodPage(guest)
 })

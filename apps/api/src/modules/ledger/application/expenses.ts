@@ -156,3 +156,19 @@ export async function cancelExpense(ctx: Ctx, id: string, today: string): Promis
   })
   await ctx.audit('ledger.expense_cancelled', { entity: 'expense', entityId: id })
 }
+
+/** Expenses that claim VAT and have no picture of the tax invoice behind them. */
+export async function claimsWithoutPaper(
+  ctx: Ctx,
+  from: string,
+): Promise<{ count: number; vatFils: number }> {
+  const row = await ctx.tx
+    .selectFrom('ledger.expense')
+    .select((eb) => [eb.fn.countAll<number>().as('n'), eb.fn.sum<string>('vatFils').as('fils')])
+    .where('date', '>=', from)
+    .where('vatFils', '>', 0)
+    .where('fileId', 'is', null)
+    .where('cancelled', '=', false)
+    .executeTakeFirstOrThrow()
+  return { count: Number(row.n), vatFils: Number(row.fils ?? 0) }
+}

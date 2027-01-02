@@ -96,3 +96,17 @@ All good
 ```
 
 Not done: no label printer was tried; timing lines up one ticket, not two stations; the cloud kitchen pack keeps its own packing screen.
+
+## 9. Follow-on: one Arabic across the product, and pictures from image models only
+
+**Arabic.** `GLOSSARY.md` has an Arabic word list; `apps/web/src/shared/i18n/words.test.ts` fails on a word decided against, a missing shadda, Arabic-Indic digits, left-over English and a counted word without its forms. All `ar.json` files follow it. The looks pass was stopped by the lead before it began; visuals have a phase of their own.
+
+**Pictures.** The drawn dish art is gone (migration 3040 takes it off existing items); a dish without a photo shows its name alone. Menu, Pictures by computer: fal.ai or Google (Nano Banana) through `platform/ai` for keys, limit and cost; one versioned house style; 2 to 4 proposals a dish or a whole menu at once; cost shown first; a venue's own photo can be improved and got back; nothing reaches guests unapproved; delivery apps never get a made picture. `scripts/library-make-pictures.ts` fills the shared library once. How to try with the owner's key: `docs/modules/library.md`.
+
+**Not done or not proven.** No call has reached fal.ai or Google: request shapes come from their client libraries (@fal-ai/client 1.11, @google/genai 3.12), and fal model names and parameters are the likeliest thing to need a correction. The library holds no picture until the seller runs the script. Venue servers do not hold the seller's library pictures themselves.
+
+**For the owner to decide.** An improved own photo is treated as a made picture (marked for guests, kept from delivery apps) because a model redraws every pixel. Say if an "improved" photo should count as a photo.
+
+**Words for a native speaker.** Happy hour «ساعة التخفيضات»; "single-use item" «مستلزم يُستعمل مرة واحدة»; «حساب» for both a table's bill and a customer account; kitchen "fire" «أرسل … للتحضير»; room charges «قيود الغرف»; catering «التموين»; "Regulars today" «زوار اليوم»; «رقم الضيف» for a regular's number; rider «المندوب» against driver «السائق»; supplier payments «سداد المورّدين»; chargebacks «اعتراضات البطاقات».
+
+**Changes outside the module:** `platform/ai/ask.ts` (`aiWorkKind`, `queueAiWork`), `platform/config.ts` (`MF_AI_PRACTICE_PICTURE`), the connections page and its reader (pictures can now be connected), locales of every module.

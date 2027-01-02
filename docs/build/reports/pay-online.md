@@ -14,6 +14,7 @@ Branch `claude/pay-online`, started from `claude/stage-5`.
 - A refund is never sent again by itself to a company that might pay twice.
 - One contract test every driver runs through (`payments/contract.test.ts`).
 - Migration `2133`.
+- Added at the lead's request (E24): "Money, Fees and missing money". Agreed fees per company and card, payouts that kept more, money past its day, and a claim letter for each, also for delivery app statements. Migration `2134_payments_fee_check.sql`. **The card's type is not recorded yet:** no driver passes it on, so a fee written for one card type covers nothing until that is done.
 
 ## The companies
 
@@ -58,4 +59,24 @@ The top of each driver file names every endpoint, field and value that could not
 
 ## Proof
 
-Not yet filled in: the full run on the final code is still going.
+Run on `claude/pay-online` merged with `claude/stage-5` at abc60474.
+
+```
+pnpm fix, typecheck      pass
+pnpm build               built
+pnpm test                16 failed of 3337; 2 of them were Arabic texts of this package, corrected after the run
+pnpm exec playwright test --trace off
+                         323 passed, 6 failed; 2 were journeys of this package, corrected and run again: 4 passed
+bash deploy/test.sh      All good (image built before the E24 pages)
+```
+
+Failing and not from this package:
+
+| Where | What |
+| --- | --- |
+| `operator/plan-lists`, `help/texts`, `every-page.spec` | The new `settings/ai` page is in no plan list and has no help |
+| `security/every-endpoint` | `PUT /purchasing/sending` keeps an answer with a secret for repeated requests |
+| `i18n/words.test` | Arabic words in guides, connections, AI settings, card machines and bill QR texts |
+| `sync/chaos` | The local database ran out of connections in the full run |
+| `identity.spec` | No "Tables" link after a waiter signs in |
+| `payments.spec` (Arabic, counted dishes) | The refusal naming the dish is not shown |

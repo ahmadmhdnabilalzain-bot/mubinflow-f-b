@@ -89,5 +89,5 @@ export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): P
       dedupeKey: `nightlife.shortfall:${booking.id}`,
     })
   }
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
 }

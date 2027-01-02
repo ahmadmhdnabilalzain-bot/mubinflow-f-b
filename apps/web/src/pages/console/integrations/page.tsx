@@ -1,3 +1,4 @@
+import { Assistant } from '@/features/integrations/assistant.tsx'
 import { Keys } from '@/features/integrations/keys.tsx'
 import { Webhooks } from '@/features/integrations/webhooks.tsx'
 import { useT } from '@/shared/i18n'
@@ -10,6 +11,7 @@ export default function IntegrationsPage() {
       <PageHeader title={t('title')} intro={t('intro')} />
       <div className="grid gap-5 lg:max-w-3xl">
         <Keys />
+        <Assistant />
         <Webhooks />
         <p className="text-sm text-ink-soft">
           {t('docs')}{' '}

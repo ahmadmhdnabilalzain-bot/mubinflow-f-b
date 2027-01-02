@@ -105,6 +105,7 @@
   "venue.canteen": "Canteen",
   "branch": "Branch",
   "notifications": "Notifications",
+  "notification": "Notification",
   "notifications.empty": "Nothing needs your attention.",
   "notifications.unread_one": "{count} unread notification",
   "notifications.unread_other": "{count} unread notifications",

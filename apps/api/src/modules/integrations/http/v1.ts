@@ -23,15 +23,15 @@ const GRANTS: Record<ApiScope, Permission[]> = {
   'guests.read': ['guests.find'],
 }
 
-const PER_KEY = { max: 120, timeWindow: 60_000 }
+export const PER_KEY = { max: 120, timeWindow: 60_000 }
 const PER_ADDRESS = { max: 1_200, timeWindow: 60_000 }
 
 const refused = () => new AppError(401, 'api_key_refused', 'This key does not work')
 
-const bearer = (request: FastifyRequest) =>
+export const bearer = (request: FastifyRequest) =>
   /^Bearer (mfk_[A-Za-z0-9_-]{10,100})$/.exec(request.headers.authorization ?? '')?.[1]
 
-async function keyOf(services: Services, request: FastifyRequest) {
+export async function keyOf(services: Services, request: FastifyRequest) {
   const token = bearer(request)
   if (!token) throw refused()
   const now = services.clock.now().toISOString()
@@ -48,6 +48,7 @@ async function keyOf(services: Services, request: FastifyRequest) {
         'k.scopes',
         'k.sandbox',
         'k.expiresAt',
+        'k.madeById',
         'b.closingHour',
         'b.runMode',
       ])
@@ -62,9 +63,9 @@ async function keyOf(services: Services, request: FastifyRequest) {
   return key
 }
 
-type Found = Awaited<ReturnType<typeof keyOf>>
+export type Found = Awaited<ReturnType<typeof keyOf>>
 
-function actorOf(key: Found): Actor {
+export function actorOf(key: Found): Actor {
   return {
     kind: 'device',
     id: key.id,
@@ -88,15 +89,22 @@ function read<T>(schema: z.ZodType<T>, value: unknown): T {
 
 const Params = z.object({ id: z.uuid().toLowerCase() })
 
+/** The parts of a request a call reads, so that the assistant address can make one up from a tool's arguments. */
+export interface Asked {
+  params?: unknown
+  query?: unknown
+  body?: unknown
+}
+
 type Handlers = {
   [K in keyof typeof publicV1]: (
     ctx: Parameters<typeof run.menu>[0],
     key: run.Key,
-    request: FastifyRequest,
+    request: Asked,
   ) => Promise<unknown>
 }
 
-const id = (request: FastifyRequest) => read(Params, request.params).id
+const id = (request: Asked) => read(Params, request.params).id
 
 const HANDLERS: Handlers = {
   key: (ctx, key) => run.keyInfo(ctx, key),
@@ -111,6 +119,55 @@ const HANDLERS: Handlers = {
   payments: (ctx, key, request) => run.payments(ctx, key, read(publicV1.payments.query, request.query)),
   stock: (ctx, key) => run.stock(ctx, key),
   guests: (ctx, key, request) => run.guests(ctx, key, read(publicV1.guests.query, request.query).search),
+}
+
+/** One call of the public API, whoever brought it: written in the log, checked and answered. */
+export async function serve(
+  services: Services,
+  key: Found,
+  name: keyof typeof publicV1,
+  asked: Asked,
+  actor: Actor,
+  call: string,
+): Promise<unknown> {
+  const route = publicV1[name]
+  const who = { companyId: key.companyId, branchId: key.branchId, actor }
+  // Written down first and on its own, so that a call that is refused or fails is on record too.
+  await logCall(services, who, key, call)
+  if (route.scope && !key.scopes.includes(route.scope)) {
+    throw new AppError(403, 'scope_missing', `This key may not do this. It needs ${route.scope}`)
+  }
+  if (await followsCloud(services)) {
+    throw new AppError(409, 'cloud_only', 'The API is answered by the cloud.')
+  }
+  // Work for a venue with its own server is done there: the cloud only shows its copy.
+  if (route.method !== 'GET' && key.runMode === 'venue') {
+    throw new AppError(409, 'branch_elsewhere', 'This branch works on its own server')
+  }
+  await services.entitlement?.({
+    endpoint: { method: route.method, path: `/integrations${route.path}` } as Endpoint,
+    companyId: key.companyId,
+    closingHour: key.closingHour,
+  })
+  return runAs(services, who, async (ctx) =>
+    (route.response as z.ZodType).parse(await HANDLERS[name](ctx, key, asked)),
+  )
+}
+
+export function logCall(
+  services: Services,
+  who: { companyId: string; branchId: string; actor: Actor },
+  key: Found,
+  call: string,
+) {
+  return runAs(services, who, async (ctx) => {
+    await ctx.audit('integrations.api_called', { entity: 'api_key', entityId: key.id, details: { call } })
+    await ctx.tx
+      .updateTable('integrations.apiKey')
+      .set({ lastUsedAt: ctx.now.toISOString() })
+      .where('id', '=', key.id)
+      .execute()
+  })
 }
 
 export function publicApiRoutes(api: FastifyInstance, services: Services): void {
@@ -143,40 +200,8 @@ export function publicApiRoutes(api: FastifyInstance, services: Services): void 
       },
       handler: async (request) => {
         const key = await keyOf(services, request)
-        const who = { companyId: key.companyId, branchId: key.branchId, actor: actorOf(key) }
-        // Written down first and on its own, so that a call that is refused or fails is on record too.
-        await runAs(services, who, async (ctx) => {
-          await ctx.audit('integrations.api_called', {
-            entity: 'api_key',
-            entityId: key.id,
-            details: { call: `${route.method} ${route.path}` },
-          })
-          await ctx.tx
-            .updateTable('integrations.apiKey')
-            .set({ lastUsedAt: ctx.now.toISOString() })
-            .where('id', '=', key.id)
-            .execute()
-        })
-        if (route.scope && !key.scopes.includes(route.scope)) {
-          throw new AppError(403, 'scope_missing', `This key may not do this. It needs ${route.scope}`)
-        }
-        if (await followsCloud(services)) {
-          throw new AppError(409, 'cloud_only', 'The API is answered by the cloud.')
-        }
-        // Work for a venue with its own server is done there: the cloud only shows its copy.
-        if (route.method !== 'GET' && key.runMode === 'venue') {
-          throw new AppError(409, 'branch_elsewhere', 'This branch works on its own server')
-        }
-        await services.entitlement?.({
-          endpoint: { method: route.method, path: `/integrations${route.path}` } as Endpoint,
-          companyId: key.companyId,
-          closingHour: key.closingHour,
-        })
-        return runAs(services, who, async (ctx) =>
-          (route.response as z.ZodType).parse(
-            await HANDLERS[name as keyof typeof publicV1](ctx, key, request),
-          ),
-        )
+        const call = `${route.method} ${route.path}`
+        return serve(services, key, name as keyof typeof publicV1, request, actorOf(key), call)
       },
     })
   }
