@@ -305,6 +305,8 @@ test('cash at the counter prints the receipt and opens the drawer', async ({ pag
 
   await page.getByRole('button', { name: 'Print receipt', exact: true }).click()
   await expect(page.getByText('Sent to the receipt printer', { exact: true })).toBeVisible()
+  // The kitchen's ticket, the receipt and the copy, once each.
+  await expect.poll(() => printer.pages.filter((p) => readPage(p).width > 0).length).toBe(3)
 
   // The X report on the same printer.
   await page.goto('/pos/shift')
