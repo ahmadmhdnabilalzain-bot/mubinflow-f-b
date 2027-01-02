@@ -895,7 +895,7 @@ for (const lang of ['en', 'ar'] as const) {
             bill: 'الحساب',
             service: 'رسوم الخدمة',
             fee: 'رسوم البلدية',
-            vat: 'ضريبة القيمة المضافة المُضافة',
+            vat: 'ضريبة القيمة المضافة على ما سبق',
           }
     if (lang === 'ar') await useArabic(page)
 

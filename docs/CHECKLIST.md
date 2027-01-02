@@ -434,7 +434,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.23.1 | M | Android, iPad, Windows, browser; no own device | partly | Web app, web:public/manifest.webmanifest; e2e phone viewports | Only desktop Chromium is tested (playwright.config.ts). Safari/iPad and real Android never tried |
+| 7.23.1 | M | Android, iPad, Windows, browser; no own device | partly | Web app, web:public/manifest.webmanifest; e2e on desktop Chromium; e2e/handheld.spec on Android phone and tablet (Chromium), Safari, iPhone and iPad (WebKit); playwright.config.ts | Emulated devices, no real iPad or Android. In WebKit the offline reload cannot be tried by the tool. Several journeys are written for the desktop layout. CI runs desktop Chromium only |
 | 7.23.2 | M | Receipt/kitchen printers network, USB, Bluetooth; Arabic tested | partly | apps/bridge/src/printer.ts; devices.test; test/from-till-to-paper.test; test/cash-to-drawer.test; apps/bridge/test/installer.test | Never on real hardware. No Bluetooth (only as serial or system printer). Windows bridge installer never run on Windows |
 | 7.23.3 | M | Cash drawer, barcode scanner, customer display | partly | test/cash-to-drawer.test; e2e/devices.spec "cash at the counter prints the receipt and opens the drawer", "the guest sees the order on the customer screen" | Never on real hardware |
 | 7.23.4 | M | Integrated card terminals | partly | test/cash-to-drawer.test "a card sent to the terminal"; devices.test "charges once however often the till asks" | Only a test terminal, refused on live systems. N-Genius refuses; live venues key the amount in by hand |

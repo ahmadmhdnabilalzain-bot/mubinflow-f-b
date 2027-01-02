@@ -108,8 +108,11 @@ function Sheet({ bill }: { bill: Bill }) {
           </li>
         ))}
       </ul>
-      <dl className="grid gap-1 border-t border-black pt-2">
+      {/* Beside the list, not in it: these rows are not terms and their values. */}
+      <div className="border-t border-black pt-2">
         <ChargeRows linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={totals} />
+      </div>
+      <dl className="grid gap-1">
         {row(t('bill.total'), totals.totalFils, true)}
         {totals.vatFils > 0 && row(t('charge.vat_of_it'), totals.vatFils)}
         {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
