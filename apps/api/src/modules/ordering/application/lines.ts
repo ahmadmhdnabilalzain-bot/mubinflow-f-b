@@ -191,6 +191,7 @@ export async function priceLines(
       itemType: line.item.type,
       prepArea: line.item.prepArea,
       soldBy: line.item.soldBy,
+      noDiscounts: line.item.noDiscounts ?? false,
       qty: line.qty,
       unitPriceFils: line.unitPriceFils,
       options: json(line.options),

@@ -241,6 +241,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/credit-note/:id',
   'print/invoice/:id',
   'print/job/:id',
+  'print/menu-picture/:id',
   'print/menu/:id',
   'print/offer/:orderId',
   'print/receipt/:id',
@@ -314,6 +315,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   // VAT, invoices and fee statements are the law's, and in every plan.
   ['money/accounts', 'accounting'],
   ['money/customer-accounts', 'accounting'],
+  ['print/company-month', 'accounting'],
   ['money/month-end', 'accounting'],
   ['pos/accounts', 'accounting'],
   ['print/asset-sale', 'accounting'],

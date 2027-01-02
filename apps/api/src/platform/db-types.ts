@@ -126,6 +126,18 @@ export interface CatalogItem {
   minQty: Generated<number>
   perPerson: Generated<boolean>
   marketPrice: Generated<boolean>
+  dishNumber: number | null
+  serves: number | null
+  newUntil: string | null
+  servedFrom: string | null
+  availableFrom: string | null
+  originCountry: string | null
+  drinkStyle: string | null
+  drinkStyleAr: string | null
+  abvBp: number | null
+  proteinG: number | null
+  raw: Generated<boolean>
+  noDiscounts: Generated<boolean>
 }
 
 export interface CatalogItemOptionGroup {
@@ -206,6 +218,7 @@ export interface CatalogOptionGroup {
   rowNode: string | null
   status: Generated<'active' | 'archived'>
   allergensChecked: Generated<boolean>
+  onMenu: Generated<boolean>
 }
 
 export interface CatalogOrderCode {
@@ -370,6 +383,12 @@ export interface CatalogSection {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  note: string | null
+  noteAr: string | null
+  layout: Generated<'list' | 'grid' | 'framed'>
+  addGroupId: string | null
+  pictureFileId: string | null
+  featuredItemId: string | null
 }
 
 export interface CatalogSectionItem {
@@ -4327,6 +4346,7 @@ export interface OrderingOrderLine {
   priceSet: Generated<boolean>
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
+  noDiscounts: Generated<boolean>
 }
 
 export interface OrderingOrderTable {

@@ -34,6 +34,8 @@ import {
   PromotionRow,
   ReplacedPrice,
   SetAvailability,
+  ShownDishFacts,
+  ShownSectionStyle,
   SoldBy,
   StockFollowRow,
 } from './manage.ts'
@@ -77,6 +79,7 @@ const group = <T extends z.ZodType>(option: T) =>
     max: z.int(),
     /** Somebody has checked the allergens of these choices. */
     allergensChecked: z.boolean().default(false),
+    onMenu: z.boolean().optional(),
     options: z.array(option),
   })
 
@@ -98,6 +101,9 @@ export const DayPrice = z.object({
 export type DayPrice = z.infer<typeof DayPrice>
 
 export const SellableItem = z.object({
+  ...ShownDishFacts.shape,
+  /** Served later today or from a later day: shown with when, and not orderable yet. */
+  notYet: z.boolean().optional(),
   id: Id,
   brandId: Id,
   name: z.string(),
@@ -188,6 +194,7 @@ export const SellableMenu = z.object({
       nameAr: z.string().nullable(),
       sections: z.array(
         z.object({
+          ...ShownSectionStyle.shape,
           id: Id,
           name: z.string(),
           nameAr: z.string().nullable(),

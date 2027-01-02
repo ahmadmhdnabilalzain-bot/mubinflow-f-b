@@ -5,6 +5,7 @@ import { notFound } from '../../../platform/errors.ts'
 import { changesBetween, type MenuSnapshot } from '../domain/versions.ts'
 import { keepingLiveMenusLawful } from './checks.ts'
 import { getMenu } from './menus.ts'
+import { styleColumns } from './section-style.ts'
 import { lockMenus, menuChanged, type PriceChange, recordPrices } from './shared.ts'
 
 async function snapshotOf(ctx: Ctx, menuId: string): Promise<MenuSnapshot> {
@@ -19,6 +20,7 @@ async function snapshotOf(ctx: Ctx, menuId: string): Promise<MenuSnapshot> {
       id: s.id,
       name: s.name,
       nameAr: s.nameAr,
+      style: styleColumns(s),
       items: s.items.map((i) => ({ id: i.id, name: i.name, nameAr: i.nameAr, priceFils: i.priceFils })),
     })),
   }
@@ -119,7 +121,8 @@ export async function restoreVersion(ctx: Ctx, menuId: string, versionId: string
     if (keep.length > 0) gone = gone.where('id', 'not in', keep)
     await gone.execute()
     for (const [position, section] of was.sections.entries()) {
-      const values = { name: section.name, nameAr: section.nameAr, position }
+      // A version kept before sections had a style leaves the style as it is.
+      const values = { name: section.name, nameAr: section.nameAr, position, ...section.style }
       await tx
         .insertInto('catalog.section')
         .values({ id: section.id, companyId, menuId, ...values })

@@ -8,8 +8,10 @@ import { getBranch, listBrands } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { type PriceRule, priceNow } from '../domain/pricing.ts'
 import { branchChanges } from './branch-menu.ts'
+import { shownFacts } from './dish-facts.ts'
 import { menuStyle } from './menu-style.ts'
 import { marked } from './recipe-marks.ts'
+import { shownStyles } from './section-style.ts'
 import { today } from './shared.ts'
 
 /**
@@ -57,13 +59,13 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
           .selectFrom('catalog.itemOptionGroup as l')
           .innerJoin('catalog.optionGroup as g', 'g.id', 'l.groupId')
           .innerJoin('catalog.option as o', 'o.groupId', 'g.id')
-          .select(['l.itemId', 'o.name', 'o.nameAr', 'o.priceFils'])
+          .select(['l.itemId', 'g.kind', 'o.name', 'o.nameAr', 'o.priceFils'])
           .where(
             'l.itemId',
             'in',
             items.map((i) => i.id),
           )
-          .where('g.kind', '=', 'size')
+          .where((eb) => eb.or([eb('g.kind', '=', 'size'), eb('g.onMenu', '=', true)]))
           .where('o.status', '=', 'active')
           .orderBy('o.position')
           .execute()
@@ -74,15 +76,38 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     .filter((r) => r.schedule === null)
     .map((r): PriceRule => ({ ...r, kind: r.kind, schedule: r.schedule as WeeklySchedule | null }))
   const where = { branchId: branch.id, channel: 'waiter' as const, at: ctx.now }
-  const sizesOf = Map.groupBy(sizes, (s) => s.itemId)
+  const sizesOf = Map.groupBy(
+    sizes.filter((s) => s.kind === 'size'),
+    (s) => s.itemId,
+  )
+  const extrasOf = Map.groupBy(
+    sizes.filter((s) => s.kind !== 'size'),
+    (s) => s.itemId,
+  )
+  const styles = await shownStyles(ctx, sections)
+  const day = today(ctx)
 
   const dish = (item: (typeof items)[number]) => {
     const { priceFils } = priceNow(
-      { id: item.id, type: item.type as ItemType, priceFils: item.priceFils, sectionIds: [item.sectionId] },
+      {
+        id: item.id,
+        type: item.type as ItemType,
+        priceFils: item.priceFils,
+        sectionIds: [item.sectionId],
+        noDiscounts: item.noDiscounts,
+      },
       rules,
       where,
     )
+    const extras = (extrasOf.get(item.id) ?? []).map((e) => ({
+      name: e.name,
+      nameAr: e.nameAr,
+      priceFils: e.priceFils,
+    }))
     return {
+      ...shownFacts(item, day),
+      ...(extras.length > 0 ? { extras } : {}),
+      ...(item.imageFileId ? { imageFileId: item.imageFileId } : {}),
       id: item.id,
       name: item.name,
       nameAr: item.nameAr,
@@ -109,6 +134,7 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
   const part = (pork: boolean) =>
     sections
       .map((s) => ({
+        ...styles.get(s.id),
         id: s.id,
         name: s.name,
         nameAr: s.nameAr,
@@ -116,8 +142,17 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
         items: items.filter((i) => i.sectionId === s.id && i.containsPork === pork).map(dish),
       }))
       .filter((s) => s.items.length > 0)
+  const fees = await feeProfile(ctx, { channel: 'waiter' })
   return {
-    serviceChargeBp: (await feeProfile(ctx, { channel: 'waiter' })).serviceChargeBp,
+    fees: {
+      vatBp: fees.vatBp,
+      serviceChargeBp: fees.serviceChargeBp,
+      municipalityFeeBp: fees.municipalityFeeBp,
+      priceBasis: fees.priceBasis,
+    },
+    schedule: menu.schedule as WeeklySchedule | null,
+    today: day,
+    serviceChargeBp: fees.serviceChargeBp,
     minimumChargeFils: (await consumerNotice(ctx)).minimumChargeFils,
     name: menu.name,
     nameAr: menu.nameAr,

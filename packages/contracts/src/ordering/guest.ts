@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MenuStyle } from '../catalog/manage.ts'
+import { MenuStyle, ShownDishFacts, ShownFees, ShownSectionStyle } from '../catalog/manage.ts'
 import { ConsumerNotice } from '../shared/consumer.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
@@ -189,6 +189,7 @@ const guestGroup = <T extends z.ZodType>(option: T) =>
     nameAr: z.string().nullable(),
     min: z.int(),
     max: z.int(),
+    onMenu: z.boolean().optional(),
     options: z.array(option),
   })
 
@@ -199,6 +200,8 @@ export const GuestGroup = guestGroup(GuestOption)
 export type GuestGroup = z.infer<typeof GuestGroup>
 
 export const GuestItem = z.object({
+  ...ShownDishFacts.shape,
+  notYet: z.boolean().optional(),
   id: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
@@ -254,6 +257,8 @@ export type GuestItem = z.infer<typeof GuestItem>
 
 export const GuestMenu = z.object({
   style: MenuStyle.optional(),
+  fees: ShownFees.optional(),
+  today: z.string().optional(),
   /** Approved names and descriptions in further languages, by language and then by the id of what they name. */
   translations: z
     .record(
@@ -262,7 +267,13 @@ export const GuestMenu = z.object({
     )
     .optional(),
   sections: z.array(
-    z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), itemIds: z.array(Id) }),
+    z.object({
+      ...ShownSectionStyle.shape,
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      itemIds: z.array(Id),
+    }),
   ),
   /** Every item above, and the items that only appear inside set menus. */
   items: z.array(GuestItem),

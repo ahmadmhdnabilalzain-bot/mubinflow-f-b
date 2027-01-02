@@ -101,6 +101,27 @@ function Form({ saved }: { saved: MenuStyle }) {
           value={style.noteAr}
           onChange={(e) => setStyle({ ...style, noteAr: e.target.value })}
         />
+        <TextField
+          label={t('style.highlight_en')}
+          hint={t('style.highlight_hint')}
+          dir="ltr"
+          maxLength={200}
+          value={style.highlightEn ?? ''}
+          onChange={(e) => setStyle({ ...style, highlightEn: e.target.value })}
+        />
+        <TextField
+          label={t('style.highlight_ar')}
+          dir="rtl"
+          lang="ar"
+          maxLength={200}
+          value={style.highlightAr ?? ''}
+          onChange={(e) => setStyle({ ...style, highlightAr: e.target.value })}
+        />
+        <CheckboxField
+          label={t('style.both')}
+          checked={style.bothLanguages ?? false}
+          onChange={(bothLanguages) => setStyle({ ...style, bothLanguages })}
+        />
         <div>
           <Button
             busy={save.isPending}

@@ -30,6 +30,8 @@ async function offerable(ctx: Ctx) {
     (i) =>
       // Not sold by weight, and served at this hour.
       !i.askStaff &&
+      // A leftover price is a discount, which this dish takes none of.
+      !i.noDiscounts &&
       !i.containsAlcohol &&
       i.type !== 'alcohol' &&
       i.type !== 'shisha' &&
