@@ -18,6 +18,7 @@ import type { Actor } from '../src/platform/actor.ts'
 import { SYSTEM_ACTOR } from '../src/platform/actor.ts'
 import { loadConfig } from '../src/platform/config.ts'
 import type { Ctx } from '../src/platform/context.ts'
+import { withSystem } from '../src/platform/db.ts'
 import { runAs } from '../src/platform/http.ts'
 import { ADMIN_URL, APP_URL } from './connection.ts'
 
@@ -191,11 +192,29 @@ export class TestApp {
     )
   }
 
+  async #eventsUnderWay(): Promise<boolean> {
+    const now = this.app.services.clock.now().toISOString()
+    const row = await withSystem(this.app.services.db, (tx) =>
+      tx
+        .selectFrom('platform.eventDelivery')
+        .select('id')
+        .where('status', '=', 'pending')
+        .where('nextAttemptAt', '<=', now)
+        .limit(1)
+        .executeTakeFirst(),
+    )
+    return row !== undefined
+  }
+
   /** Delivers all waiting events. Fails the test if a handler fails. */
   async drainEvents(): Promise<void> {
     for (let i = 0; i < 10_000; i++) {
       const result = await this.app.worker.deliverNext()
-      if (result === 'idle') return
+      if (result === 'idle') {
+        if (!(await this.#eventsUnderWay())) return
+        // The server's own worker holds the last one. Idle only means there is none left to take.
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
       if (result === 'failed') {
         const { rows } = await this.app.services.pool
           .query<{ last_error: string }>(

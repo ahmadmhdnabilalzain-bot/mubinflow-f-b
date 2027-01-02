@@ -60,3 +60,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: playwright-report, path: playwright-report, retention-days: 7 }
+
+  package:
+    name: Install, back up, restore and update
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/Dockerfile -t mubinflow:test .
+      - run: bash deploy/test.sh mubinflow:test

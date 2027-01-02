@@ -115,7 +115,8 @@ function SideMenu() {
                     <li key={path}>
                       <NavLink
                         to={`/${path}`}
-                        end={path === ''}
+                        // A page with sub-pages in the menu is only marked when it is the one open.
+                        end={path === '' || visible.some((r) => r.nav && r.path.startsWith(`${path}/`))}
                         className={({ isActive }) =>
                           cx(
                             'flex min-h-10 items-center gap-3 rounded-control px-3 text-[0.9375rem]',

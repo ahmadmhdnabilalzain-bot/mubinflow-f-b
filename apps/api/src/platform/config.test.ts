@@ -14,6 +14,11 @@ describe('settings of a server in real use', () => {
     expect(loadConfig(real)).toMatchObject({ env: 'production', proxies: 1 })
   })
 
+  it('never needs to know the owner of the database', () => {
+    const { MF_ADMIN_DATABASE_URL: _, ...app } = real
+    expect(loadConfig({ ...app, MF_CLOUD_URL: '' })).toMatchObject({ adminDatabaseUrl: null, cloudUrl: null })
+  })
+
   it.each([
     ['no secret key', { MF_SECRET_KEY: undefined }, 'MF_SECRET_KEY'],
     ['the development key', { MF_SECRET_KEY: '11'.repeat(32) }, 'MF_SECRET_KEY'],

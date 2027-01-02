@@ -1,0 +1,10 @@
+import { Megaphone } from 'lucide-react'
+import { defineRoute } from '@/shared/lib/route'
+
+export default defineRoute({
+  area: 'console',
+  path: 'guests/marketing',
+  permission: 'guests.marketing',
+  nav: { group: 'guests', label: 'guests:nav.marketing', icon: Megaphone, order: 6 },
+  page: () => import('./page.tsx'),
+})

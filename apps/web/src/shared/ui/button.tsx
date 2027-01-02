@@ -1,5 +1,6 @@
 import { LoaderCircle } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { Link } from 'react-router'
 import { cx } from '../lib/cx.ts'
 
 const VARIANTS = {
@@ -14,6 +15,8 @@ const SIZES = {
   /** For tills, tablets and phones held in one hand. */
   lg: 'min-h-14 px-5 text-lg gap-2.5',
 } as const
+const SHAPE =
+  'inline-flex items-center justify-center rounded-control font-medium transition-colors select-none'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: keyof typeof VARIANTS
@@ -39,7 +42,8 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cx(
-        'inline-flex items-center justify-center rounded-control font-medium transition-colors select-none disabled:opacity-50 disabled:pointer-events-none',
+        SHAPE,
+        'disabled:opacity-50 disabled:pointer-events-none',
         VARIANTS[variant],
         SIZES[size],
         className,
@@ -49,6 +53,22 @@ export function Button({
       {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : icon}
       {children}
     </button>
+  )
+}
+
+/** Goes to another page and looks like a button, for the first step an empty page offers. */
+export function LinkButton({
+  to,
+  variant = 'primary',
+  size = 'md',
+  icon,
+  children,
+}: Pick<ButtonProps, 'variant' | 'size' | 'icon' | 'children'> & { to: string }) {
+  return (
+    <Link to={to} className={cx(SHAPE, VARIANTS[variant], SIZES[size])}>
+      {icon}
+      {children}
+    </Link>
   )
 }
 

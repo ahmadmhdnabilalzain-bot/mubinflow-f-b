@@ -229,21 +229,33 @@ export class Ctx {
    * venue server that cannot see each other would give out the same one.
    */
   async nextNumber(name: string): Promise<number> {
-    const row = await this.tx
+    const next = () =>
+      this.tx
+        .updateTable('platform.counter')
+        .set({ value: sql`value + 1` })
+        .where('companyId', '=', this.companyId)
+        .where('branchId', '=', this.branch)
+        .where('name', '=', name)
+        .returning('value')
+        .executeTakeFirst()
+    const row = await next()
+    if (row) return row.value
+    // The very first number, which several tills may ask for at once. "do nothing" names no column on purpose: with a
+    // column PostgreSQL forgives a clash on that one only, and the fixed id would clash too.
+    await this.tx
       .insertInto('platform.counter')
       .values({
         id: sql<string>`platform.stable_id(${this.companyId}::text, ${this.branch}::text, ${name})`,
         companyId: this.companyId,
         branchId: this.branch,
         name,
-        value: 1,
+        value: 0,
       })
-      .onConflict((c) =>
-        c.columns(['companyId', 'branchId', 'name']).doUpdateSet({ value: sql`counter.value + 1` }),
-      )
-      .returning('value')
-      .executeTakeFirstOrThrow()
-    return row.value
+      .onConflict((c) => c.doNothing())
+      .execute()
+    const first = await next()
+    if (!first) throw new Error(`No counter for ${name}`)
+    return first.value
   }
 
   /** Reads a setting: the branch's own value, then the company's, then the default. */
@@ -261,6 +273,8 @@ export class Ctx {
   }
 
   async saveSetting(key: string, value: unknown, forBranch: string | null = this.branchId): Promise<void> {
+    // Two people saving it for the first time at once would clash on the fixed id.
+    await this.lock(`setting:${forBranch}:${key}`)
     await this.tx
       .insertInto('platform.setting')
       .values({
