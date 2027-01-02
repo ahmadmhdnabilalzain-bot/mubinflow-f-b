@@ -45,6 +45,16 @@ Menu, Menu languages. English and Arabic are on the item; Russian, Hindi, Urdu, 
 
 Allergens, diets and warnings never come from a service: they are a fixed list on the guest page (`fixed-words.json`), shown with the English beside them. **No native speaker has checked that list.** The page around the menu stays English.
 
+## Prices as UAE menus write them
+
+- **Market price** (`item.market_price`, `day_price` per branch and business day): typed on the till until set on the Sold out screen; guests are told to ask. Offers and percentages come off the day's figure; a fixed price rule never replaces it.
+- **Per 100 g** is a way of showing and typing; the price is stored per kilogram. A **minimum number** and **per person** are on the item.
+- A box of 3 or 6 is a "choice" group with a limit and a highest quantity per option. A happy hour can leave dishes out (`price_rule.exclude_item_ids`).
+- **How a branch writes its menu** (setting `catalog.menu_style`, card on Menus): price format, letter signs with one legend, a note at the foot. Alcohol and pork cannot be switched off (`packages/core/src/menu-style.ts`).
+- Descriptions can be proposed from the recipe in a style for the kind of venue (library module). Starter menus are written that way (setup module).
+
+Not built: brunch with several package tiers or a second child age band (segments' buffet holds one adult and one child price), and a change of shisha head from the session board (a dish in the starter menu covers ringing it up).
+
 ## Pictures made by a computer
 
 Menu, Pictures by computer; off until switched on. An image model (fal.ai or Google, chosen per company; keys, limit and cost from `platform/ai`) offers 2 to 4 proposals for a dish, or for the whole menu at once, in one house style (`domain/house-style.ts`, versioned). It is queued (`platform.ai_job`, cloud only) and each call is made outside any transaction; a batch is refused whole if it would pass the month's limit. A venue's own photo can be improved (background and light); taking the result off brings the original back. Proposals are private files until a person approves the one they see; approving makes a public copy with origin `ai` and records provider, model, style and source. The guest page says it was made by a computer, and channels never send it to a delivery app. An improved photo is treated the same, because a model redraws it. Nothing is drawn by code.
