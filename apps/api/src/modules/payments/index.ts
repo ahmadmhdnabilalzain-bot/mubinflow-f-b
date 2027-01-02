@@ -36,6 +36,7 @@ export {
 } from './application/online.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
+export { guardReopen } from './application/reopen.ts'
 export { cashRounding } from './application/settings.ts'
 /** Cash in or out of the caller's own drawer, with the same limits as at the till. */
 export { useDrawer } from './application/shift.ts'
