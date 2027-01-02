@@ -8,6 +8,7 @@ import type {
   AppOrderLine,
   AppOrderProblem,
   AppOrderState,
+  CreditNoteDocument,
   TypedOrderInput,
 } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
@@ -27,7 +28,7 @@ import {
   orderView,
   placeAppOrder,
 } from '../../ordering/index.ts'
-import { issueCreditNote } from '../../tax/index.ts'
+import { getInvoice, issueCreditNote } from '../../tax/index.ts'
 import { mayAutoAccept, orderCode } from '../domain/rules.ts'
 import type { AppMessage, AppOrderMessage } from '../infrastructure/apps.ts'
 import { type BuiltMenu, buildMenu, lineFor, onApp } from './menu.ts'
@@ -800,5 +801,55 @@ export async function matchItem(
     entityId: appId,
     details: { app: app.name, name: dish.name, externalId },
   })
+  await touched(ctx)
+}
+
+/** What a payout file can be short of because money was given back: these follow a credit note. */
+const GIVEN_BACK = ['refund', 'value_differs', 'net_differs', 'missing']
+
+/**
+ * A credit note written on an app sale from anywhere else, such as the back office. The app then owes that much less,
+ * the order is worth that much less in the app's figures, and what a payout file was short of because of it is settled.
+ * Safe to run twice.
+ */
+export async function onCreditNote(ctx: Ctx, note: CreditNoteDocument): Promise<void> {
+  const found = await ctx.tx
+    .selectFrom('channels.appOrder')
+    .select('id')
+    .where('invoiceId', '=', note.invoiceId)
+    .executeTakeFirst()
+  if (!found) return
+  const { row, app } = await lockOrder(ctx, found.id)
+  // Cancelled by the app or reversed from a payout: the books heard of it there.
+  if (row.state === 'cancelled') return
+  await refunded(ctx, row, app, note.totals.totalFils, note.id)
+  const { invoice, creditNotes } = await getInvoice(ctx, note.invoiceId)
+  const left = (key: 'totalFils' | 'netFils') =>
+    Math.max(0, invoice.totals[key] - creditNotes.reduce((s, n) => s + n.totals[key], 0))
+  let back = row.totalFils - left('totalFils')
+  await change(ctx, row.id, { totalFils: left('totalFils'), netFils: left('netFils') })
+  const short = await ctx.tx
+    .selectFrom('channels.difference')
+    .select(['id', 'claimFils'])
+    .where('appOrderId', '=', row.id)
+    .where('state', '=', 'open')
+    .where('kind', 'in', GIVEN_BACK)
+    .where('claimFils', '>', 0)
+    .orderBy('id')
+    .forUpdate()
+    .execute()
+  for (const difference of short) {
+    if (back <= 0) break
+    const off = Math.min(back, difference.claimFils)
+    back -= off
+    await ctx.tx
+      .updateTable('channels.difference')
+      .set({
+        claimFils: difference.claimFils - off,
+        ...(off === difference.claimFils ? { state: 'reversed' as const } : {}),
+      })
+      .where('id', '=', difference.id)
+      .execute()
+  }
   await touched(ctx)
 }
