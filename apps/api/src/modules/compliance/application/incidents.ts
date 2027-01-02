@@ -37,22 +37,49 @@ export async function listIncidents(ctx: Ctx, period?: { from: string; to: strin
     .orderBy('at')
     .orderBy('id')
     .execute()
+  const read = await opener(ctx, [
+    ...rows.flatMap((r) => [r.summarySealed, r.guestPhoneSealed, r.factsSealed]),
+    ...notes.map((n) => n.textSealed),
+  ])
   return rows.map((r) => ({
     id: r.id,
     number: r.number,
     kind: r.kind,
     happenedAt: r.happenedAt,
-    summary: r.summary,
+    summary: read(r.summarySealed) ?? r.summary ?? '',
     guestName: r.guestName,
-    guestPhone: r.guestPhone,
+    guestPhone: read(r.guestPhoneSealed) ?? r.guestPhone,
     orderRef: r.orderRef,
-    facts: r.facts as Record<string, string>,
+    facts: factsOf(r, read),
     stepsDone: r.stepsDone,
     status: r.status,
     notes: notes
       .filter((n) => n.incidentId === r.id)
-      .map((n) => ({ id: n.id, text: n.text, fileIds: n.fileIds, byName: n.byName, at: n.at })),
+      .map((n) => ({
+        id: n.id,
+        text: read(n.textSealed) ?? n.text ?? '',
+        fileIds: n.fileIds,
+        byName: n.byName,
+        at: n.at,
+      })),
   }))
+}
+
+/** Decrypts many values at once and hands out each by what was stored. Empty for what was never sealed. */
+async function opener(ctx: Ctx, sealed: (string | null)[]): Promise<(value: string | null) => string | null> {
+  const values = [...new Set(sealed.filter((s): s is string => s !== null))]
+  const plain = await ctx.unseal(values)
+  const known = new Map(values.map((v, i) => [v, plain[i] ?? '']))
+  return (value) => (value === null ? null : (known.get(value) ?? null))
+}
+
+/** Rows from before encryption have their facts in the open column. */
+function factsOf(
+  row: { facts: unknown; factsSealed: string | null },
+  read: (value: string | null) => string | null,
+): Record<string, string> {
+  const sealed = read(row.factsSealed)
+  return (sealed ? JSON.parse(sealed) : row.facts) as Record<string, string>
 }
 
 async function addNote(ctx: Ctx, incidentId: string, text: string, fileIds: string[] = []) {
@@ -63,7 +90,7 @@ async function addNote(ctx: Ctx, incidentId: string, text: string, fileIds: stri
       companyId: ctx.companyId,
       branchId: ctx.branch,
       incidentId,
-      text,
+      textSealed: await ctx.seal(text),
       fileIds,
       byName: ctx.actor.name,
       at: ctx.now.toISOString(),
@@ -87,11 +114,12 @@ export async function reportIncident(ctx: Ctx, input: IncidentInput) {
       number,
       kind: input.kind,
       happenedAt: happened.toISOString(),
-      summary: input.summary,
+      // Illness and how to reach the guest are health data, sealed like allergies.
+      summarySealed: await ctx.seal(input.summary),
       guestName: input.guestName || null,
-      guestPhone: input.guestPhone || null,
+      guestPhoneSealed: input.guestPhone ? await ctx.seal(input.guestPhone) : null,
       orderRef: input.orderRef || null,
-      facts: json(input.facts ?? {}),
+      factsSealed: await ctx.seal(JSON.stringify(input.facts ?? {})),
     })
     .execute()
   const name = INCIDENT_GUIDES[input.kind].name
@@ -128,14 +156,16 @@ export async function updateIncident(
   await checkFiles(ctx, body.fileIds)
   // Doctor's notes and reports about a guest's or a colleague's health.
   for (const fileId of body.fileIds) await protectFile(ctx, fileId, 'compliance.manage')
-  const facts = row.facts as Record<string, string>
+  const facts = factsOf(row, await opener(ctx, [row.factsSealed]))
   const changed: string[] = []
   // The history keeps what a fact said before it was changed.
   for (const [key, value] of Object.entries(body.facts ?? {})) {
     if ((facts[key] ?? '') !== value) changed.push(`${key}: "${facts[key] ?? ''}" → "${value}"`)
   }
   const values = {
-    ...(body.facts ? { facts: json({ ...facts, ...body.facts }) } : {}),
+    ...(body.facts
+      ? { factsSealed: await ctx.seal(JSON.stringify({ ...facts, ...body.facts })), facts: json({}) }
+      : {}),
     ...(body.stepsDone ? { stepsDone: body.stepsDone } : {}),
     ...(body.status ? { status: body.status } : {}),
   }
@@ -148,7 +178,8 @@ export async function updateIncident(
   await ctx.audit('compliance.incident_updated', {
     entity: 'incident',
     entityId: id,
-    details: { status: body.status, changed, steps: body.stepsDone },
+    // Which facts changed, never what they say: the activity log is not encrypted.
+    details: { status: body.status, changed: Object.keys(body.facts ?? {}), steps: body.stepsDone },
   })
   await ctx.live('compliance')
   return { ok: true as const }

@@ -65,8 +65,8 @@ export class SyncTables {
   }
 }
 
-/** What decides about money or about the servers themselves. Written in the cloud only, and never taken from a venue. */
-const CLOUD_WRITES = new Set(['payments.gateway', 'payments.gateway_event'])
+/** What decides about money, the licence or the servers themselves. Written in the cloud only, never taken from a venue. */
+const CLOUD_WRITES = new Set(['payments.gateway', 'payments.gateway_event', 'operator.licence'])
 /** A venue may change these rows, but not create or remove them: which branches and companies exist is the cloud's. */
 const CHANGE_ONLY = new Set(['identity.company', 'identity.branch'])
 /**

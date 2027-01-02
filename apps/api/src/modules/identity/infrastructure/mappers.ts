@@ -7,7 +7,8 @@ import type {
   IdentityDevice,
 } from '../../../platform/db-types.ts'
 
-export const toCompany = (r: Selectable<IdentityCompany>): Company => ({
+export const toCompany = (r: Selectable<IdentityCompany>, twoStepRequired: boolean): Company => ({
+  twoStepRequired,
   id: r.id,
   name: r.name,
   legalName: r.legalName,

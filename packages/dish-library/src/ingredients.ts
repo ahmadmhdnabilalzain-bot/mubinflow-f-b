@@ -425,7 +425,14 @@ export const INGREDIENTS: readonly LibraryIngredient[] = [
   drinkG('matcha', 'Matcha powder', 'مسحوق الماتشا', 320),
   drinkG('ice', 'Ice', 'ثلج', 0),
   drinkG('chai_masala', 'Tea spice mix', 'بهارات الشاي', 300),
+  drinkG('sage', 'Dried sage', 'ميرمية', 1),
+  drink('orange_soda', 'Orange soda', 'مشروب غازي بالبرتقال', 45, { alt: ['fanta', 'mirinda', 'ميرندا'] }),
+  drink('diet_cola', 'Diet cola', 'كولا دايت', 1),
+  drink('malt_drink', 'Malt drink, no alcohol', 'شراب الشعير بدون كحول', 40, { a: GLUTEN }),
+  fruit('guava', 'Guava', 'جوافة', 68, { use: 80 }),
   // Alcohol
+  alcohol('wheat_beer', 'Wheat beer', 'بيرة القمح', 49, { a: GLUTEN }),
+  alcohol('stout', 'Stout', 'بيرة داكنة', 42, { a: GLUTEN }),
   alcohol('vodka', 'Vodka', 'فودكا', 231),
   alcohol('gin', 'Gin', 'جن', 231),
   alcohol('white_rum', 'White rum', 'رم أبيض', 231),
@@ -469,6 +476,8 @@ export const INGREDIENTS: readonly LibraryIngredient[] = [
   shisha('molasses_cappuccino', 'Cappuccino tobacco', 'معسل كابتشينو', 0),
   shisha('molasses_salloum', 'Salloum tobacco', 'معسل سلوم', 0, { alt: ['zaghloul', 'زغلول'] }),
   shisha('molasses_melon', 'Melon tobacco', 'معسل شمام', 0),
+  shisha('molasses_blue', 'Blue mist tobacco', 'معسل بلو ميست', 0),
+  shisha('molasses_guava', 'Guava tobacco', 'معسل جوافة', 0),
   make('shisha', 'pc')('coal', 'Coconut charcoal', 'فحم جوز الهند', 0, { alt: ['charcoal', 'فحم'] }),
   other('edible_flowers', 'Edible flowers', 'زهور صالحة للأكل', 10, { alt: ['garnish'] }),
 ]

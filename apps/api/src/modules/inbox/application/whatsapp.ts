@@ -16,6 +16,7 @@ import {
   type WhatsAppEvents,
 } from '../infrastructure/whatsapp.ts'
 import { continueChat } from './chat.ts'
+import { orderByChat } from './order-chat.ts'
 import { queueMessage } from './outbox.ts'
 import { inboxSettings } from './settings.ts'
 import { addDoNotCall } from './texts.ts'
@@ -85,7 +86,10 @@ async function takeIn(ctx: Ctx, m: IncomingMessage): Promise<void> {
     })
     return
   }
-  if (!(await inboxSettings(ctx)).chatBooking) return
+  const settings = await inboxSettings(ctx)
+  const said = { text: m.text, button: m.button }
+  if (settings.chatOrdering && (await orderByChat(ctx, thread, said))) return
+  if (!settings.chatBooking) return
   await continueChat(ctx, thread, { text: m.text, button: m.button })
 }
 

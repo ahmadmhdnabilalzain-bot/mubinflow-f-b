@@ -2,56 +2,61 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. All proof below was run on the last merge of `claude/stage-2` (up to `01e52dd`, which brought only `docs/HANDOVER.md`). The commit after that merge changes only this report.
+`claude/nightlife`. Code and proof are at `1ab0ca8`, which includes `claude/stage-3` up to `17978dd`. The commit after it changes only this report.
 
 ## 2. What a user can now do
 
-- **Owner:** plan a night (date, doors, capacity, cover, drink credit, costs), publish it once its permits are held, keep the guest list, promoters and hosts, VIP table minimums by night, and read the profit of the night and what each promoter earned.
-- **Door (phone):** search the list, let in with wristbands, take back in, count out, refuse with a reason, log the ID seen, charge the cover on a normal bill. Headcount against capacity is live on every door.
-- **Bar (dark screen):** open a tab by name, card or table, add a drink in two taps, "Same again", move to a table, hold more on the card, use entry credit, comp within a nightly limit, drink tokens, handle a walk-out.
-- **Floor:** book and seat VIP tables with a live "remaining" meter (also on the order screen), charge or waive the shortfall, shisha sessions with coal rounds and the permit's seat limit, cloakroom tickets, lost property, kept bottles with expiry.
+- **Owner:** plan a night, publish it once its permits are held, keep the guest list, promoters and hosts, VIP table minimums by night, bottle packages, and read the profit of the night.
+- **Door (phone):** let in with wristbands, take back in, count out, refuse with a reason, log the ID seen (required if the venue says so), charge the cover on a normal bill. Headcount is live on every door.
+- **Bar (dark screen):** tabs by name, card or table, a drink in two taps, "Same again", bottle packages with mixers, keep the rest of a bottle, entry credit, limited free drinks and tokens, walk-outs.
+- **Floor:** VIP tables on the room plan with price, guest and remaining minimum; shisha sessions with coal rounds, seat limit and a pipe deposit; cloakroom, lost property, kept bottles.
 - All of it works at a venue without internet.
 
-## 3. Proof
+Asked for after the first report, all done:
+
+1. **Walk-out:** invoiced in full with full VAT; the unpaid rest is a debt, collected or written off as a bad debt. Followed to the VAT return and the trial balance in `nightlife.test.ts`.
+2. **Bottle packages:** set menus the owner marks; one tap, mixers chosen, stock per bottle, counts to the minimum.
+3. **VIP tables on the floor plan.**
+4. **Shisha deposit:** returned, or kept as an invoiced sale.
+5. **Drink prices for one night:** already there. Price rules take a first and last date and the screen shows both; no migration, one test added.
+6. **Entry and top-up dishes** make themselves when Night settings are first opened, on a staff-only menu.
+7. **ID at the door** can be required (off by default).
+8. **`docs/CHECKLIST.md`:** 7.13 rows and counts updated (15 done, 3 partly).
+
+## 3. Proof (on `1ab0ca8`)
 
 ```
-pnpm lint        Checked 1026 files in 610ms. No fixes applied.
+pnpm lint        Checked 1169 files in 809ms. No fixes applied.
 pnpm typecheck   tsc -p packages/core && ... && tsc -p .          (no errors)
 pnpm db:types    no diff (git status clean)
-npx vitest run   Test Files  88 passed (88)   Tests  829 passed (829)
-pnpm build       ✓ built in 863ms
-pnpm e2e         81 passed (5.3m)
+npx vitest run   Test Files  111 passed (111)   Tests  1022 passed (1022)
+pnpm build       ✓ built in 826ms
+pnpm e2e         97 passed (6.2m)
 ```
-
-Nightlife's own: `modules/nightlife/*.test.ts` (rules, use cases, two servers), `test/night-to-books.test.ts` (a night to the trial balance), `e2e/nightlife.spec.ts` (one journey, and both languages on desktop and phone with the accessibility check). Screens were looked at with `pnpm shots` on the seeded demo.
 
 ## 4. Not done
 
-- **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code; a practice hold exists outside production. It is a separate small interface (`CardHold`), not package 9's `PaymentGateway`, which only has pay-page payments. Topping up keeps the latest code only, so capture and release use that one.
-- **Bottle service:** leftover storage works. Packages with mixers have no feature of their own: a set menu can be used, which I did not test for bottles, and the bar's one-tap grid does not show sets. No premium mark-up or bottle presentation.
-- **Shisha rental deposit:** not built.
-- **VIP table map:** tables are a list, not drawn on the floor plan.
-- **Age at the door** is a prompt and a log. The server does not refuse an admission without an ID.
-- **Tickets** are sold by staff only, not online. Nothing prints tickets or tokens.
-- **Event drink pricing:** price rules have no date range, so one night can change cover and table prices but not drink prices.
-- **Pour variance** belongs to stock; I added nothing.
+- **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code.
+- **Bottle presentation** (sparklers, calling staff) is not built.
+- **Age prompt on the order screen** when alcohol is added: not built. The door and shisha prompts are.
+- **A debt collected after it was written off** has no screen; the accountant books it.
+- Tickets are sold by staff only; nothing prints tickets or tokens.
 
 ## 5. Changes outside the module
 
-- `ordering/index.ts` now also exports `openOrder`, `addLines`, `setTables`, `cancelOrder` (existing), and two new functions:
-  - `repeatAndSend(ctx, orderId): Promise<void>`
-  - `settleShort(ctx, checkId, reason): Promise<void>` (closes a part-paid check, the rest as a discount); texts `errors.nothing_to_write_off`, `errors.discount_in_the_way`.
-- `payments/index.ts` exports `startCard`, `cardResult`. `compliance/index.ts` exports `addIdCheck`.
-- `packages/uae-rules`: `nightlife.ts` with `doorAge(emirate, day, confirmedLower)`.
-- `shared/ui/button.tsx`: the danger button's text is `text-surface`. White text failed contrast on the night theme.
-- `features/ordering`: the order screen shows `OrderSpendMeter`; `PosHeader` has a "Night" entry for bars, lounges, clubs and shisha venues.
-- `demo/nightlife.ts` (`holdTonight`), called at the end of the seed.
-- Migration `2250_nightlife_core.sql`; `db-types.ts` regenerated. No new dependencies.
+- `ordering/index.ts` also exports `openOrder`, `addLines`, `setTables`, `cancelOrder`, `removeLine` and `repeatAndSend(ctx, orderId)`. `settleShort`, added in the first round, is removed again.
+- `payments/index.ts` also exports `startCard`, `cardResult`, `takeDeposit`, `takePayment`, `refundDeposit`, and two new ones: `chargeToAccount(ctx, checkId, { paymentId, amountFils, detail })`, `receiveOnAccount(ctx, { paymentId, method, amountFils, referenceId, detail })`.
+- `catalog/index.ts` exports `ensureHouseItems(ctx, menu, items)` (new). `compliance/index.ts` exports `addIdCheck`.
+- `ledger`: account `bad_debts` (6905) and a handler for `nightlife.debt_written_off`; text `memo.bad_debt`.
+- `packages/uae-rules`: `doorAge`, `BAD_DEBT_RELIEF`, `reliefFrom`.
+- `shared/ui/button.tsx`: danger text is `text-surface` (contrast on the night theme).
+- `features/ordering`: spend meter on the order screen, "Night" in `PosHeader`. The demo seed calls `holdTonight`.
+- Migrations `2250`, `2251`, `2252`. No new dependencies.
 
 ## 6. For the lead
 
-- **VAT on a written-off walk-out:** the invoice shows only what was received. This needs a tax agent's word before a venue relies on it. The screen says so.
+- **VAT rule not verified:** the FTA and legislation sites were blocked here. The bad-debt relief conditions come from search summaries and are marked `reported`. A tax agent should confirm them.
+- **VAT on a kept shisha deposit** is charged. That is the cautious reading, not a researched rule.
+- **Returning a shisha deposit** needs the refund permission or a manager's PIN, as other deposit refunds do. A venue may find that slow for every pipe.
 - **RAK door age:** 21 unless the owner ticks the reported 18.
-- **Entry and shortfall items:** the owner must create two open-price menu items and choose them in Night settings. The setup wizard could do this.
-- `docs/CHECKLIST.md` rows 7.13 still say "being built" or "missing" and should be updated after the merge.
-- The demo restaurant has no alcohol licence, so its night shows no drink credit or alcohol tabs.
+- The checklist's venue-type table (PLAN section 4) was not recounted.

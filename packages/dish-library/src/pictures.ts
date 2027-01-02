@@ -1,6 +1,6 @@
 import manifest from '../pictures/pictures.json' with { type: 'json' }
-import { DRAWINGS } from './art.ts'
-import type { Course, LibraryDish } from './types.ts'
+import { artKeyOf } from './art-of.ts'
+import type { LibraryDish } from './types.ts'
 
 export interface DishPicture {
   /** The slot the picture fills. Dishes sharing a drawing share its key. */
@@ -24,8 +24,8 @@ export interface FetchedPicture {
 
 const FETCHED = manifest as Record<string, FetchedPicture | undefined>
 
-const drawing = (course: Course): DishPicture => ({
-  key: `drawing-${course}`,
+const drawing = (dish: LibraryDish): DishPicture => ({
+  key: artKeyOf(dish),
   kind: 'own',
   licence: 'Drawn for MubinFlow',
   source: 'packages/dish-library/src/art.ts',
@@ -35,11 +35,6 @@ const drawing = (course: Course): DishPicture => ({
 
 export function pictureOf(dish: LibraryDish): DishPicture {
   const found = FETCHED[dish.key]
-  if (!found) return drawing(dish.course)
+  if (!found) return drawing(dish)
   return { key: dish.key, kind: 'licensed', ...found }
-}
-
-/** The drawing behind a picture key, if it is one. */
-export function drawingOf(key: string): string | undefined {
-  return key.startsWith('drawing-') ? DRAWINGS[key.slice('drawing-'.length) as Course] : undefined
 }

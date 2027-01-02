@@ -175,6 +175,7 @@ export function appEnvironment(
     MF_ADMIN_DATABASE_URL: options.owner ? databaseUrl(s, s.databaseAdmin, s.adminPassword) : '',
     MF_DATA_DIR: data,
     MF_STATUS_DIR: status,
+    MF_CERT_DIR: folders(s.home).certificates,
     MF_WEB_DIR: path.join(release, 'apps', 'web', 'dist'),
     // Reached only by the front door on this computer, which says where a request came from.
     MF_HOST: '127.0.0.1',

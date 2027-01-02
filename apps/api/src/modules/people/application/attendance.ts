@@ -58,7 +58,7 @@ async function openDay(ctx: Ctx, staffId: string) {
 async function mayBeElsewhere(ctx: Ctx, staff: StaffRow): Promise<boolean> {
   const others = staff.branchIds.filter((b) => b !== ctx.branch)
   if (others.length === 0) return false
-  if (await followsCloud(ctx.services)) return true
+  if (await followsCloud(ctx.services, ctx.tx)) return true
   return (await listBranches(ctx)).some((b) => others.includes(b.id) && b.runMode !== 'cloud')
 }
 
@@ -256,8 +256,15 @@ export async function attendanceRows(
   return rows
 }
 
-async function corrections(ctx: Ctx, staff: StaffRow[], from: string, to: string): Promise<Correction[]> {
-  const rows = await ctx.tx
+/** With a branch, only what was asked about work there: a shared colleague's reasons are that branch's business. */
+async function corrections(
+  ctx: Ctx,
+  staff: StaffRow[],
+  from: string,
+  to: string,
+  branchId?: string,
+): Promise<Correction[]> {
+  let query = ctx.tx
     .selectFrom('people.correction')
     .selectAll()
     // Waiting ones are always listed, however old.
@@ -265,7 +272,8 @@ async function corrections(ctx: Ctx, staff: StaffRow[], from: string, to: string
       eb.or([eb('status', '=', 'requested'), eb.and([eb('day', '>=', from), eb('day', '<=', to)])]),
     )
     .orderBy('day', 'desc')
-    .execute()
+  if (branchId) query = query.where('branchId', '=', branchId)
+  const rows = await query.execute()
   return rows.flatMap((r) => {
     const person = staff.find((s) => s.id === r.staffId)
     return person
@@ -297,7 +305,7 @@ export async function attendance(ctx: Ctx, range: { from: string; to: string }) 
   const settings = await attendanceSettings(ctx)
   return {
     rows: await attendanceRows(ctx, staff, range.from, range.to, ctx.branch, settings.lateAfterMinutes),
-    corrections: await corrections(ctx, staff, range.from, range.to),
+    corrections: await corrections(ctx, staff, range.from, range.to, ctx.branch),
   }
 }
 
@@ -395,7 +403,7 @@ export async function requestCorrection(ctx: Ctx, input: CorrectionInput) {
   const planned = (await shiftsOf(ctx, input.day, input.day)).find((s) => s.staffId === me.id)
   let branchId = recorded?.branchId ?? planned?.branchId ?? me.homeBranchId ?? me.branchIds[0]
   // A venue server writes for its own branch only.
-  if (await followsCloud(ctx.services)) {
+  if (await followsCloud(ctx.services, ctx.tx)) {
     const mine = []
     for (const id of [branchId, ...me.branchIds]) {
       if (id && (await runsThisBranch(ctx.inBranch(id)))) mine.push(id)

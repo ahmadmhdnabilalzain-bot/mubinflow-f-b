@@ -97,6 +97,7 @@
   "menu.problem.no_arabic_name": "بلا اسم عربي",
   "menu.problem.no_picture": "بلا صورة",
   "menu.problem.ai_picture": "الصورة المولّدة بالذكاء الاصطناعي لا تُرسل",
+  "menu.problem.picture_needs_credit": "هذه الصورة تتطلب ذكر المصوّر ولا تتيح التطبيقات ذلك، فلا تُرسل",
   "menu.problem.no_price": "بلا سعر",
   "menu.unmatched": "أسماء أرسلها التطبيق ولا تطابق أي طبق",
   "save": "حفظ",

@@ -53,6 +53,24 @@ async function openDocuments(ctx: Ctx, from: string, to: string): Promise<VatDoc
     .where(notFiled("'credit_note'", 'c.id'))
     .orderBy('c.number')
     .execute()
+  const others = await ctx.tx
+    .selectFrom('tax.otherSale as o')
+    .selectAll('o')
+    .where('o.date', '<=', to)
+    .where(notFiled("'asset_sale'", 'o.sourceId'))
+    .orderBy('o.number')
+    .execute()
+  const assetSales: SaleForReturn[] = others
+    .filter((o) => belongs(o.date))
+    .map((o) => ({
+      sourceType: 'asset_sale',
+      sourceId: o.sourceId,
+      number: o.number,
+      date: o.date,
+      party: o.party,
+      emirate: o.emirate as Emirate,
+      breakdown: [{ category: 'S', taxableFils: o.netFils, vatFils: o.vatFils }],
+    }))
   const sales: SaleForReturn[] = [
     ...invoices.map((r) => ({ row: r, type: 'invoice' as const, sign: 1 })),
     ...notes.map((r) => ({ row: r, type: 'credit_note' as const, sign: -1 })),
@@ -83,7 +101,7 @@ async function openDocuments(ctx: Ctx, from: string, to: string): Promise<VatDoc
     .execute()
 
   return [
-    ...salesEntries(sales, late),
+    ...salesEntries([...sales, ...assetSales], late),
     ...purchaseEntries(
       purchases.filter((p) => belongs(p.date)).map((p) => ({ ...p, blockedCash: blocked.has(p.sourceId) })),
       late,

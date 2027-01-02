@@ -17,6 +17,11 @@ export const ledgerPermissions = {
     ar: 'سداد الموردين وإدارة الشيكات',
     roles: ['accountant'],
   },
+  'ledger.receivables': {
+    en: 'Manage customers who pay later and record what they pay',
+    ar: 'إدارة عملاء الحساب الآجل وتسجيل ما يدفعونه',
+    roles: ['manager', 'accountant'],
+  },
   'ledger.manage': {
     en: 'Keep the books: journal, bank, budget and closing periods',
     ar: 'إدارة الدفاتر: القيود والبنك والموازنة وإقفال الفترات',
