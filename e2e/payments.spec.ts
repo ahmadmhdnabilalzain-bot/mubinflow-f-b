@@ -205,6 +205,7 @@ for (const lang of ['en', 'ar'] as const) {
             yourPhone: 'Your mobile number',
             pay: 'Pay and send',
             sent: 'Your gift card is on its way',
+            wallet: 'Add to Apple Wallet',
           }
         : {
             title: 'أرسل بطاقة هدية',
@@ -214,6 +215,7 @@ for (const lang of ['en', 'ar'] as const) {
             yourPhone: 'رقم هاتفك المتحرك',
             pay: 'ادفع وأرسل',
             sent: 'بطاقة هديتك في الطريق',
+            wallet: 'أضف إلى Apple Wallet',
           }
     await phone.goto(`/gift-card/${branchId}`)
     await expect(phone.getByRole('heading', { name: t.title })).toBeVisible()
@@ -226,6 +228,7 @@ for (const lang of ['en', 'ar'] as const) {
     await phone.locator('button[value="pay"]').click()
     await expect(phone.getByRole('heading', { name: t.sent })).toBeVisible()
     await expect(phone.getByText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)).toBeVisible()
+    await expect(phone.getByRole('button', { name: t.wallet })).toBeVisible()
     await expectGoodPage(phone)
     await guest.close()
   })

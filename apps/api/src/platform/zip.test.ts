@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type Entry, zip } from './infrastructure/zip.ts'
+import { type Entry, zip } from './zip.ts'
 
 async function archive(count: number, limits?: { bytes: number; files: number }) {
   async function* entries(): AsyncGenerator<Entry> {

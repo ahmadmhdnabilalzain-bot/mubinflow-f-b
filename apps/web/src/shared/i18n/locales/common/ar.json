@@ -171,5 +171,8 @@
   "errors.connect_in_cloud": "اربطوا التطبيق من النظام السحابي لا من جهاز الفرع.",
   "errors.connection_incomplete": "أكملوا كل ما تطلبه هذه الشركة.",
   "errors.courier_partner_only": "تتيح هذه الشركة الربط لشركائها فقط. احجزوا من تطبيقها.",
-  "errors.courier_no_answer": "لم تقبل شركة التوصيل الطلب. حاولوا مجدداً أو استعينوا بسائق."
+  "errors.courier_no_answer": "لم تقبل شركة التوصيل الطلب. حاولوا مجدداً أو استعينوا بسائق.",
+  "wallet.apple": "أضف إلى Apple Wallet",
+  "wallet.google": "أضف إلى Google Wallet",
+  "wallet.practice": "بطاقة تجريبية: لا يقبلها أي هاتف بعد."
 }

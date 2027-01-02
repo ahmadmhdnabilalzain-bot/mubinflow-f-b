@@ -71,6 +71,19 @@ const Env = z.object({
   MF_AI_PRACTICE: z.enum(['0', '1']).default('0'),
   /** A file that stands for every picture where practice is on. */
   MF_AI_PRACTICE_PICTURE: z.string().optional(),
+  /**
+   * The seller's keys for cards in Apple Wallet (a pass type certificate, its key and Apple's intermediate
+   * certificate, as PEM) and Google Wallet (an issuer and its service account). Without them there are no wallet cards
+   * on a live system.
+   */
+  MF_WALLET_APPLE_CERT: z.string().optional(),
+  MF_WALLET_APPLE_KEY: z.string().optional(),
+  MF_WALLET_APPLE_WWDR: z.string().optional(),
+  MF_WALLET_APPLE_PASS_TYPE: z.string().optional(),
+  MF_WALLET_APPLE_TEAM: z.string().optional(),
+  MF_WALLET_GOOGLE_ISSUER: z.string().optional(),
+  MF_WALLET_GOOGLE_EMAIL: z.string().optional(),
+  MF_WALLET_GOOGLE_KEY: z.string().optional(),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
 })
@@ -107,10 +120,45 @@ export interface Config {
     practicePicture: string | null
   }
   licencePublicKey: string | null
+  wallet: {
+    apple: { certificate: string; key: string; wwdr: string; passTypeId: string; teamId: string } | null
+    google: { issuerId: string; serviceEmail: string; key: string } | null
+  }
 }
 
 const DEVELOPMENT_KEY = '11'.repeat(32)
 const DEVELOPMENT_ADMIN_URL = 'postgres://mubinflow:mubinflow@localhost:5432/mubinflow_dev'
+
+/** A key pasted into one line of a settings file keeps its line breaks as \\n. */
+const pem = (value: string) => value.replaceAll('\\n', '\n')
+
+/** All of a wallet's keys, or none: half of them could only make cards that no phone takes. */
+function walletKeys(env: z.infer<typeof Env>): Config['wallet'] {
+  const apple = [
+    env.MF_WALLET_APPLE_CERT,
+    env.MF_WALLET_APPLE_KEY,
+    env.MF_WALLET_APPLE_WWDR,
+    env.MF_WALLET_APPLE_PASS_TYPE,
+    env.MF_WALLET_APPLE_TEAM,
+  ]
+  const google = [env.MF_WALLET_GOOGLE_ISSUER, env.MF_WALLET_GOOGLE_EMAIL, env.MF_WALLET_GOOGLE_KEY]
+  const [certificate, key, wwdr, passTypeId, teamId] = apple as string[]
+  const [issuerId, serviceEmail, googleKey] = google as string[]
+  return {
+    apple: apple.every(Boolean)
+      ? {
+          certificate: pem(certificate as string),
+          key: pem(key as string),
+          wwdr: pem(wwdr as string),
+          passTypeId: passTypeId as string,
+          teamId: teamId as string,
+        }
+      : null,
+    google: google.every(Boolean)
+      ? { issuerId: issuerId as string, serviceEmail: serviceEmail as string, key: pem(googleKey as string) }
+      : null,
+  }
+}
 
 /** What is public in this repository must never protect a real restaurant. */
 function refuseDevelopmentValues(source: Record<string, string | undefined>): void {
@@ -155,6 +203,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     certDir: env.MF_CERT_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,
     scryptCost: env.MF_SCRYPT_COST,
+    wallet: walletKeys(env),
     ai: {
       keys: Object.fromEntries(
         (

@@ -14,6 +14,7 @@ import {
   PositiveFils,
 } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
+import { WalletLinks } from '../shared/wallet.ts'
 
 /** Public contract of the reservations module: endpoints, schemas and types. */
 
@@ -831,6 +832,16 @@ export const reservationsApi = {
     limit: LOOK,
     params: TokenParams,
     response: GuestBooking,
+  }),
+  myWallet: endpoint({
+    method: 'GET',
+    path: '/reservations/manage/:token/wallet',
+    summary: 'A booking as a card for the guest’s wallet',
+    access: 'public',
+    limit: LOOK,
+    secret: true,
+    params: TokenParams,
+    response: WalletLinks,
   }),
   myDeposit: endpoint({
     method: 'POST',
