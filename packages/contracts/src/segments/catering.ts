@@ -122,6 +122,8 @@ export const CateringEvent = z.object({
   totalFils: z.int().nullable(),
   /** Invoiced and not credited again. */
   paidFils: z.int(),
+  /** Taken off by credit notes with no money given back. Not owed any more. */
+  writtenOffFils: z.int(),
 })
 export type CateringEvent = z.infer<typeof CateringEvent>
 

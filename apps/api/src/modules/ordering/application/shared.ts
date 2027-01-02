@@ -41,7 +41,33 @@ export async function allergiesOf(ctx: Ctx, order: OrderRow): Promise<Allergen[]
 }
 
 /** Tells open screens, and notes that somebody looked after the table. */
+type OrderWatcher = (ctx: Ctx, orderId: string) => Promise<void>
+
+const watchers = new Map<string, OrderWatcher>()
+/** The orders a watcher is working on right now, so that its own changes do not call it again. */
+const watched = new WeakMap<Ctx, Set<string>>()
+
+/**
+ * Runs inside the same transaction after anything on an order changed, for a module whose figures on a bill
+ * depend on the rest of it, such as a minimum spend. It must not refuse the change.
+ */
+export function onOrderChanged(name: string, watch: OrderWatcher): void {
+  watchers.set(name, watch)
+}
+
+async function watch(ctx: Ctx, orderId: string): Promise<void> {
+  const busy = watched.get(ctx) ?? new Set<string>()
+  if (busy.has(orderId)) return
+  watched.set(ctx, busy.add(orderId))
+  try {
+    for (const watcher of watchers.values()) await watcher(ctx, orderId)
+  } finally {
+    busy.delete(orderId)
+  }
+}
+
 export async function touched(ctx: Ctx, orderId: string): Promise<void> {
+  await watch(ctx, orderId)
   if (ctx.actor.kind === 'user') {
     await ctx.tx
       .updateTable('ordering.guestOrder')

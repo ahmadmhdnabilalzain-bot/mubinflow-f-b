@@ -71,6 +71,7 @@ export const upkeepApi = {
     path: '/upkeep/health',
     summary: 'How this server, its backups and the venue servers are doing',
     access: 'upkeep.view',
+    wholeCompany: true,
     response: Health,
   }),
 }

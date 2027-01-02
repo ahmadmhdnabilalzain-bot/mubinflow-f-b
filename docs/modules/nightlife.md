@@ -19,6 +19,11 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **Comps** are free lines within a manager's nightly money limit. **Tokens** are counted per manager per night.
 - **Shisha** sessions stay within the seats typed from the permit. Coal rounds and time limits raise notices.
 - **Profit of a night** is net sales of the trading day less performer fee, promotion and commissions. The cost of drinks and food is not taken off.
+- **Following the bill:** ordering calls `onOrderChanged` inside the transaction that changed an order. Nightlife uses it (`application/follow.ts`) so that a charged top-up is only what is still missing (a top-up taken off by a manager can be charged again), and entry credit goes back to the wristband when what it paid for is given free or cancelled. Nothing changes once money was taken for the line.
+- **Entry credit counts towards a minimum spend**: the guest paid it at the door. A comp does not: a table under its minimum still pays the minimum.
+- **A VIP deposit** is taken on the booking and offered first on that table's bill (`referToDeposits` in payments).
+- **A shisha session** can be tied to a bill and shows whether the pipe is on it. Ending one that is not tells the manager.
+- **Unpaid covers** of people already inside show on the shift screen and in the night's report.
 
 ## Decisions
 

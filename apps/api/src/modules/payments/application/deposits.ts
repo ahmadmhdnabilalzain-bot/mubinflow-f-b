@@ -44,16 +44,34 @@ export async function openDeposits(ctx: Ctx, depositId?: string): Promise<Deposi
   return rows
 }
 
+type DepositReferences = (ctx: Ctx, orderId: string) => Promise<readonly string[]>
+
+const referrers = new Map<string, DepositReferences>()
+
+/**
+ * A module that takes deposits for something of its own, such as a table for a night, says here which of its
+ * references belong to an order, so that the order's bill offers those deposits first.
+ */
+export function referToDeposits(name: string, references: DepositReferences): void {
+  referrers.set(name, references)
+}
+
+export const referencesOf = async (ctx: Ctx, orderId: string): Promise<string[]> =>
+  (await Promise.all([...referrers.values()].map((find) => find(ctx, orderId)))).flat()
+
 export const depositView = (
   d: DepositLeft,
-  about: { reservationId?: string | null; guestId?: string | null } = {},
+  about: { reservationId?: string | null; guestId?: string | null; references?: readonly string[] } = {},
 ): Deposit => ({
   id: d.id,
   leftFils: d.leftFils,
   takenAt: d.takenAt,
   method: d.method as PaymentMethod,
   detail: d.detail,
-  matches: d.referenceId === about.reservationId || (d.guestId !== null && d.guestId === about.guestId),
+  matches:
+    d.referenceId === about.reservationId ||
+    (d.guestId !== null && d.guestId === about.guestId) ||
+    (about.references?.includes(d.referenceId) ?? false),
 })
 
 export async function takeDeposit(

@@ -4,6 +4,7 @@ import { createBrowserRouter, matchPath, Navigate, type RouteObject } from 'reac
 import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
+import { helpId, PageHelp } from '@/features/help/page-help.tsx'
 import { useT } from '@/shared/i18n'
 import { fitsVenue, type PageRoute } from '@/shared/lib/route'
 import { EmptyState, LinkButton, Loading } from '@/shared/ui'
@@ -74,14 +75,23 @@ function InPlan({ path, children }: { path: string; children: ReactNode }) {
 
 function toRoute(route: PageRoute): RouteObject {
   const Page: ComponentType = lazy(route.page)
+  // Every page in the side menu of the office and the working screens has a few sentences of help.
+  const helped = route.nav && (route.area === 'console' || route.area === 'pos')
+  // Inside the Suspense, so that help appears with its page. The key makes each page start with its own.
   const loaded = (
     <Suspense fallback={<Loading />}>
-      <Page />
+      {helped ? (
+        <PageHelp key={route.path} id={helpId(route)} fill={route.area === 'pos'}>
+          <Page />
+        </PageHelp>
+      ) : (
+        <Page />
+      )}
     </Suspense>
   )
   const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
-  // Visitors have no account to ask about: what they may do is decided by the server alone.
-  const signedIn = route.area !== 'guest' && route.area !== 'public'
+  // Only signed-in screens know the plan. A guest's or supplier's page has nobody signed in to ask.
+  const signedIn = route.area === 'console' || route.area === 'pos' || route.area === 'print'
   const planned = signedIn && featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
   const page =
     route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned
