@@ -78,6 +78,9 @@ export const IngredientInput = z.object({
   shelfLifeDays: z.int().min(1).max(3650).nullish(),
   /** For bars: what one bottle holds, so open bottles can be counted in tenths. */
   bottleQty: PositiveQty.nullish(),
+  /** In grams, to work out what is left in an open bottle from what it weighs. Both or neither. */
+  bottleFullG: z.int().min(1).max(50_000).nullish(),
+  bottleTareG: z.int().min(1).max(50_000).nullish(),
   plasticItem: PlasticItem.nullish(),
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
@@ -105,6 +108,8 @@ export const Ingredient = z.object({
   storage: Storage,
   shelfLifeDays: z.int().nullable(),
   bottleQty: z.int().nullable(),
+  bottleFullG: z.int().nullable(),
+  bottleTareG: z.int().nullable(),
   plasticItem: PlasticItem.nullable(),
   recycled: z.boolean(),
   status: z.enum(['active', 'archived']),
@@ -375,6 +380,11 @@ export const CostingSettings = z.object({
   alertRiseBp: z.int().min(100).max(10_000),
   /** Warn when a bill is dearer than the last three of the same ingredient by more than this. */
   billRiseBp: z.int().min(100).max(10_000).default(1_000),
+  /**
+   * Whether waste, staff meals, preparation and transfers may take more than the books say is there. Sales always may:
+   * the food is already served.
+   */
+  belowZero: z.enum(['allow', 'refuse']).default('allow'),
 })
 export type CostingSettings = z.infer<typeof CostingSettings>
 
@@ -396,6 +406,8 @@ export const CountLine = z.object({
   nameAr: z.string().nullable(),
   baseUnit: BaseUnitCode,
   bottleQty: z.int().nullable(),
+  bottleFullG: z.int().nullable(),
+  bottleTareG: z.int().nullable(),
   packs: z.array(Pack),
   countedQty: z.int().nullable(),
   countedBy: z.string().nullable(),
@@ -605,7 +617,70 @@ export const MenuEngineering = z.object({
 export type MenuEngineering = z.infer<typeof MenuEngineering>
 
 const view = 'stock.view' as const
+export const BookEntry = z.object({
+  menuItemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  approved: z.boolean(),
+})
+export type BookEntry = z.infer<typeof BookEntry>
+export const BookPage = BookEntry.extend({
+  ingredients: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
+  ),
+  steps: z.array(z.string()),
+  photos: z.array(z.object({ id: Id, fileId: Id })),
+  approvedBy: z.string().nullable(),
+  approvedAt: IsoDateTime.nullable(),
+})
+export type BookPage = z.infer<typeof BookPage>
+
 export const stockApi = {
+  recipeBook: endpoint({
+    method: 'GET',
+    path: '/stock/recipe-book',
+    summary: 'The dishes that have a recipe, for the kitchen',
+    access: 'stock.recipe_book',
+    response: z.array(BookEntry),
+  }),
+  recipeBookPage: endpoint({
+    method: 'GET',
+    path: '/stock/recipe-book/:id',
+    summary: 'How one dish is made: amounts, steps and photos, no costs',
+    access: 'stock.recipe_book',
+    params: z.object({ id: Id }),
+    response: BookPage,
+  }),
+  approveRecipe: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/:id/approve',
+    summary: 'Approve a recipe, which locks it, or unlock it again',
+    access: 'stock.approve_recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    body: z.object({ approved: z.boolean() }),
+    response: BookPage,
+  }),
+  addRecipePhoto: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/:id/photos',
+    summary: 'Add a photo of the finished dish or of a step',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    body: z.object({ fileId: Id }),
+    response: BookPage,
+  }),
+  removeRecipePhoto: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/photos/:id/remove',
+    summary: 'Take a photo out of the book',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    response: Ok,
+  }),
+
   list: endpoint({
     method: 'GET',
     path: '/stock/ingredients',

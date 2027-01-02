@@ -210,5 +210,11 @@
   "broke.write.help": "من نتصل به، ورقمه:",
   "bundle": "ملف للدعم الفني",
   "uptime.title": "مدة التشغيل خلال آخر 30 يوماً",
-  "uptime.note": "يقيسها الخادم نفسه منذ {since}. دقائق التوقف: {minutes}. لا يظهر هنا انقطاع خط الإنترنت أمامه."
+  "uptime.note": "يقيسها الخادم نفسه منذ {since}. دقائق التوقف: {minutes}. لا يظهر هنا انقطاع خط الإنترنت أمامه.",
+  "check.disk_encryption": "تشفير القرص",
+  "health.disk_encryption.on": "القرص الذي يحفظ قاعدة البيانات مشفّر.",
+  "health.disk_encryption.off": "القرص الذي يحفظ قاعدة البيانات غير مشفّر.",
+  "health.disk_encryption.unknown": "لا يُعرف ما إذا كان القرص الذي يحفظ قاعدة البيانات مشفّراً.",
+  "advice.disk_encryption.off": "من يأخذ هذا الحاسوب يستطيع قراءة كل شيء. فعّل BitLocker في Windows، أو تشفير وحدة التخزين لدى المستضيف.",
+  "advice.disk_encryption.unknown": "في Windows فعّل BitLocker. ولدى المستضيف فعّل تشفير وحدة التخزين ثم اضبط MF_DISK_ENCRYPTED=yes. راجع دليل التثبيت."
 }

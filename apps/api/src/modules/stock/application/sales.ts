@@ -11,6 +11,7 @@ import { noteConsigned } from './consigned.ts'
 import { type Move, post } from './movements.ts'
 import { alertDearBill } from './price-check.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
+import { recostSales } from './recost.ts'
 import { bookInUse } from './substitutes.ts'
 
 /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
@@ -302,6 +303,12 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
       l.consigned ? [{ ingredientId: l.ingredientId, qty: -l.billedQty, lineKey: String(l.i) }] : [],
     ),
   )
+  await recostSales(
+    ctx,
+    event.billId,
+    event.date,
+    lines.filter((l) => !l.consigned).map((l) => l.ingredientId),
+  )
   await alertPriceRises(ctx, before, event.billId)
   await alertDearBill(
     ctx,
@@ -400,8 +407,9 @@ async function foldAverages(ctx: Ctx, ingredientIds: readonly string[]): Promise
   await ctx.lock('stock.prices')
   for (const ingredientId of [...new Set(ingredientIds)].sort()) {
     const fresh = await ctx.tx
-      .selectFrom('stock.price as p')
+      .selectFrom('stock.priceNet as p')
       .select(['p.id', 'p.netFils', 'p.qty', 'p.receiptId'])
+      .$narrowType<{ id: string; netFils: number; qty: number }>()
       .where('p.ingredientId', '=', ingredientId)
       .where((eb) =>
         eb.not(
@@ -412,7 +420,15 @@ async function foldAverages(ctx: Ctx, ingredientIds: readonly string[]): Promise
       .orderBy('p.createdAt')
       .orderBy('p.lineKey')
       .execute()
-    if (fresh.length === 0) continue
+    if (fresh.length === 0) {
+      await foldCorrections(ctx, ingredientId)
+      continue
+    }
+    // Their corrections are in the figures just read.
+    await markCorrected(
+      ctx,
+      fresh.map((p) => p.id),
+    )
     const old = await ctx.tx
       .selectFrom('stock.average')
       .select('unitCostMicro')
@@ -442,17 +458,79 @@ async function foldAverages(ctx: Ctx, ingredientIds: readonly string[]): Promise
       .insertInto('stock.averaged')
       .values(fresh.map((p) => ({ id: ctx.newId(), companyId: ctx.companyId, priceId: p.id })))
       .execute()
+    await foldCorrections(ctx, ingredientId)
   }
+}
+
+const uncorrected = (ctx: Ctx) =>
+  ctx.tx
+    .selectFrom('stock.priceCorrection as c')
+    .innerJoin('stock.price as p', 'p.id', 'c.priceId')
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb.selectFrom('stock.corrected as d').select('d.id').whereRef('d.correctionId', '=', 'c.id'),
+        ),
+      ),
+    )
+
+async function markCorrected(ctx: Ctx, priceIds: readonly string[]): Promise<string[]> {
+  const rows = await uncorrected(ctx).select('c.id').where('c.priceId', 'in', priceIds).execute()
+  if (rows.length === 0) return []
+  await ctx.tx
+    .insertInto('stock.corrected')
+    .values(rows.map((r) => ({ id: ctx.newId(), companyId: ctx.companyId, correctionId: r.id })))
+    .execute()
+  return rows.map((r) => r.id)
+}
+
+/**
+ * Takes a correction of a price that is already in the average out of it again, spread over what is on the shelves, or
+ * over the quantity of that price if less of it is left.
+ */
+async function foldCorrections(ctx: Ctx, ingredientId: string): Promise<void> {
+  const rows = await uncorrected(ctx)
+    .select(['c.id', 'c.fils', 'c.priceId', 'p.qty'])
+    .where('p.ingredientId', '=', ingredientId)
+    .execute()
+  const old = await ctx.tx
+    .selectFrom('stock.average')
+    .select('unitCostMicro')
+    .where('ingredientId', '=', ingredientId)
+    .executeTakeFirst()
+  if (rows.length === 0 || !old) return
+  const level = await ctx.tx
+    .selectFrom('stock.level')
+    .select((eb) => eb.fn.sum<string>('qty').as('qty'))
+    .where('ingredientId', '=', ingredientId)
+    .executeTakeFirst()
+  const off = rows.reduce((sum, r) => sum + unitCostFrom(r.fils, Math.max(r.qty, Number(level?.qty ?? 0))), 0)
+  await ctx.tx
+    .updateTable('stock.average')
+    .set({ unitCostMicro: Math.max(0, old.unitCostMicro - off) as typeof old.unitCostMicro })
+    .where('ingredientId', '=', ingredientId)
+    .execute()
+  await markCorrected(
+    ctx,
+    rows.map((r) => r.priceId),
+  )
 }
 
 /** Bills entered at a venue reach the cloud as rows. The average is worked out there. */
 export async function onPricesArrived(ctx: Ctx, event: EventPayload<'sync.rows_arrived'>): Promise<void> {
-  if (event.table !== 'stock.price' || !(await runsCompanyWork(ctx))) return
+  const corrections = event.table === 'stock.price_correction'
+  if ((!corrections && event.table !== 'stock.price') || !(await runsCompanyWork(ctx))) return
   const rows = await ctx.tx
-    .selectFrom('stock.price')
-    .select(['ingredientId', 'sourceId'])
-    .where('id', 'in', event.ids)
-    .orderBy('sourceId')
+    .selectFrom('stock.price as p')
+    .select(['p.ingredientId', 'p.sourceId'])
+    .where(
+      'p.id',
+      'in',
+      corrections
+        ? ctx.tx.selectFrom('stock.priceCorrection').select('priceId').where('id', 'in', event.ids)
+        : event.ids,
+    )
+    .orderBy('p.sourceId')
     .execute()
   const first = rows[0]
   if (!first) return
@@ -470,6 +548,7 @@ export async function onSupplierCredit(
   ctx: Ctx,
   event: EventPayload<'purchasing.supplier_credit_posted'>,
 ): Promise<void> {
+  await correctPrices(ctx, event)
   if (!event.returned?.length) return
   await ctx.lock(`stock.credit:${event.creditId}`)
   if (await alreadyPosted(ctx, event.creditId, 'return')) return
@@ -485,6 +564,37 @@ export async function onSupplierCredit(
       unitCost: book.unit(r.ingredientId).cost,
     })),
   )
+}
+
+/** A credit that only corrects a price: what was paid for those goods is less. */
+async function correctPrices(ctx: Ctx, event: EventPayload<'purchasing.supplier_credit_posted'>) {
+  const { billId, creditId, priceCuts = [] } = event
+  if (!billId || priceCuts.length === 0) return
+  await ctx.lock('stock.prices')
+  const done: string[] = []
+  for (const cut of priceCuts) {
+    const price = await ctx.tx
+      .selectFrom('stock.price')
+      .select(['id', 'ingredientId'])
+      .where('sourceId', '=', billId)
+      .where('lineKey', '=', String(cut.billLine))
+      .executeTakeFirst()
+    if (!price) continue
+    await ctx.tx
+      .insertInto('stock.priceCorrection')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        priceId: price.id,
+        creditId,
+        fils: cut.costFils,
+      })
+      .onConflict((c) => c.columns(['priceId', 'creditId']).doNothing())
+      .execute()
+    done.push(price.ingredientId)
+  }
+  if (await runsCompanyWork(ctx)) await foldAverages(ctx, done)
+  await ctx.live('stock', { branchId: null })
 }
 
 /** Once a morning: batches that expire within two days and are still on the shelf. */

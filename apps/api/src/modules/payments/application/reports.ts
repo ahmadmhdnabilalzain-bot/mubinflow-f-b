@@ -35,17 +35,32 @@ function byMethod(list: Taken[]) {
     const mine = list.filter((p) => p.method === method)
     return {
       method: method as PaymentMethod,
-      count: mine.length,
+      // A tip added later is no second payment.
+      count: mine.filter((p) => p.amountFils > 0).length,
       amountFils: sum(mine, (p) => p.amountFils),
       tipFils: sum(mine, (p) => p.tipFils),
     }
   })
 }
 
+/** Counted less expected, foreign notes among them at their value. */
+const differenceOf = (shift: ShiftRow) => {
+  const { countedCashFils, expectedCashFils } = summaryOf(shift)
+  return (countedCashFils ?? 0) - (expectedCashFils ?? 0)
+}
+
 async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<MoneyReport> {
   const columns = ['method', 'purpose', 'amountFils', 'tipFils', 'staffId'] as const
   let payments = ctx.tx.selectFrom('payments.payment').select(columns).where('branchId', '=', ctx.branch)
-  let refunds = ctx.tx.selectFrom('payments.refund').select(columns).where('branchId', '=', ctx.branch)
+  // Of money given back, what was handed over: cash is rounded to the coin.
+  const handedBack = [
+    'method',
+    'purpose',
+    sql<number>`amount_fils + rounding_fils`.as('amountFils'),
+    'tipFils',
+    'staffId',
+  ] as const
+  let refunds = ctx.tx.selectFrom('payments.refund').select(handedBack).where('branchId', '=', ctx.branch)
   if ('shiftId' in scope) {
     payments = payments.where('shiftId', '=', scope.shiftId)
     refunds = refunds.where('shiftId', '=', scope.shiftId)
@@ -65,7 +80,7 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
     .execute()
   const outOfDrawers: Taken[] = await ctx.tx
     .selectFrom('payments.refund')
-    .select(columns)
+    .select(handedBack)
     .where('branchId', '=', ctx.branch)
     .where('shiftId', 'in', shiftIds)
     .where('method', '=', 'cash')
@@ -109,6 +124,7 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
     expectedFils += shift.status === 'closed' ? (shift.expectedFils ?? 0) : await expectedCash(ctx, shift)
   }
   const closed = shifts.filter((s) => s.status === 'closed')
+  const allCounted = closed.length > 0 && closed.length === shifts.length
 
   return {
     businessDay: 'day' in scope ? scope.day : (shifts[0]?.businessDay as string),
@@ -133,20 +149,29 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
       payInFils: moveOf('pay_in'),
       payOutFils: moveOf('pay_out', 'bank_deposit'),
       droppedFils: moveOf('safe_drop'),
+      // Apart from that: it left after the count, so it is no part of what the drawer should have held.
+      closingDropFils: sum(closed, (s) => (s.countedFils ?? 0) - (s.leftFils ?? 0)),
       foreignFils: sum(foreign, (f) => f.fils),
       foreign,
       expectedFils,
       // Only once every drawer is counted: some of them against all would look like money missing.
-      countedFils:
-        closed.length && closed.length === shifts.length ? sum(closed, (s) => s.countedFils ?? 0) : null,
+      countedFils: allCounted ? sum(closed, (s) => s.countedFils ?? 0) : null,
+      differenceFils: allCounted ? sum(closed, (s) => differenceOf(s)) : null,
     },
+    differences: closed.flatMap((s) => {
+      const differenceFils = differenceOf(s)
+      return differenceFils
+        ? [{ drawer: s.drawer, name: s.userName, differenceFils, reason: s.differenceReason }]
+        : []
+    }),
     noSales: moved.filter((m) => m.kind === 'no_sale').length,
     movements: moved.map((m) => ({
       id: m.id,
       at: m.at,
       kind: m.kind as MoneyReport['movements'][number]['kind'],
       amountFils: m.amountFils,
-      reason: m.reason,
+      // The float is named by its kind, in the reader's language. Older rows carry English words here.
+      reason: m.kind === 'float' ? '' : m.reason,
       by: m.staffName,
       approvedBy: m.approvedByName,
     })),
@@ -168,7 +193,7 @@ async function cashElsewhere(ctx: Ctx, day: string): Promise<number> {
         join payments.shift s on s.id = p.shift_id
         where p.branch_id = ${ctx.branch} and p.method = 'cash' and p.business_day = ${day}
           and s.business_day <> ${day}), 0)
-      - coalesce((select sum(r.amount_fils + r.tip_fils) from payments.refund r
+      - coalesce((select sum(r.amount_fils + r.tip_fils + r.rounding_fils) from payments.refund r
         join payments.shift s on s.id = r.shift_id
         where r.branch_id = ${ctx.branch} and r.method = 'cash' and r.business_day = ${day}
           and s.business_day <> ${day}), 0)

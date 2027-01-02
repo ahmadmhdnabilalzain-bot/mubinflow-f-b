@@ -17,6 +17,9 @@ export interface Money {
   tipFils: number
   roundingFils?: number
   tenderedFils?: number | null
+  pass?: boolean
+  /** This is the tip from the slip of that card payment, added afterwards. */
+  tipsPaymentId?: string
   checkId?: string | null
   /** For money that is not for a bill: the reservation, card or account it belongs to. */
   referenceId?: string | null
@@ -107,6 +110,7 @@ export async function bookMoney(
       foreignMinor: money.foreign?.minor ?? null,
       foreignFils: money.foreign?.fils ?? null,
       invoiceId: about.invoiceId ?? null,
+      tipsPaymentId: money.tipsPaymentId ?? null,
     })
     .execute()
   await ctx.emit('payments.captured', {
@@ -120,6 +124,10 @@ export async function bookMoney(
     staffId: money.staffId,
     shiftId: money.shiftId,
     businessDay: day,
+    ...(money.pass ? { pass: true } : {}),
+    ...(money.tipsPaymentId
+      ? { tipOf: money.tipsPaymentId, ...(about.invoiceId ? { invoiceId: about.invoiceId } : {}) }
+      : {}),
   })
   await ctx.live('payments', { id: money.paymentId })
 }

@@ -43,3 +43,16 @@
 **Recipe changes on a day.** A version carries `effective_from`; the recipe is the latest one to have started (company day, UAE date). A scheduled change is called off by a later row marked `withdrawn`, since versions are only added. Costs of past sales are already frozen and never change.
 
 **Substitutes** (`/stock/substitutes`). A rule says what may replace an ingredient, at which ratio, in which recipes; a cook turns it on per branch. While on, sales, waste, staff meals, preparation and jobs use it (stored recipes are unchanged). The dishes' allergens are the menu's plus everything the dish is then made of, set in `catalog` in the same transaction; they are only added, and no option can take them out. Orders not yet made get them too (`stock.substitutes_changed`), and the kitchen screen, the till's and the guest's dish sheets say so. A venue server and the cloud each apply it once the rows reach them. Not covered: printed menus and cards, and dish costs on the recipes page show the usual recipe.
+
+**A corrected price** (audit 3, fault 30). A credit with money off a stock line and nothing sent back adds a row to `stock.price_correction`. Costs are read through `stock.price_net`, and the cloud takes the correction out of the weighted average, spread over the stock on hand or over the quantity of that price, whichever is more. The nightly stock value then agrees with what the credit took off the books. Dishes already sold keep their cost.
+
+**Below zero.** A company setting (`belowZero` with the costing rules): waste, staff meals, preparation and sending a transfer may take more than the books hold (default, flagged to count) or are refused. Sales are never refused.
+
+**A bill entered late.** A bill dated before today, and the newest by date for an ingredient, costs again what was sold since its date, with the method in use. The difference is a row in `stock.recost`, which the dish report and job costs add; the sale is not rewritten and the books follow from the nightly stock value. Not covered: dishes made from a prepared item whose ingredient got the bill, other branches than the bill's, and at a venue with "moving average" the average is the last one the cloud sent.
+
+**Open bottles.** With a full and an empty weight on the ingredient, the count sheet takes what an open bottle weighs and adds its share of a bottle.
+
+## Recipe book
+
+`/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.
+

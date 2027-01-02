@@ -16,6 +16,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
+import { bringAllergensUpToDate } from './allergens.ts'
 import { assertIdChecked } from './id-check.ts'
 import { assertPacked, stillToPack } from './packing.ts'
 import { announce } from './practice.ts'
@@ -115,7 +116,9 @@ export async function sendLines(
     ? new Date(Date.parse(order.dueAt) - releaseLeadMinutes * 60_000).toISOString()
     : null
   const later = releaseAt && releaseAt > ctx.now.toISOString() ? releaseAt : null
-  const dishes = lines.flatMap(dishesOf).filter((d) => d.area !== 'none')
+  // Also for what was paid before it is cooked, which nobody is asked about: the ticket still says it.
+  const current = await bringAllergensUpToDate(ctx, lines)
+  const dishes = current.flatMap(dishesOf).filter((d) => d.area !== 'none')
   const groups = Map.groupBy(dishes, (d) => `${stationFor(d.area, stations) ?? ''}:${d.line.course}`)
   const now = ctx.now.toISOString()
   const fired: string[] = []
@@ -203,6 +206,10 @@ export async function fireHeld(
   if (input.course !== undefined) query = query.where('course', '=', input.course)
   const fired = await query.returning('id').execute()
   if (fired.length === 0) throw conflict('nothing_held', 'Nothing is being held')
+  await refreshTickets(
+    ctx,
+    fired.map((t) => t.id),
+  )
   if (!input.inMinutes) {
     const ticketIds = fired.map((t) => t.id)
     await announce(ctx, order, 'ordering.tickets_fired', { orderId: order.id, ticketIds })
@@ -259,6 +266,10 @@ export async function releaseDueTickets(ctx: Ctx): Promise<void> {
     .where('releaseAt', '<=', ctx.now.toISOString())
     .returning(['id', 'orderId'])
     .execute()
+  await refreshTickets(
+    ctx,
+    released.map((t) => t.id),
+  )
   for (const [orderId, tickets] of Map.groupBy(released, (t) => t.orderId)) {
     const order = await ctx.tx
       .selectFrom('ordering.guestOrder')
@@ -268,6 +279,19 @@ export async function releaseDueTickets(ctx: Ctx): Promise<void> {
     await announce(ctx, order, 'ordering.tickets_fired', { orderId, ticketIds: tickets.map((t) => t.id) })
     await ctx.live('ordering', { id: orderId })
   }
+}
+
+/** A held course may have waited an hour: the menu is asked again as it starts. */
+async function refreshTickets(ctx: Ctx, ticketIds: readonly string[]): Promise<void> {
+  if (ticketIds.length === 0) return
+  const lines = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .selectAll()
+    .where('id', 'in', (eb) =>
+      eb.selectFrom('ordering.ticketLine').select('lineId').where('ticketId', 'in', ticketIds),
+    )
+    .execute()
+  await bringAllergensUpToDate(ctx, lines)
 }
 
 async function lockTicket(ctx: Ctx, ticketId: string) {

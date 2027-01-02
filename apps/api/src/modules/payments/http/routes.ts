@@ -44,6 +44,8 @@ import {
   summaryOf,
   useDrawer,
 } from '../application/shift.ts'
+import { renewSubscription, subscribe } from '../application/subscriptions.ts'
+import { addCardTip, cardTips } from '../application/tips.ts'
 import { findValueSales, sellValue, showCode, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(register: Implement): void {
@@ -148,6 +150,8 @@ export function paymentsRoutes(register: Implement): void {
   })
 
   implement(api.sellValue, (ctx, { body }) => sellValue(ctx, body))
+  implement(api.subscribe, (ctx, { body }) => subscribe(ctx, body))
+  implement(api.renewSubscription, (ctx, { params, body }) => renewSubscription(ctx, params.id, body))
   implement(api.valueSales, (ctx) => valueSales(ctx))
   implement(api.refundValue, async (ctx, { params, body }) => {
     await refundValue(ctx, params.id, body)
@@ -167,6 +171,11 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
 
+  implement(api.cardTips, (ctx) => cardTips(ctx))
+  implement(api.addCardTip, async (ctx, { params, body }) => {
+    await addCardTip(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(api.list, (ctx, { query }) => moneyRows(ctx, { ...query, branchId: ctx.branch }))
   implement(api.sales, (ctx, { query }) => sales(ctx, query))
   implement(api.receipt, (ctx, { params }) => receipt(ctx, params.id))

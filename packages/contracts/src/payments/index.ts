@@ -153,7 +153,20 @@ export const MoneyReport = z.object({
     foreign: z.array(z.object({ currency: Currency, minor: z.int(), fils: z.int() })),
     expectedFils: z.int(),
     countedFils: z.int().nullable(),
+    /** Moved to the safe as drawers were closed, after they were counted. */
+    closingDropFils: z.int(),
+    /** Counted less expected, over the drawers closed. Null until all are. */
+    differenceFils: z.int().nullable(),
   }),
+  /** Each closed drawer that was out, and what was said about it. */
+  differences: z.array(
+    z.object({
+      drawer: z.string(),
+      name: z.string(),
+      differenceFils: z.int(),
+      reason: z.string().nullable(),
+    }),
+  ),
   noSales: z.int(),
   movements: z.array(CashMovement),
 })
@@ -580,6 +593,17 @@ export const OwedRefund = z.object({
 })
 export type OwedRefund = z.infer<typeof OwedRefund>
 
+export const CardTip = z.object({
+  paymentId: Id,
+  takenAt: IsoDateTime,
+  by: z.string().nullable(),
+  amountFils: z.int(),
+  /** Every tip on it so far. */
+  tipFils: z.int(),
+  invoiceNumber: z.string().nullable(),
+})
+export type CardTip = z.infer<typeof CardTip>
+
 export const PaymentRow = z.object({
   id: Id,
   kind: z.enum(['payment', 'refund']),
@@ -689,6 +713,15 @@ export const BankDeposit = z.object({
     .nullable(),
 })
 export type BankDeposit = z.infer<typeof BankDeposit>
+
+export const SubscribeInput = z.object({
+  /** Made by the till, once for each sale. */
+  paymentId: Id,
+  planId: Id,
+  guestId: Id,
+  method: z.enum(['cash', 'card', 'bank_transfer']),
+})
+export const RenewInput = z.object({ paymentId: Id, method: z.enum(['cash', 'card', 'bank_transfer']) })
 
 export const paymentsApi = {
   gateway: endpoint({
@@ -908,6 +941,29 @@ export const paymentsApi = {
     scope: 'branch',
     body: z.object({ online: z.boolean() }),
     response: GiftPageSettings,
+  }),
+  subscribe: endpoint({
+    method: 'POST',
+    path: '/payments/subscriptions',
+    summary: 'Sell the first month of a coffee or meal plan',
+    access: 'payments.take',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    body: SubscribeInput,
+    response: z.object({ subscriptionId: Id, code: z.string() }),
+  }),
+  renewSubscription: endpoint({
+    method: 'POST',
+    path: '/payments/subscriptions/:id/renew',
+    summary: 'Take the money for the next month',
+    access: 'payments.take',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    params: IdParams,
+    body: RenewInput,
+    response: z.object({ code: z.string() }),
   }),
   sellValue: endpoint({
     method: 'POST',
@@ -1257,6 +1313,28 @@ export const paymentsApi = {
     only: 'cloud',
     params: IdParams,
     body: z.object({ result: z.enum(['won', 'lost']) }),
+    response: Ok,
+  }),
+  cardTips: endpoint({
+    method: 'GET',
+    path: '/payments/card-tips',
+    summary: "Today's card payments that a tip from the slip can still be added to",
+    access: 'payments.take',
+    scope: 'branch',
+    response: z.array(CardTip),
+  }),
+  addCardTip: endpoint({
+    method: 'POST',
+    path: '/payments/card-tips/:id',
+    summary: 'Add the tip written on the slip',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      /** Made by the till, once: sent again, nothing more is added. */
+      adjustId: Id,
+      tipFils: Fils.min(1),
+    }),
     response: Ok,
   }),
   settlements: endpoint({

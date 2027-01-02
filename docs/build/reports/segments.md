@@ -2,6 +2,24 @@
 
 **Fourth round: groups with many branches (7.17), the three partly done packs (7.22), own drivers (7.10) and a played day of a 12-branch group. The section below on it comes first; the rounds before it follow.**
 
+## Fifth round: 7.11.7, 7.17.8, 7.22.7
+
+Checks on `ca74dfb0`, which holds `claude/stage-5`.
+
+- **Private events, every venue** (`/private-events`, reservations part of a plan): a room or area held once, inquiry, quotation, deposit, final invoice. Catering stays under its own part of a plan. Open: the table diary does not block the held room.
+- **Store room:** a branch of kind `store`; what it sends to an outlet is received at once, by the server that runs the outlet. An outlet asks and the store sends; it cannot take by itself.
+- **Data on a mobile line:** about 540 KB to open the till, 45 to 60 KB a sale (`e2e/data-use.spec.ts` holds it under 2 MB and 300 KB). Battery use needs a real phone.
+- Migration 2665.
+
+```
+$ pnpm lint        Checked 2253 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ npx vitest run
+ Test Files  366 passed (366)
+      Tests  2770 passed (2770)
+(browser tests, image and deploy/test.sh were running when this was committed)
+```
+
 ## Fourth round
 
 `claude/segments`, checks run on `bbb50e97`.
@@ -54,7 +72,11 @@ $ pnpm typecheck   (no errors)
 $ npx vitest run
  Test Files  336 passed (336)
       Tests  2664 passed (2664)
-(browser tests and deploy/test.sh were still running when this was committed)
+$ pnpm e2e --trace off
+  271 passed (15.5m)
+$ docker build -f deploy/Dockerfile -t mubinflow:test .   (exit 0)
+$ bash deploy/test.sh mubinflow:test
+  All good
 ```
 
 `claude/stage-5` holds two migrations with the same number three times (1102, 1354, 1553). None is from this package.
