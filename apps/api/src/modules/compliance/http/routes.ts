@@ -23,6 +23,7 @@ import {
   todayView,
 } from '../application/checks.ts'
 import { addFine, addFineStep, changeFine, finesBook } from '../application/fines.ts'
+import { fryers, oilChanged, saveFryerRule } from '../application/fryers.ts'
 import { haccpPlan, reviewHaccp, saveHaccpStep, startHaccp } from '../application/haccp.ts'
 import { guides, listIncidents, reportIncident, updateIncident } from '../application/incidents.ts'
 import { inspection } from '../application/inspection.ts'
@@ -88,6 +89,9 @@ export function complianceRoutes(implement: Implement): void {
     equipmentDetail(ctx, params.id, query.days),
   )
   implement(complianceApi.saveEquipment, (ctx, { params, body }) => saveEquipment(ctx, params.id, body))
+  implement(complianceApi.fryers, (ctx) => fryers(ctx))
+  implement(complianceApi.saveFryerRule, (ctx, { params, body }) => saveFryerRule(ctx, params.id, body))
+  implement(complianceApi.oilChanged, (ctx, { params }) => oilChanged(ctx, params.id))
   implement(complianceApi.addEquipmentEvent, (ctx, { params, body }) =>
     addEquipmentEvent(ctx, params.id, body),
   )

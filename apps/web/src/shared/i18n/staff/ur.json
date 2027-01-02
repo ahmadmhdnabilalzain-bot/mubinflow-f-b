@@ -2415,5 +2415,11 @@
   "people:pulse.good": "اچھی",
   "people:pulse.okay": "درمیانی",
   "people:pulse.hard": "مشکل",
-  "people:pulse.thanks": "شکریہ۔ آپ کا جواب بغیر نام کے درج ہو گیا۔"
+  "people:pulse.thanks": "شکریہ۔ آپ کا جواب بغیر نام کے درج ہو گیا۔",
+  "compliance:oil_use.title": "تلنے کا تیل",
+  "compliance:oil_use.of": "{limit} میں سے {count} ٹوکریاں",
+  "compliance:oil_use.due": "تیل ابھی بدلیں",
+  "compliance:oil_use.change": "تیل بدل دیا",
+  "compliance:oil_use.check": "تیل چیک کریں",
+  "compliance:oil_use.bar": "تلنے کا تیل بدلیں: {names}"
 }

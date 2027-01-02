@@ -132,9 +132,9 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | --- | --- | --- | --- |
 | E60 | Mistakes and returns book: each dish that came back, why, whose mistake, what it cost, made again or taken off, and what to teach | The owner's own wish; the loss nobody writes down | building (ordering-faults) |
 | E61 | The right plate: photo and steps on the kitchen screen, in the cook's language | The same dish on every shift | done (claude/x-kitchen): plate photos and steps in nine languages on the recipe card; the steps are typed, not machine-translated; not yet on main |
-| E62 | Frying oil by use: counted from the baskets sold, with the change due and the check written down | Saves oil, passes inspection | idea |
+| E62 | Frying oil by use: counted from the baskets sold, with the change due and the check written down | Saves oil, passes inspection | done (claude/x-kitchen): baskets from the fried dishes sold, change due, change and check written down; not yet on main |
 | E63 | Thaw and prepare plan for tomorrow from bookings, weather and last weeks | Nothing frozen at noon, nothing thrown away at night | done (claude/x-kitchen): from the same weekdays, bookings, events, holidays and Ramadan; no weather; not yet on main |
-| E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | idea |
+| E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | done (claude/x-kitchen): weighings per ingredient, the share put into costs by one press; not yet on main |
 | E65 | Price shock: chicken went up 8%, these five dishes lose money, this price would repair it | Margin repaired the same day | done (claude/x-stock): `/stock/price-shock` |
 | E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | done (claude/x-stock): top of `/stock/substitutes` |
 | E67 | Energy by hour: electricity, water and gas bills against sales, and what runs while nobody eats | A cost nobody watches | idea |

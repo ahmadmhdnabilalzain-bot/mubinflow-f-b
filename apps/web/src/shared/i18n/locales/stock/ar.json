@@ -641,5 +641,20 @@
   "book.steps_in": "الخطوات بلغة {language}",
   "book.save_steps": "احفظ هذه الخطوات",
   "book.stale": "{language}: تغيّرت الوصفة، اكتبها من جديد",
-  "errors.alcohol_handler_age": "يجب أن يتعامل مع {name} شخص عمره {age} سنة أو أكثر."
+  "errors.alcohol_handler_age": "يجب أن يتعامل مع {name} شخص عمره {age} سنة أو أكثر.",
+  "yield.tab": "اختبار الصافي",
+  "yield.now": "تحتسب الوصفات {share} منه صالحًا للاستعمال",
+  "yield.cost": "تكلفة الكمية الصافية {cost}",
+  "yield.shows": "آخر الأوزان تُظهر صافيًا بنسبة {share}",
+  "yield.use": "استخدم هذا في التكاليف",
+  "yield.in": "الوزن قبل التنظيف",
+  "yield.out": "الصافي بعد التنظيف",
+  "yield.note": "ملاحظة، مثل المورّد أو الطاهي",
+  "yield.keep": "احفظ هذا الوزن",
+  "yield.saved": "حُفظ الوزن",
+  "yield.applied": "تعتمد التكاليف هذه النسبة الآن",
+  "errors.yield_more_than_in": "لا يمكن أن يزيد الناتج على ما دخل.",
+  "errors.yield_bought_only": "اوزن ما يُشترى لا ما تحضّره.",
+  "audit.yield_tested": "وُزن اختبار صافي",
+  "audit.yield_applied": "غُيّرت نسبة الصافي لمكوّن"
 }

@@ -2415,5 +2415,11 @@
   "people:pulse.good": "நன்று",
   "people:pulse.okay": "சுமார்",
   "people:pulse.hard": "கடினம்",
-  "people:pulse.thanks": "நன்றி. பெயர் இல்லாமல் உங்கள் பதில் பதிவானது."
+  "people:pulse.thanks": "நன்றி. பெயர் இல்லாமல் உங்கள் பதில் பதிவானது.",
+  "compliance:oil_use.title": "பொரிக்கும் எண்ணெய்",
+  "compliance:oil_use.of": "{limit} இல் {count} கூடைகள்",
+  "compliance:oil_use.due": "எண்ணெயை இப்போது மாற்றவும்",
+  "compliance:oil_use.change": "எண்ணெய் மாற்றப்பட்டது",
+  "compliance:oil_use.check": "எண்ணெயைச் சரிபார்க்கவும்",
+  "compliance:oil_use.bar": "பொரிக்கும் எண்ணெயை மாற்றவும்: {names}"
 }

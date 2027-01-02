@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialog'
 import { useDegrees, useText } from '@/features/compliance/common'
+import { FryerOil } from '@/features/compliance/fryer-oil'
 import { IdCheckDialog } from '@/features/compliance/id-check-dialog'
 import { ReportDialog } from '@/features/compliance/report-dialog'
 import { SheetsDialog } from '@/features/compliance/sheets-dialog'
@@ -92,6 +93,9 @@ export default function SafetyPage() {
         </div>
       </header>
       <main className="mx-auto grid max-w-5xl gap-8 p-4">
+        <FryerOil
+          onCheck={(equipmentId, name) => setTarget({ kind: 'frying_oil', title: name, equipmentId })}
+        />
         <QueryView query={today}>{(data) => <Board data={data} onOpen={setTarget} />}</QueryView>
       </main>
       {target && today.data && (

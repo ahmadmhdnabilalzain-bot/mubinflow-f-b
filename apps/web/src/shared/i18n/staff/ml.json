@@ -2415,5 +2415,11 @@
   "people:pulse.good": "നല്ലത്",
   "people:pulse.okay": "സാധാരണം",
   "people:pulse.hard": "പ്രയാസം",
-  "people:pulse.thanks": "നന്ദി. നിങ്ങളുടെ പേരില്ലാതെ ഉത്തരം രേഖപ്പെടുത്തി."
+  "people:pulse.thanks": "നന്ദി. നിങ്ങളുടെ പേരില്ലാതെ ഉത്തരം രേഖപ്പെടുത്തി.",
+  "compliance:oil_use.title": "വറുക്കാനുള്ള എണ്ണ",
+  "compliance:oil_use.of": "{limit}-ൽ {count} ബാസ്കറ്റ്",
+  "compliance:oil_use.due": "എണ്ണ ഇപ്പോൾ മാറ്റുക",
+  "compliance:oil_use.change": "എണ്ണ മാറ്റി",
+  "compliance:oil_use.check": "എണ്ണ പരിശോധിക്കുക",
+  "compliance:oil_use.bar": "വറുക്കാനുള്ള എണ്ണ മാറ്റുക: {names}"
 }
