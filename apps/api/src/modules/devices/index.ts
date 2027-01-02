@@ -1,5 +1,7 @@
-import { addHealthCheck } from '../../platform/health-checks.ts'
+import { addBundleSection, addHealthCheck } from '../../platform/health-checks.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { hardwareSection } from './application/bundle.ts'
+import { ringForReady } from './application/buzzers.ts'
 import { hardwareHealth } from './application/health.ts'
 import {
   printAllergyWarning,
@@ -26,11 +28,13 @@ export {
 } from './application/terminal.ts'
 
 addHealthCheck(hardwareHealth)
+addBundleSection('hardware', hardwareSection)
 
 export const devicesModule: AppModule = {
   name: 'devices',
   routes: devicesRoutes,
   handlers: [
+    on('ordering.lines_ready', 'devices.ring_buzzer', ringForReady),
     on('ordering.offer_issued', 'devices.print_offer_slip', printOfferSlip),
     on('ordering.bag_packed', 'devices.print_bag_labels', printBagLabels),
     on('ordering.tickets_fired', 'devices.print_tickets', printFiredTickets),

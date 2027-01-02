@@ -19,6 +19,7 @@ import { FileStore } from './platform/files.ts'
 import { createImplement, openApi } from './platform/http.ts'
 import { LiveHub } from './platform/live.ts'
 import { safeUrl } from './platform/log-safe.ts'
+import { noteError } from './platform/recent-errors.ts'
 import { platformRoutes } from './platform/routes.ts'
 import type { Clock, Services } from './platform/services.ts'
 import { Worker } from './platform/worker.ts'
@@ -140,6 +141,13 @@ export async function buildApp(
         error: { code: db.statusCode === 429 ? 'too_many_requests' : 'bad_request', message: db.message },
       })
     }
+    noteError({
+      at: services.clock.now().toISOString(),
+      method: request.method,
+      route: request.routeOptions.url ?? '',
+      name: error instanceof Error ? error.name : 'Error',
+      code: db.code ?? null,
+    })
     request.log.error(
       { err: error },
       error instanceof ZodError ? 'Response does not match its contract' : 'Request failed',

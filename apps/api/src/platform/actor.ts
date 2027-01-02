@@ -1,4 +1,4 @@
-import { type Permission, SYSTEM_NAME } from '@mubinflow/contracts'
+import { type Permission, permissionsOf, SYSTEM_NAME } from '@mubinflow/contracts'
 import type { Tx } from './db.ts'
 
 /** Who is making a request. */
@@ -43,6 +43,14 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'setup.import',
   'integrations.manage',
 ])
+
+/**
+ * What a card or wristband gives: what the people on the floor hold. A card can be lent, dropped or copied, so a
+ * manager who signs in with one still types their PIN for a manager's act.
+ */
+export const CARD_GIVES: ReadonlySet<Permission> = new Set(
+  (['cashier', 'waiter', 'kitchen', 'host', 'driver'] as const).flatMap((role) => permissionsOf(role)),
+)
 
 /** Company setting: whoever holds an office right must sign in with two steps. */
 export const TWO_STEP_SETTING = 'identity.two_step_required'

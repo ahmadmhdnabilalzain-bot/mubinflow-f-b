@@ -1,6 +1,8 @@
 import { createHmac } from 'node:crypto'
+import type { AddressInfo } from 'node:net'
 import { floorApi, guestsApi, identityApi, inboxApi, reservationsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tell } from '../../../../bridge/src/caller-id.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { deliverOutbox, sendSignInCode } from './index.ts'
 import { failNextTestSend, type Sent, testOutbox } from './infrastructure/providers.ts'
@@ -580,6 +582,26 @@ describe('phone calls', () => {
     t.clock.advance({ minutes: 5 })
     await ring({ callId: 'b2', from: phone, event: 'missed' })
     expect((await threads('missed')).items).toHaveLength(1)
+  })
+
+  it('shows who rings a caller ID box, read by the bridge', async () => {
+    const box = await c.owner.call(inboxApi.addLine, { body: { name: 'Counter phone', system: 'box' } })
+    await t.app.http.listen({ port: 0, host: '127.0.0.1' })
+    const { port } = t.app.http.server.address() as AddressInfo
+    const to = (key: string) => ({
+      port: '/dev/ttyUSB9',
+      url: `http://127.0.0.1:${port}/api/inbox/phone/${box.id}`,
+      key,
+    })
+    await expect(tell(to('wrong'), 'NMBR = 0503330009')).rejects.toThrow('401')
+    expect(await tell(to(box.secret), 'RING')).toBe(false)
+    expect(await tell(to(box.secret), 'NMBR = P')).toBe(true)
+    // Said again between rings: one call.
+    await tell(to(box.secret), 'NMBR = 0503330009')
+    await tell(to(box.secret), 'NMBR=0503330009')
+    const ringing = (await c.owner.call(inboxApi.ringing)).filter((x) => x.phone === '+971503330009')
+    expect(ringing).toMatchObject([{ status: 'ringing', line: 'Counter phone' }])
+    expect((await threadOf('+971503330009')).messages).toHaveLength(1)
   })
 
   it('takes 3CX and Yeastar reports, and a call typed by hand', async () => {
