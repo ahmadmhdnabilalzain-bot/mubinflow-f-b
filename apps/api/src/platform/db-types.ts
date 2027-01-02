@@ -6488,6 +6488,7 @@ export interface ReservationsReservation {
   aheadRefund: 'due' | 'done' | null
   beforeRaise: NullableJson
   occasionDone: Generated<string[]>
+  allergyConsentAt: string | null
 }
 
 export interface ReservationsRules {

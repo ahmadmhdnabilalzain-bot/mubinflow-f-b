@@ -547,5 +547,6 @@
   "tonight.avoids": "Avoids: {names}",
   "tonight.complaint": "Unhappy on {day} ({rating} of 5):",
   "guest.private": "A large group or a private event?",
-  "audit.raise_lapsed": "let an unpaid change to a booking lapse"
+  "audit.raise_lapsed": "let an unpaid change to a booking lapse",
+  "allergy_keep": "Ask the guest: may we keep this for next visits? They said yes."
 }
