@@ -11,7 +11,9 @@ import {
   type SignChoice,
   signsOf,
 } from '@mubinflow/core'
+
 import { Fragment, type ReactNode } from 'react'
+
 import { contained, containsText } from './allergens.ts'
 import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'

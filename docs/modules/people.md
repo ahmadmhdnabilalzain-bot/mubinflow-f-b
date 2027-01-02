@@ -72,6 +72,7 @@ A row holds its branch, its week and the answer. No name, sign-in or device; a r
 - Rota warnings and the attendance rows check 144 hours in three weeks, two hours of overtime a day, the break after five hours and the limits on under-18s. Nobody under 15 can be taken on. In Abu Dhabi under-21s are kept off jobs that handle drink, and ordering refuses their alcohol sales.
 - After approval, what the bank moved is recorded per person. The month is paid when nobody is short; 85% of all of it keeps the ministry's steps away. Day 16 and 21 are marked as disputed between sources.
 - A delivery's card tip goes to its rider and stays out of the pool.
+- A day split between two branches counts in each for the hours worked there, for the tip pools and for sales per hour. Pay and overtime are worked out on the whole day.
 - The books see wages leave only when the whole month is paid: `people.payroll_paid` is one event.
 
 ## With a server in the venue

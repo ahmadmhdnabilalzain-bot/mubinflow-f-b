@@ -176,6 +176,18 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 81 | Food paid ahead could be refunded against the venue's refund rule | High | `reservations/order-ahead` |
 | 82 | With extra server processes, guest codes, links and gift cards failed on all but one, and restore or update left them selling | Medium | |
 | 83 | Made-up numbers could book out a night, and counted against whoever owns them; a code is now asked, and a number not proven never joins a profile somebody holds | Medium | `reservations/layout-booking` |
+| 84 | A treat could be tied to money paid for something else, such as a booking deposit, and that money given back | High | `payments/treats` |
+| 85 | A private event request sent again rewrote an event the team had already quoted | High | `segments/private-requests` |
+| 86 | The booking page sent paid codes to any number, also with online booking off | High | `reservations/strangers` |
+| 87 | One booking could cause messages without end, and a link typed as a name was sent on in the venue's name | Medium | `reservations/strangers` |
+| 88 | Somebody else's number could be looked up on a closed waiting list, or used to stop its owner booking; forgetting a guest left the "tell me" list | Medium | `reservations/strangers` |
+| 89 | A job application could be replaced by anybody who knew the name; job pages ignored the company's plan | Medium | `people/hiring`, `operator/subscriptions` |
+| 90 | The seller's support was shown allergies and children's names | Medium | `operator/limits` |
+| 91 | A till PIN gave the right to the partners' money | Medium | `ledger/partners` |
+| 92 | Anybody signed in could stop managers seeing the questions waiting for their approval | Medium | `identity/approval-requests` |
+| 93 | A fine could be booked as paid with any sum, from any money | Medium | `compliance/fines` |
+| 94 | Somebody of one Branch saw questions about the company's books and every Branch's app sales | Low | `ledger/questions`, `test/app-to-books` |
+| 95 | Floor staff could publish answers to public reviews; any account of the seller could change confirmed translations; oil collection papers were open to anybody with the address | Low | `guests/reviews`, `operator/texts`, `compliance/food-code` |
 
 ## Open
 
@@ -235,6 +247,11 @@ Decisions for the owner, and work for other packages.
   stranger with many addresses can still book out a night.
 
 **Guests**
+- Leftovers are held for a short while before they are paid, on a number nobody has proven. Somebody determined can keep
+  them from real guests for an evening. Asking for a code first would stop it: a decision about friction.
+- The "tell me when a table frees up" list and the waiting list ask for no proof of the number either, and can be filled
+  with made-up ones. While the waiting list is open it says whether a number is already on it.
+- Codes for a guest's own account have one allowance per Branch, so somebody can use it up for an hour at a time.
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the
   consent stays asked.
 - The phone number of an online order is not proven unless the guest enters a code. Orders from unproven numbers are limited,
