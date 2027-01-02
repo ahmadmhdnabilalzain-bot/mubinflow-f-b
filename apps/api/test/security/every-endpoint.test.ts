@@ -257,7 +257,8 @@ describe('every address', () => {
         return null
       }),
     ).toEqual([])
-  })
+    // Every address with an id of every table: the work grows with both.
+  }, 120_000)
 })
 
 describe('every table', () => {
