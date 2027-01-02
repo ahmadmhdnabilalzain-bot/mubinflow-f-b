@@ -1,4 +1,4 @@
-import { Hotel } from 'lucide-react'
+import { Contact, Hotel } from 'lucide-react'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { LinkButton } from '@/shared/ui'
@@ -9,7 +9,8 @@ export function PackPayActions({ checkId }: { checkId: string }) {
   const t = useT('segments')
   const { branch, can } = useSession()
   const hotel = can('segments.hotel') && branch.venueTypes.some((v) => HOTEL.includes(v))
-  if (!hotel) return null
+  const canteen = can('segments.canteen') && branch.venueTypes.includes('canteen')
+  if (!hotel && !canteen) return null
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       {hotel && (
@@ -20,6 +21,16 @@ export function PackPayActions({ checkId }: { checkId: string }) {
           icon={<Hotel className="size-5" aria-hidden />}
         >
           {t('room.charge_to')}
+        </LinkButton>
+      )}
+      {canteen && (
+        <LinkButton
+          to={`/pos/meal/${checkId}`}
+          size="lg"
+          variant="secondary"
+          icon={<Contact className="size-5" aria-hidden />}
+        >
+          {t('meal.title')}
         </LinkButton>
       )}
     </div>
