@@ -84,12 +84,17 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
   }
   const admit = useAction(nightlifeApi.admit, {
     refreshes: REFRESH,
+    once: { id: 'admissionId' },
     onDone: (r) => {
       toast('done', t('door.admitted', { inside: r.inside }))
       reset()
     },
   })
-  const leave = useAction(nightlifeApi.exit, { refreshes: REFRESH, onDone: reset })
+  const leave = useAction(nightlifeApi.exit, {
+    refreshes: REFRESH,
+    once: { id: 'exitId' },
+    onDone: reset,
+  })
 
   const send = (entryId: string | undefined, reentry: boolean, count = people) =>
     admit.mutate(
@@ -310,7 +315,7 @@ function Refuse({
   const t = useT('nightlife')
   const errorText = useErrorText('nightlife')
   const toast = useToast()
-  const refuse = useAction(nightlifeApi.refuse, { refreshes: REFRESH, onDone: onClose })
+  const refuse = useAction(nightlifeApi.refuse, { refreshes: REFRESH, once: true, onDone: onClose })
   const send = (reason: DoorReason) =>
     refuse.mutate(
       { params: { id: night.id }, body: { entryId: entry?.id, name: entry?.name, people, reason } },
