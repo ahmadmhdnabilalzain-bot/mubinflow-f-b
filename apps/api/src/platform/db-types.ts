@@ -2966,6 +2966,16 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface LedgerYearLate {
+  id: string
+  companyId: string
+  entryId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerYearStep {
   id: string
   companyId: string
@@ -2979,6 +2989,7 @@ export interface LedgerYearStep {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  snapshot: NullableJson
 }
 
 export interface LibraryOptionGroup {
@@ -7334,6 +7345,7 @@ export interface DB {
   'ledger.recurring': LedgerRecurring
   'ledger.reminder': LedgerReminder
   'ledger.settlement': LedgerSettlement
+  'ledger.yearLate': LedgerYearLate
   'ledger.yearStep': LedgerYearStep
   'library.optionGroup': LibraryOptionGroup
   'library.pictureFile': LibraryPictureFile

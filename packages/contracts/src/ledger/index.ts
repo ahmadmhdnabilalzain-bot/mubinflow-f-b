@@ -168,6 +168,8 @@ export const Expense = z.object({
   fileId: Id.nullable(),
   branchId: Id.nullable(),
   cancelled: z.boolean(),
+  /** A line of the bank statement is matched to it. */
+  bankMatched: z.boolean(),
 })
 export type Expense = z.infer<typeof Expense>
 
@@ -318,6 +320,16 @@ export const Bank = z.object({
   /** In the books but not on any imported statement. */
   notOnStatementFils: z.int(),
   /** On the statement but not in the books. */
+  /** In the books and on no statement line: what the figure above is made of. */
+  notOnStatement: z.array(
+    z.object({
+      id: Id,
+      date: IsoDate,
+      memoKey: z.string(),
+      memo: z.record(z.string(), z.union([z.string(), z.number()])),
+      amountFils: z.int(),
+    }),
+  ),
   notInBooksFils: z.int(),
 })
 export type Bank = z.infer<typeof Bank>
@@ -717,8 +729,23 @@ export const FinancialYear = z.object({
   state: z.enum(['open', 'closed', 'filed']),
   /** The last day has passed, so it can be closed. */
   over: z.boolean(),
-  /** Income less costs. */
+  /** Income less costs. For a closed or filed year, as it was closed or filed. */
   resultFils: z.int(),
+  /** Income less costs as the books have it today. */
+  nowResultFils: z.int(),
+  /** Written into the year after it was closed. */
+  changes: z.array(
+    z.object({
+      date: IsoDate,
+      memoKey: z.string(),
+      memo: z.record(z.string(), z.union([z.string(), z.number()])),
+      note: z.string().nullable(),
+      totalFils: z.int(),
+      /** Null where the system or a venue's server wrote it. */
+      by: z.string().nullable(),
+      postedAt: IsoDateTime,
+    }),
+  ),
   /** The closing entry: what brings each income and cost account back to nothing. */
   closing: z.array(
     z.object({
@@ -900,6 +927,8 @@ export const ledgerApi = {
     summary: 'Cancel a wrong expense',
     access: 'ledger.record_expenses',
     params: IdParams,
+    // An expense already matched to the bank statement is cancelled only when that is meant: the match is opened.
+    body: z.object({ unmatch: z.boolean().optional() }).optional(),
     response: Ok,
   }),
   listRecurring: endpoint({

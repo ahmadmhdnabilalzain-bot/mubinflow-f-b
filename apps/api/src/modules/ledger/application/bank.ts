@@ -84,6 +84,8 @@ export async function bank(ctx: Ctx): Promise<Bank> {
   ]
   const booksFils = movements.reduce((s, m) => s + m.debitFils - m.creditFils, 0)
   const since = lines.at(-1)?.date
+  // A cancelled entry and its reversal cancel out: neither will ever show on a statement.
+  const alone = movements.filter((m) => !m.bankLineId && since && m.date >= since)
   return {
     lines: lines.map((l) => ({
       id: l.id,
@@ -95,9 +97,16 @@ export async function bank(ctx: Ctx): Promise<Bank> {
       suggestions: l.matchedLineId ? [] : suggest(l, candidates).map(({ hint: _, ...s }) => s),
     })),
     booksFils,
-    notOnStatementFils: movements
-      .filter((m) => !m.bankLineId && since && m.date >= since)
-      .reduce((s, m) => s + m.debitFils - m.creditFils, 0),
+    notOnStatementFils: alone.reduce((s, m) => s + m.debitFils - m.creditFils, 0),
+    notOnStatement: alone
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((m) => ({
+        id: m.id,
+        date: m.date,
+        memoKey: m.memoKey,
+        memo: m.memo as Suggestion['memo'],
+        amountFils: m.debitFils - m.creditFils,
+      })),
     notInBooksFils: lines.filter((l) => !l.matchedLineId).reduce((s, l) => s + l.amountFils, 0),
   }
 }

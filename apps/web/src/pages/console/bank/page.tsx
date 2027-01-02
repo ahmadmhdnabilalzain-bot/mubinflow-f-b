@@ -161,6 +161,21 @@ function Statement({ bank }: { bank: Bank }) {
           <Line key={line.id} line={line} memo={memo} />
         ))}
       </ul>
+      {bank.notOnStatement.length > 0 && (
+        <section className="grid gap-2">
+          <h2 className="font-medium text-lg">{t('bank.only_books')}</h2>
+          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+            {bank.notOnStatement.map((m) => (
+              <li key={m.id} className="flex justify-between gap-3 p-3">
+                <span>
+                  {format.date(m.date)} {memo(m)}
+                </span>
+                <bdi className="num">{format.money(m.amountFils)}</bdi>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

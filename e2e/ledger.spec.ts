@@ -1,4 +1,5 @@
 import { identityApi, ledgerApi } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { seedSales } from './support/seed.ts'
 
@@ -85,6 +86,20 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
   await page.getByLabel('Amount').fill('500000')
   await page.getByRole('button', { name: 'Show the effect' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // A cost paid from the bank that no statement shows yet is listed by name.
+  const accounts = await api(page.request, ledgerApi.accounts)
+  await api(page.request, ledgerApi.addExpense, {
+    body: {
+      date: localDate(new Date()),
+      accountId: accounts.find((a) => a.key === 'rent')?.id ?? '',
+      grossFils: 900,
+      paidFrom: 'bank',
+      branchId: null,
+    },
+  })
+  await page.goto('/money/bank')
+  await expect(page.getByRole('heading', { name: 'In the books, not on the bank statement' })).toBeVisible()
 
   await page.goto('/money/accounts')
   await expect(page.getByText('Rent', { exact: true })).toBeVisible()
@@ -283,6 +298,35 @@ test('last year is closed on its own page, and the new one starts at nothing', a
   await expectGoodPage(page)
   await page.getByRole('tab', { name: 'Trial balance' }).click()
   await expect(page.getByRole('cell', { name: /3100/ })).toBeVisible()
+  // On paper the statement says whose it is and for which days.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('[data-paper-head]')).toContainText('Period')
+  await expect(page.locator('[data-paper-head]')).toBeVisible()
+  await page.emulateMedia({ media: 'screen' })
+
+  // A cost found after the closing leaves the closed figure as it was and is listed under it.
+  const bank = accounts.find((a) => a.key === 'bank')?.id ?? ''
+  const rent = accounts.find((a) => a.key === 'rent')?.id ?? ''
+  await api(page.request, ledgerApi.postJournal, {
+    body: {
+      date: `${lastYear}-12-15`,
+      branchId: null,
+      note: 'Rent found late',
+      intoClosedYear: true,
+      lines: [
+        { accountId: rent, debitFils: 5_000, creditFils: 0 },
+        { accountId: bank, debitFils: 0, creditFils: 5_000 },
+      ],
+    },
+  })
+  await page.getByRole('tab', { name: 'Close the books' }).click()
+  await page.reload()
+  await page.getByRole('tab', { name: 'Close the books' }).click()
+  await expect(page.getByText('Changed after closing')).toBeVisible()
+  await expect(page.getByText(/Rent found late/)).toBeVisible()
+  await expect(page.getByText(/Today the books have/)).toBeVisible()
+  await page.getByRole('tab', { name: 'Export' }).click()
+  await expect(page.getByText(/No closing entry is sent/)).toBeVisible()
 })
 
 test('reversing a journal entry asks first, and is dated as the entry unless changed', async ({ page }) => {
