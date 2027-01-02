@@ -18,6 +18,9 @@ export interface Doc {
   /** On a kitchen ticket: the cancellations it already left out, so no slip follows for them. */
   cancelledSeen?: string[]
   openDrawer?: boolean
+  /** Of a kitchen ticket: its dishes and the allergies it warned of, to print it again as things stand. */
+  lineIds?: string[]
+  allergies?: string[]
 }
 
 export interface NewJob {
@@ -164,7 +167,7 @@ export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
  * Tries again. What may have come out already is printed as a copy, so that nobody cooks or pays twice. A job that
  * never printed moves, one that did stays as it was and a new one is made.
  */
-export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) {
+export async function retryJob(ctx: Ctx, id: string, printerId?: string | null, fresh?: Doc) {
   await ctx.lock(`devices.job:${id}`)
   const job = await jobRow(ctx, id)
   // A drawer is opened with a reason that is written down, never by trying an old job again.
@@ -191,7 +194,7 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
         attempt: job.attempt + 1,
         queuedAt: ctx.now.toISOString(),
         // Only the first try opens the drawer: it was written down for that moment.
-        ...(job.doc ? { doc: json({ ...(job.doc as Doc), openDrawer: false }) } : {}),
+        ...(job.doc ? { doc: json({ ...(fresh ?? (job.doc as Doc)), openDrawer: false }) } : {}),
       })
       .where('id', '=', id)
       .execute()
@@ -203,7 +206,7 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
     peripheralId: target.id,
     kind: job.kind as JobKind,
     title: job.title,
-    doc: { ...(job.doc as Doc), openDrawer: false },
+    doc: { ...(fresh ?? (job.doc as Doc)), openDrawer: false },
     refId: job.refId,
     copy: true,
   })

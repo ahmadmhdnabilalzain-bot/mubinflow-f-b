@@ -148,11 +148,14 @@ export interface TicketHead {
   rush: boolean
   allergies: readonly Allergen[]
   note: string | null
+  /** When a pre-order is wanted. */
+  dueAt?: string | null
   at: string
 }
 
 export type TicketKind =
-  | { kind: 'new' }
+  /** warned: the same dishes again, because an allergy was told after they were printed. */
+  | { kind: 'new' | 'warned' }
   /** cancelled: the whole ticket. change: part of it; `still` is what remains to be made. */
   | { kind: 'change' | 'cancelled'; still: readonly TicketDish[]; reason: string | null; made: boolean }
 
@@ -191,7 +194,13 @@ export function ticketRows(
   type: TicketKind,
   words: Words,
 ): Row[] {
-  const banner = { new: 'paper.new_order', change: 'paper.change', cancelled: 'paper.cancelled' }[type.kind]
+  const banner = {
+    new: 'paper.new_order',
+    warned: 'paper.allergy_told',
+    change: 'paper.change',
+    cancelled: 'paper.cancelled',
+  }[type.kind]
+  const slip = type.kind === 'change' || type.kind === 'cancelled' ? type : null
   const where = head.tableNames.length
     ? `${words('paper.table').en} ${head.tableNames.join(' + ')}`
     : (head.customerName ?? words(`channel.${head.channel}`).en)
@@ -209,6 +218,9 @@ export function ticketRows(
     ...(head.waiterName ? [pair(both(words, 'paper.waiter'), head.waiterName)] : []),
     ...(head.covers ? [pair(both(words, 'paper.guests'), String(head.covers))] : []),
     ...(head.course > 0 ? [center(both(words, `course.${head.course}`), { bold: true })] : []),
+    ...(head.dueAt
+      ? [center(`${both(words, 'paper.due')}: ${when(head.dueAt)}`, { size: 2, bold: true })]
+      : []),
     ...(head.allergies.length
       ? [
           {
@@ -222,20 +234,20 @@ export function ticketRows(
         ]
       : []),
     rule,
-    ...dishes.flatMap((d, i) => [...(i ? [space] : []), ...dishRows(d, words, type.kind !== 'new')]),
+    ...dishes.flatMap((d, i) => [...(i ? [space] : []), ...dishRows(d, words, slip !== null)]),
     rule,
-    ...(type.kind === 'new'
+    ...(!slip
       ? head.note
         ? [text(`${both(words, 'paper.note')}: ${head.note}`, { size: 2 })]
         : []
       : [
-          ...(type.reason ? [text(`${both(words, 'paper.reason')}: ${type.reason}`)] : []),
-          text(both(words, type.made ? 'paper.made' : 'paper.not_made'), { bold: true }),
-          ...(type.still.length
+          ...(slip.reason ? [text(`${both(words, 'paper.reason')}: ${slip.reason}`)] : []),
+          text(both(words, slip.made ? 'paper.made' : 'paper.not_made'), { bold: true }),
+          ...(slip.still.length
             ? [
                 space,
                 text(both(words, 'paper.still'), { bold: true }),
-                ...type.still.flatMap((d) => dishRows(d, words, false)),
+                ...slip.still.flatMap((d) => dishRows(d, words, false)),
               ]
             : []),
         ]),

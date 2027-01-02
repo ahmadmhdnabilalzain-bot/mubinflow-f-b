@@ -9,8 +9,15 @@ import {
   renameBridge,
   updatePeripheral,
 } from '../application/hardware.ts'
-import { dismissJob, jobPicture, jobView, listJobs, retryJob } from '../application/jobs.ts'
-import { openDrawer, printLabel, printReceipt, testPeripheral, weigh } from '../application/printing.ts'
+import { dismissJob, jobPicture, jobView, listJobs } from '../application/jobs.ts'
+import {
+  openDrawer,
+  printAgain,
+  printLabel,
+  printReceipt,
+  testPeripheral,
+  weigh,
+} from '../application/printing.ts'
 import { scanned } from '../application/scan.ts'
 
 export function devicesRoutes(implement: Implement): void {
@@ -29,7 +36,7 @@ export function devicesRoutes(implement: Implement): void {
   implement(api.jobs, (ctx, { query }) => listJobs(ctx, query.show))
   implement(api.job, (ctx, { params }) => jobView(ctx, params.id))
   implement(api.jobPicture, (ctx, { params }) => jobPicture(ctx, params.id))
-  implement(api.retryJob, (ctx, { params, body }) => retryJob(ctx, params.id, body.printerId))
+  implement(api.retryJob, (ctx, { params, body }) => printAgain(ctx, params.id, body.printerId))
   implement(api.dismissJob, (ctx, { params }) => dismissJob(ctx, params.id))
   implement(api.weigh, (ctx, { body }) => weigh(ctx, body.tillId))
   implement(api.scanned, (ctx, { params }) => scanned(ctx, params.code))

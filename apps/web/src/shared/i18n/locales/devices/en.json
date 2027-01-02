@@ -1,4 +1,6 @@
 {
+  "paper.allergy_told": "ALLERGY TOLD",
+  "paper.due": "Wanted at",
   "paper.new_order": "NEW ORDER",
   "paper.change": "CHANGE",
   "paper.cancelled": "CANCELLED",

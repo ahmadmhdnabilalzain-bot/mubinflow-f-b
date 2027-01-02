@@ -32,6 +32,8 @@ export const orderingEvents = {
    * this. Held tickets are not in it until they fire.
    */
   'ordering.tickets_fired': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),
+  /** An allergy is known now that may not have been when these tickets reached the kitchen. */
+  'ordering.allergy_told': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),
   /** A sent line was cancelled. made: it was already prepared, so the ingredients are lost. */
   'ordering.line_voided': About.extend({
     line: SoldItem,

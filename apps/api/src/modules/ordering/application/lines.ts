@@ -646,6 +646,7 @@ export async function repeatLastVisit(ctx: Ctx, order: OrderRow, confirmAllergy:
         .select('o.id')
         .where('o.branchId', '=', ctx.branch)
         .where('o.guestId', '=', order.guestId)
+        .where('o.practice', '=', false)
         .where('o.id', '!=', order.id)
         .where('l.state', '=', 'sent')
         .where('l.sentAt', 'is not', null)
