@@ -539,7 +539,13 @@ export function CloseBooks() {
               onChange={(e) => setThrough(e.target.value)}
             />
             {through && month.data && !month.data.closed && (
-              <Accruals key={month.data.month} month={month.data.month} to={month.data.to} done={asked} />
+              <Accruals
+                key={month.data.month}
+                month={month.data.month}
+                to={month.data.to}
+                done={asked}
+                answeredBranches={month.data.answeredBranches}
+              />
             )}
             <div>
               <Button disabled={!through || !asked} onClick={() => setAsking(true)}>
