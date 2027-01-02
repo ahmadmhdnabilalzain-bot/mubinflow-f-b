@@ -101,3 +101,14 @@ The second sweep (`docs/research/06-second-sweep.md`) has no row about franchise
 | Several brands: own figures | profit by brand | sales report "By brand" |
 
 Not built: a brand's own web address, its own page at the table code or kiosk, and brand figures on bills paid at the till beyond what its dishes give.
+
+Latest full run (merged with stage-5 at b14c737b):
+
+```
+pnpm typecheck   pass
+pnpm build       built
+pnpm test        3628 passed, 1 failed, 1 skipped
+pnpm e2e         391 passed, 4 failed
+```
+
+Failing, and not from this package: `stock/notice-kinds` (`stock.cold_risk` is not listed); `ordering.spec:946` (the till's new quick buttons); `devices.spec:235`, `:472` and `segments.spec:163` (weighed goods). `devices:235` and `segments:163` were run on a clean stage-5 and fail the same way.
