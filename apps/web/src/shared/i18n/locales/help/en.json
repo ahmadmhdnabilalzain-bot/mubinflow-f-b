@@ -276,5 +276,7 @@
   "pos/weigh.body": "Sell food by weight, with the price worked out from the scale or typed grams. Items must be set to sold by weight in the menu.",
   "pos/weigh.first": "Choose the item and put it on the scale.",
   "weigh.body": "Weigh what goes on a plate now and then. The manager sees where portions run large.",
-  "weigh.first": "Weigh one portion at the pass."
+  "weigh.first": "Weigh one portion at the pass.",
+  "stock/cold.first": "Probe the food and move it first.",
+  "stock/cold.body": "Fridges and freezers that read outside their limit, what is inside them and what it is worth. A place leaves the list when a new reading is back within its limit."
 }
