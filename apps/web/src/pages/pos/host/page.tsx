@@ -297,6 +297,7 @@ function Row({
           )}
           <span className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
             <span>{t('guests', { count: r.partySize })}</span>
+            {r.channelName && <bdi>{r.channelName}</bdi>}
             {names.length > 0 && (
               <span>{t('table_names', { names: names.join(lang === 'ar' ? '، ' : ', ') })}</span>
             )}

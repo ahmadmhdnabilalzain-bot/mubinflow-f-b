@@ -25,6 +25,8 @@ export const reservationsEvents = {
   'reservations.reminder_due': Reservation,
   'reservations.arrived': Reservation.extend({
     orderId: Id.nullable(),
+    /** How long the table is theirs. Ordering says on the table when it is needed again. */
+    durationMinutes: z.int().optional(),
     /** Set when whoever seated the party was practising, so that the order is practice too. */
     trainingId: Id.nullable().optional(),
   }),

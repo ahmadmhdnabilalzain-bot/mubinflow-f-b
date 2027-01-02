@@ -429,5 +429,8 @@
   "errors.bill_closed": "That bill is already closed",
   "notice.shisha_unbilled": "{name} ended and its shisha is not on a bill",
   "audit.credit_returned": "Gave entry credit back",
-  "errors.practice_no_nightlife": "Not in practise mode. End practising first."
+  "errors.practice_no_nightlife": "Not in practise mode. End practising first.",
+  "comp.not_towards_minimum": "A free drink does not count towards a table’s minimum spend.",
+  "bar.holds_to_take": "The card was held more than once. Take the money from each code:",
+  "notice.bottle": "Bring {item} to {name} with the presentation"
 }

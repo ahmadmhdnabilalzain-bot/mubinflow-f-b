@@ -49,7 +49,7 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - A venue does not see shifts of other branches, so its 48 hour and rest day warnings count its own only.
 - The suggested rota follows guests only for waiters and cooks. Other jobs follow the numbers typed under staffing.
 - The suggestion has no sales history before this version: payments recorded earlier carry no hour.
-- The seven extra languages are machine-made and unchecked. Holiday names and what a person types stay as written. Sign-in, the manager screens and alerts are English and Arabic only.
+- **Not checked by a person:** the Hindi, Urdu, Bengali, Filipino, Malayalam, Nepali and Tamil texts (`apps/web/src/shared/i18n/staff/`) are machine-made. Holiday names and what a person types stay as written. Sign-in, the manager screens and alerts are English and Arabic only.
 - A scan of a health card stays in the staff file: compliance shows the dates only.
 - To confirm with a labour adviser: deduction limits, probation, parental and bereavement days (not in `docs/research`), and the 2027 holiday and Ramadan dates (estimates until the company confirms them).
 - National pension rates are settings. The wage file layout should be tried with the company's bank.

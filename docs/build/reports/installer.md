@@ -1,5 +1,21 @@
 # Installing and keeping a venue's own server healthy
 
+## After the first report: the lead's requests on `claude/stage-4`
+
+**The restore test that timed out: no records were lost.** The test asked "is everything settled?", which only says the venue has nothing left to send. The menu made in the cloud after the backup had sometimes not reached the venue yet, so it existed only in the cloud when the backup was put back. The test now waits for it (10 of 10 passes with all processors saturated). `recovered()` cannot come before the last page: the venue awaits every page, then calls it; an interrupted run starts over. Rows that cannot be stored yet wait in `sync_waiting`. What `recover()` refuses is what a push refuses too, and it is shown as a conflict. A real gap found on the way and closed: with the `restored` step forgotten, the cloud could miss that it had lost sales; the venue now says how far the cloud had confirmed (`pushed_position`).
+
+| Request | State |
+| --- | --- |
+| 1. `deploy/test.sh` on stage-4, fix what joining broke | All good. Also fixed: guests' pages did not show (`routes.tsx` asked for a signed-in session) |
+| ICU sorting, also for `restore.sh` | Docker cluster, initdb on Windows, restore, restore test, update way back all make `icu en-US`; checked by both test suites. Windows checked only by `smoke.ps1`, not run |
+| 2. Health page lines | Printers, card terminal, printing computer, delivery apps, waiting and failed messages |
+| 3. A venue installs once | The server connects and runs its own bridge; the devices session's bridge installer is taken over for other computers |
+| 4. Old versions, updates by itself | Done. Off by default, signed packages only, never with a shift open. Needs somewhere to serve them |
+| 5. "My computer broke" | Print page from Settings, Health, both languages |
+| 6. Checklist rows | Done, totals adjusted |
+
+Taken from `claude/devices` (installer files only): `deploy/bridge/`, `deploy/windows/bridge*`, `apps/bridge/src/main.ts`, its installer test and workflow. **When the lead merges `claude/devices`, keep this branch's `deploy/windows/assemble.ts`**; that branch has an older copy.
+
 ## 1. Branch
 
 `claude/installer`, with `claude/stage-2` (up to `29b48ad`) and `claude/security` (up to `12a7f14`) merged. Last code commit `2dd9b58`; this report is the commit after it.
@@ -48,11 +64,11 @@ The Windows program without its two runtimes was assembled with `deploy/windows/
 - **Passwords and PINs can still cross the venue's network unencrypted** (the security review's point). https is offered, not forced: plain `http://` keeps working so that a venue never stops selling. A device is protected only when it opens the https address.
 - **Without internet the https name does not resolve** unless the venue's router has a local DNS entry for it. The certificate itself lasts at least 30 days offline; tills use the plain address meanwhile. This needs a person once per venue, or a small DNS server in the venue, which is not built.
 - A Linux venue installed before this branch needs three lines in `.env` to get the front door (`docs/INSTALL.md`).
-- **Printers are not on the health page:** there is no printing module on this branch. `addHealthCheck` is there for it.
+- **Nothing was tried on a real printer.**
 - **Access from outside** is the existing relay through the cloud. A venue without a cloud is reached inside only; tunnel services are described, not built.
 - On Windows, shutting down the computer ends the processes without a clean stop; PostgreSQL recovers by itself.
-- Old version folders are not removed on Windows.
-- On Linux, a drive plugged in again is only seen after a restart; `update.sh` is run by a person, not at night by itself; compose changes need the new `deploy` folder copied over.
+- A self-update needs an address that serves signed packages, and a key pair; neither exists.
+- On Linux, a drive plugged in again is only seen after a restart; compose changes need the new `deploy` folder copied over.
 - A cloud restore cannot bring back what was entered in the cloud itself after the backup, and records deleted after it reappear.
 - Earlier audit items for this area: E2 (offline install) and E3 (update without way back) are fixed.
 

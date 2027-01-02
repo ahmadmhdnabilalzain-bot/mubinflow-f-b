@@ -90,7 +90,7 @@ type CampaignRow = {
 async function recipientsOf(ctx: Ctx, campaign: CampaignRow) {
   const settings = await marketingSettings(ctx)
   const company = await getCompany(ctx)
-  const channel = campaign.channel as 'sms' | 'whatsapp' | 'email'
+  const channel = campaign.channel as DueMessage['channel']
   const narrow = await narrowTo(ctx, Audience.parse(campaign.audience))
   const day = new Date(ctx.now.getTime() - 86_400_000).toISOString()
   const week = new Date(ctx.now.getTime() - 7 * 86_400_000).toISOString()
@@ -117,14 +117,19 @@ async function recipientsOf(ctx: Ctx, campaign: CampaignRow) {
     return {
       guestId: row.id,
       channel,
-      address: (channel === 'email' ? row.email : row.number) ?? '',
+      // An installed app is written to through its own subscriptions, found when sending.
+      address: channel === 'app' ? 'app' : ((channel === 'email' ? row.email : row.number) ?? ''),
       language,
-      body: messageBody(
-        language === 'ar' ? campaign.messageAr : campaign.messageEn,
-        language,
-        company.name,
-        `${ctx.services.guestUrl()}/unsubscribe/${row.unsubscribeToken}`,
-      ),
+      // A notification already carries the venue's name, and is stopped from the app itself.
+      body:
+        channel === 'app'
+          ? (language === 'ar' ? campaign.messageAr : campaign.messageEn).trim()
+          : messageBody(
+              language === 'ar' ? campaign.messageAr : campaign.messageEn,
+              language,
+              company.name,
+              `${ctx.services.guestUrl()}/unsubscribe/${row.unsubscribeToken}`,
+            ),
     }
   })
 }
@@ -171,7 +176,7 @@ export interface DueMessage {
   messageId: string
   campaignId: string
   guestId: string
-  channel: 'sms' | 'whatsapp' | 'email'
+  channel: 'sms' | 'whatsapp' | 'email' | 'app'
   to: string
   language: 'en' | 'ar'
   text: string
@@ -179,9 +184,14 @@ export interface DueMessage {
 
 /**
  * Messages to send now, for the package that sends them. Empty outside the allowed hours. Consent is checked
- * again here, so someone who opted out since is left out. Report each with markMessage.
+ * again here, so someone who opted out since is left out. Report each with markMessage. Offers for installed apps are
+ * sent by this module itself, so they are asked for apart.
  */
-export async function dueMessages(ctx: Ctx, limit = 200): Promise<DueMessage[]> {
+export async function dueMessages(
+  ctx: Ctx,
+  limit = 200,
+  way: 'messages' | 'app' = 'messages',
+): Promise<DueMessage[]> {
   if (!inSendingHours(ctx.now, await marketingSettings(ctx))) return []
   const rows = await ctx.tx
     .selectFrom('guests.campaignMessage as m')
@@ -189,6 +199,7 @@ export async function dueMessages(ctx: Ctx, limit = 200): Promise<DueMessage[]> 
     .select(['m.id', 'm.campaignId', 'm.guestId', 'm.channel', 'm.address', 'm.language', 'm.body'])
     .where('m.companyId', '=', ctx.companyId)
     .where('m.status', '=', 'pending')
+    .where('m.channel', way === 'app' ? '=' : '!=', 'app')
     .where('m.dueAt', '<=', ctx.now.toISOString())
     .where('g.erasedAt', 'is', null)
     .where('g.blockedReason', 'is', null)

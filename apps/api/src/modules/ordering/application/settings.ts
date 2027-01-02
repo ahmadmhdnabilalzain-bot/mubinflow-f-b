@@ -11,7 +11,19 @@ const DEFAULTS: OrderingSettings = {
   serveWaitMinutes: 30,
   curbside: false,
   driveThru: false,
+  orderWaitMinutes: 15,
+  busyTickets: 0,
+  lockAfterMinutes: 0,
+  favouriteItemIds: [],
   billWaitMinutes: 10,
+  recipeCards: false,
+  cookTogether: false,
+  packCheck: false,
+  packExtras: [
+    { name: 'Cutlery', nameAr: 'أدوات المائدة' },
+    { name: 'Napkins', nameAr: 'مناديل' },
+    { name: 'Sauces', nameAr: 'الصلصات' },
+  ],
 }
 const KEY = 'ordering.settings'
 

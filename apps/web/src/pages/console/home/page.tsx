@@ -15,7 +15,10 @@ export default function HomePage() {
         intro={t('home.intro', { company: me.company.name, branch: localName(branch) })}
       />
       {me.twoStep === 'suggested' && (
-        <p role="note" className="max-w-xl rounded-card border border-line bg-surface p-4 text-ink-soft">
+        <p
+          role="note"
+          className="mb-5 max-w-2xl rounded-card border border-line bg-surface p-4 text-ink-soft"
+        >
           {t('home.two_step')}{' '}
           <Link to="/account" className="font-semibold text-brand underline">
             {t('home.two_step_link')}

@@ -140,7 +140,8 @@ export async function startOnlinePayment(
     description = `Bill ${check.orderNumber}`
   } else {
     if (input.checkId) throw invalid('check_not_wanted', 'Only a payment for a bill names one')
-    if (purpose === 'deposit') {
+    // The same person pressing Pay again gets the same page.
+    if (purpose === 'deposit' || purpose === 'gift_card') {
       const open = await samePage(ctx, reference, amountFils, tipFils, null)
       if (open) return open
     }

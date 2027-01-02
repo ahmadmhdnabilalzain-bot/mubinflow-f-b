@@ -46,6 +46,14 @@ export default function SignUpPage() {
           {...form.register('ownerName')}
         />
         <TextField
+          label={t('signup.phone')}
+          type="tel"
+          dir="ltr"
+          autoComplete="tel"
+          error={errors.phone?.message}
+          {...form.register('phone')}
+        />
+        <TextField
           label={t('login.email')}
           type="email"
           dir="ltr"

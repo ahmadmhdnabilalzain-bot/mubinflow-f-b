@@ -1,8 +1,11 @@
-export type Waiting = 'food' | 'bill'
+export type Waiting = 'order' | 'food' | 'bill'
 
 interface Order {
   id: string
   billAskedAt: string | null
+  openedAt: string
+  /** Whether anything has been ordered at all, sent or not. */
+  ordered: boolean
 }
 interface Ticket {
   id: string
@@ -18,13 +21,22 @@ export function overdue(
   order: Order,
   tickets: readonly Ticket[],
   now: Date,
-  limits: { serveWaitMinutes: number; billWaitMinutes: number; screenInUse: boolean },
+  limits: {
+    orderWaitMinutes: number
+    serveWaitMinutes: number
+    billWaitMinutes: number
+    screenInUse: boolean
+  },
 ): { waiting: Waiting; minutes: number; key: string } | null {
   if (order.billAskedAt && limits.billWaitMinutes > 0) {
     const minutes = minutesSince(order.billAskedAt, now)
     if (minutes > limits.billWaitMinutes) {
       return { waiting: 'bill', minutes, key: `${order.id}:${order.billAskedAt}` }
     }
+  }
+  if (!order.ordered && limits.orderWaitMinutes > 0) {
+    const minutes = minutesSince(order.openedAt, now)
+    if (minutes > limits.orderWaitMinutes) return { waiting: 'order', minutes, key: order.id }
   }
   // Where nobody bumps tickets, such as a kitchen working from paper, nothing would ever count as served.
   if (!limits.screenInUse || limits.serveWaitMinutes === 0) return null
