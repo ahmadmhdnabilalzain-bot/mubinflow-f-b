@@ -175,6 +175,17 @@ export interface CatalogPicture {
   rowNode: string | null
 }
 
+export interface CatalogPictureDraft {
+  id: string
+  companyId: string
+  itemId: string
+  fileId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogPlannedChange {
   id: string
   companyId: string
@@ -6473,6 +6484,7 @@ export interface DB {
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
   'catalog.picture': CatalogPicture
+  'catalog.pictureDraft': CatalogPictureDraft
   'catalog.plannedChange': CatalogPlannedChange
   'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule

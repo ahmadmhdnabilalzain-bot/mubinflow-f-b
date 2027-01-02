@@ -20,7 +20,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1 POS and order taking | 17 | 14 | 2 | 1 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 11 | 4 | 1 | 0 |
-| 7.4 Menu, pricing and images | 14 | 0 | 13 | 1 | 0 |
+| 7.4 Menu, pricing and images | 14 | 0 | 14 | 0 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
@@ -132,7 +132,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.4.9 | S | Draft, preview, approve, publish, history, rollback | partly | menu draft/publish; phone-preview.tsx; catalog.test.ts 93 | No approval or versions/rollback; edits to a live menu are instant |
 | 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | partly | price rules with priority; set menus | No buy-X-get-Y, coupons, caps or stacking |
 | 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; api:library (511 dishes); library/pictures.test.ts "puts a photo fetched later...", "tells guests who took a photo..."; channels/orders.test.ts "gets no drawing from the dish library..."; e2e/library.spec.ts | The library holds drawings only: no photo has been fetched (photo hosts are blocked) and scripts/library-pictures.ts has never run against the real service |
-| 7.4.12 | D | AI illustration, blocked from apps | missing | claude/delivery already keeps AI pictures off apps (channels/application/menu.ts) | No generation. On claude/dishes the library drawings are kept off delivery apps too |
+| 7.4.12 | D | AI illustration, blocked from apps | partly | Menu, Pictures by computer (off until switched on): one picture per dish without a photo, private until a person approves the one looked at, marked on the guest page, never sent to delivery apps; catalog/made-pictures.test.ts; channels/orders.test.ts; e2e/made-pictures.spec.ts | No service that makes pictures is connected: it needs an account. A stand-in that writes "PRACTICE PICTURE" works outside production and is refused there |
 | 7.4.13 | D | Menu import from photo, PDF, spreadsheet | partly | console/menu-import; catalog.test.ts 470; e2e catalog 182 | Spreadsheet only |
 | 7.4.14 | D | AI translation with approval, extra languages | partly | Menu, Menu languages: Russian, Hindi, Urdu, Tagalog and Chinese names and descriptions, typed, imported or drafted, shown to guests only after a person approves and only while the English is unchanged; allergens and warnings from a fixed list with the English beside it; catalog/translations.test.ts; guest translate.test.ts; e2e/translations.spec.ts | No real translating service is connected (practice stand-in, refused in production). Page texts around the menu stay English. The fixed list was not checked by native speakers. Combo step names are not translated |
 
@@ -150,7 +150,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.5.8 | M | Immutable audit log | done | platform.refuse_change trigger; console/activity; identity.test.ts 206 | |
 | 7.5.9 | S | Bank deposit tracking, petty cash | partly | drawer "Take to bank"; petty cash expenses (ledger/two-servers.test.ts ~70) | No test of the till bank deposit; no slip or confirmation follow-up |
 | 7.5.10 | S | Report access by date range and branch | partly | roles per branch; identity.test.ts 103 | No date-range limit |
-| 7.5.11 | D | Fraud signals | partly | console/home "attention", console/alerts rules (void after bill, high voids, reprints); insights/alerts.test.ts:174; e2e/insights.spec.ts:49 | No discount-cluster signal; no test of the reprint alert |
+| 7.5.11 | D | Fraud signals | done | console/home "attention"; alert rules for void after bill, high voids, reprints and many discounts by one person in a day; insights/alerts.test.ts "fraud signals on bills", and the void rules there; e2e/insights.spec.ts | Rules with fixed figures, not learned patterns |
 
 ## 7.6 Kitchen and bar production
 

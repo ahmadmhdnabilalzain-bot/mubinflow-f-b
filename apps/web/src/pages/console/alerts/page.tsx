@@ -20,6 +20,7 @@ import {
 const FIGURE: Partial<Record<AlertKind, 'money' | 'number' | 'percent'>> = {
   high_voids: 'money',
   reprints: 'number',
+  discount_cluster: 'number',
   cash_short: 'money',
   late_orders: 'number',
   price_rise: 'percent',
