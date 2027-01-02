@@ -591,3 +591,99 @@ Real driver journey (no driver added, "My deliveries", cash at the door, trackin
 
 ### Not tried
 Refunding yesterday's or a split cash/card bill; design photo upload; editing a cake order after price change; paying online for a pre-order and "paid before kitchen starts"; guest Arabic cake (only sourdough); Arabic pay screen; printing (receipt, To make, labels); weigh page with Mixed baklava; guest losing the line; VAT return page; day close of Huda's drawer; venue server offline.
+
+## Venue 8: bar night past midnight
+
+Faults 369 to 371 (369 is money and law: VAT day).
+
+Played as owner (desk, English), door person/manager (phone), cashier (desk till), waiter (phone, Arabic), bartender (screen,
+Arabic), guest (valet phone page). Clock: the server's `Date` was shifted by a preload and the browsers' by Playwright, to
+23:30, 00:20, 00:50 and 05:20 Dubai time; the database clock was not shifted, and nothing below depends on it. Jumps in
+time make kitchen tickets and shisha sessions look very late; that is not reported.
+
+### Faults
+
+1. **#369 Money figures, VAT.** A night's money and its sales land on two different days. Seen twice (two bills in one night).
+   Steps: open the till shift before midnight; leave a bar tab (AED 60) and a door cover (AED 100) unpaid; at 05:20 (after
+   the closing hour) pay both in cash into that shift. Compare Money > Shifts and drawers > Day report for 2 Jan, the
+   night's Profit tab, and Reports > Sales by day / By payment method.
+   Expected: one night for both. Happened: day report 2 Jan counts the 160 as its cash (570) and the night's Profit tab counts
+   it (net 1,608.58); Sales by day has it on 3 Jan (2 Jan net 1,456.20, 3 Jan 152.38, invoices dated 3 Jan 05:20), the payment
+   method report puts the cash on 3 Jan, and Home at 05:20 shows last night's money as "Sales today". Card and cash of 2 Jan
+   (1,229 + 570 - 100 deposit back + 10 tip, less the deposit counted twice = #309) do not agree with 2 Jan sales by 160.
+2. **#370 Annoying.** Double press on "Give a ticket" in the cloakroom makes two tickets for one coat. Seen twice.
+   Steps: Cloakroom > wristband 101, note > double press. Expected one ticket. Happened: tickets 1 and 2 (again 3 and 4).
+3. **#371 Annoying.** Double press on "Take the car in" makes two cars with the same plate. Seen twice (D 12345, B 555).
+   The twin stays "Parked" until somebody marks a car that does not exist as given back.
+
+Also seen, same family as #316/#301 (not numbered again): a drink added to a bar tab while offline shows nothing at all
+(6 s, no message); it arrives when the line returns. Twice. A bartender may tap again.
+
+### Held up
+
+Minimum spend refused the money until charged, and the top-up was added once on a double press; deposit used once; split of
+deposit, card and cash with tip and change (AED 190) right; entry credit taken once on a double press and only once per
+wristband; one wristband per guest; table booked once; shisha seats capped at the permit; shisha deposit returned once;
+happy hour ended at 00:15 and what was ordered before kept its price; past the licence hour (00:45) "Same again" on a tab and
+a waiter's held basket were both refused; tabs from last night were named on the shift close; blind counts exact.
+
+### Confusing for a newcomer
+
+- Door phone: to take a cover in cash the door person must open a shift of their own; nothing says so before the first guest.
+- Two open shifts both offered the name "Till 1" (door phone and office), and the first field on Open shift is the drawer
+  name, easy to mistake for the float (I typed 500 into it).
+- A walk-out with a practice card hold just makes the tab vanish: no "taken AED 42" or "owes nothing".
+- A pipe marked "shisha not added yet" does not stop or warn the payment of its table.
+- The Day report button shows today; for last night you first set both date boxes.
+- New dishes are not sellable until added to a published menu; the item page does not say so.
+- Selling alcohol is refused until a licence is recorded, which setting up drinks and happy hour never mentions.
+
+### Taps (signed in, without typing)
+
+| Role | Action | Taps |
+|---|---|---|
+| Door | let one guest in with cover and wristband | 3 (ID list 2, Let in 1) + number |
+| Door | take the cover by card | 3 (Take payment, Card, Approved) |
+| Door | valet in; cloakroom ticket | 1; 1 + fields |
+| Door | start shisha | 3 + 3 fields (Start, age box, Start) |
+| Bartender/door | new tab with practice hold | 2 + 2 fields |
+| Bartender/door | add a drink to a tab | 1 (first alcohol +1 ID) |
+| Waiter | open table, add, send | 3 |
+| Cashier | cash exact | 2 (bill, Exact amount) |
+| Cashier | close shift | 3 + counting |
+| Owner | last night's day report | 2 dates + 1 |
+
+### Figures by hand (business day 2 Jan)
+
+Card: 200 cover + 400 deposit + 500 + 45 + 42 + 42 = 1,229. Cash: 300 + 10 tip + 60 + 100 = 470 (till) + 100 shisha deposit in
+and out (door). Till counted 470.00 "Exactly right"; door 200.00 exactly right. Invoices of the night 1,689.00 (1,529 dated
+before 05:00, 160 after) = card and cash less tip and the pipe deposit. VAT 2 Jan 72.80 = 1,529 x 5/105; 3 Jan 7.62 = the 160.
+Stock: drinks have no recipes, not compared.
+
+### Not tried
+
+Real card-terminal holds (practice hold used; typed codes were covered by V4 and known 26), online tickets, comps and drink
+tokens, bottle packages, kept bottles, lost property, guest table QR past midnight (the licence hour was tried on staff
+screens only), guest list and promoters at the door, two doors at once, Arabic for door and till, the venue's own server.
+
+## Venue 9: restaurant with its own server, line cut mid-evening
+
+Setup through the screens: cloud 4109, venue server 4209 behind a cuttable TCP proxy. Cashier desk (EN), waiter phone (AR), guest phones (EN, AR), owner on the cloud. Line cut twice; venue server restarted once while cut.
+
+#### Faults
+- **#372** (works not; a guest waits; seen 4 times) "Ask a manager on their phone" from a venue-server till never reaches a manager away from the venue, even with the line up.
+ Steps: venue till (cashier) > Paid bills > Refund > Everything > Give back > "Ask a manager on their phone". Owner on the cloud (branch Marina) opens the notice, then /approvals.
+ Expected: the request is there, or the button is not offered / says the manager must be on the venue's network. Happened: the cloud gets the notice "Maria Santos asks for your approval", /approvals says "Nothing is waiting"; the till shows "Waiting for a manager's answer..." (also with the line cut, without a word about the line). The requests are visible only to a phone signed in on the venue server itself (identity.approval_request is not synced, by design per docs/modules/identity.md:37).
+- **#373** (looks) The notice after a double spend reads "Card ending {R9P8} was spent twice while offline and is below zero": braces shown, English and Arabic (locales guests "notice.overspent_card" uses {{code}}, the app uses {code}). It also names no amount and no bill (the amount, -180.00, is on the list behind it).
+
+### For the lead to decide (documented in docs/modules/guests.md:40, not counted as a fault)
+A 200.00 gift card was spent 190.00 at another branch on the cloud and 190.00 again on the cut-off venue. The venue till shows "Left on it: AED 200.00" with no warning that it cannot be checked now. After reconnect: balance -180.00, owner told.
+
+### What held
+Restart of the venue server while cut: tills and staff stayed signed in. Guests' table and pick-up pages say orders cannot be taken from phones. Cash sale, table bill with change, cash refund with manager PIN, sold-out, shift close with blind count (and warning for 2 open tabs) and a new shift all worked offline. After reconnect: the waiter disabled in the cloud was signed out and gone from the name list; the new Karak price (15.00) and sold-out state agreed on both sides.
+
+### Figures after reconnect (Marina)
+Both sides: 1637 invoices 398,490.00 total; payments since the start card 290,631.25, cash 107,768.75, gift card 190.00 (all history included); 1 credit note 60.00; 41,846 stock movements; shifts: one closed 500.00 float, counted and expected 1,324.00, one open with 1,324.00. Cloud and venue ledgers each balance (debit = credit); their totals differ because the cloud holds all branches and companies. VAT was not compared separately.
+
+### Not tried
+Online bookings during the cut (known 272), paying online, real kitchen screen during the cut, card terminal, printing, loyalty points on both sides, venue menu-price change, a long outage over a business-day change.
