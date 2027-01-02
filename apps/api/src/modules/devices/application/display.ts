@@ -2,7 +2,7 @@ import type { Display, DisplaySnapshot } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
-import { getBranch, getCompany, getDevice, listDevices } from '../../identity/index.ts'
+import { getCompany, getDevice, listDevices } from '../../identity/index.ts'
 
 async function till(ctx: Ctx, id: string) {
   const device = await getDevice(ctx, id)
@@ -29,8 +29,8 @@ export async function display(ctx: Ctx, tillId: string): Promise<Display> {
     .where('id', '=', tillId)
     .executeTakeFirst()
   const snapshot = (row?.snapshot as DisplaySnapshot | undefined) ?? { mode: 'idle', lines: [], totalFils: 0 }
-  const [company, branch] = [await getCompany(ctx), await getBranch(ctx)]
-  return { ...snapshot, venueName: company.name, venueNameAr: branch.nameAr }
+  const company = await getCompany(ctx)
+  return { ...snapshot, venueName: company.name, venueNameAr: company.legalNameAr }
 }
 
 export const displayTills = async (ctx: Ctx) =>
