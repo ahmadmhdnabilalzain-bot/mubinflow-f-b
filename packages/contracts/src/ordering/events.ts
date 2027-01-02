@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { EventDefs } from '../shared/event.ts'
 import { Channel, Id, IsoDate } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
+import { ReturnOutcome, ReturnProblem, ReturnSource } from './returns.ts'
 
 /** What was sold, in the form stock needs to work out ingredients. qty is in thousandths of a portion, or grams x 1000. */
 export const SoldItem = z.object({
@@ -105,4 +106,20 @@ export const orderingEvents = {
     covers: z.int().nullable(),
   }),
   'ordering.order_cancelled': About.extend({ reason: z.string() }),
+  /** A sent dish came back. `lines` is the food concerned, for the quantity that came back. */
+  'ordering.dish_returned': About.extend({
+    returnId: Id,
+    orderNumber: z.int(),
+    lines: z.array(SoldItem).min(1),
+    name: z.string(),
+    nameAr: z.string().nullable(),
+    problem: ReturnProblem,
+    source: ReturnSource,
+    outcome: ReturnOutcome,
+    stationId: Id.nullable(),
+    waiterId: Id.nullable(),
+    /** What was taken off the bill. */
+    lostFils: z.int(),
+    byName: z.string(),
+  }),
 } satisfies EventDefs

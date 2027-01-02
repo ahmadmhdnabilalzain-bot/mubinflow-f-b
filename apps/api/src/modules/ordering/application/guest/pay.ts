@@ -79,6 +79,7 @@ export async function paymentState(ctx: Ctx, paymentId: string) {
   const payment = await onlinePayment(ctx, paymentId)
   return {
     state: payment.state,
+    ...(payment.returned ? { returned: true } : {}),
     amountFils: payment.amountFils,
     tipFils: payment.tipFils,
     receiptToken: payment.invoiceId ? await receiptToken(ctx, payment.invoiceId) : null,

@@ -64,18 +64,20 @@ export function LinkButton({
   size = 'md',
   icon,
   focus = false,
+  onClick,
   children,
 }: Pick<ButtonProps, 'variant' | 'size' | 'icon' | 'children'> & {
   to: string
   /** Takes the keyboard when it appears, so that Enter goes on. */
   focus?: boolean
+  onClick?: (() => void) | undefined
 }) {
   const link = useRef<HTMLAnchorElement>(null)
   useEffect(() => {
     if (focus) link.current?.focus()
   }, [focus])
   return (
-    <Link ref={link} to={to} className={cx(SHAPE, VARIANTS[variant], SIZES[size])}>
+    <Link ref={link} to={to} onClick={onClick} className={cx(SHAPE, VARIANTS[variant], SIZES[size])}>
       {icon}
       {children}
     </Link>

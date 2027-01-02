@@ -19,7 +19,7 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 - Publishing keeps a version (`menu_version`). "What changed" and going back compare with it. Changes to a live menu show to guests at once: a version is the way back, not a draft.
 - Several items are changed together, now or on a day (`planned_change`, made by the cloud).
 - A menu can be pasted as text (`packages/core/src/menu-text.ts`) and is then checked like a spreadsheet.
-- Price history tells of every price a guest could have paid: the usual price, extras, surcharges in set menus, and offers and branch or channel prices with where they hold (`application/price-history.ts`). A change planned ahead carries the name of whoever planned it.
+- Price history tells of every price a guest could have paid: the usual price, extras, surcharges in set menus, and offers and branch or channel prices with where they hold (`application/price-history.ts`). A change planned ahead carries the name of whoever planned it. A dish has one planned price for a day: a newer one takes the older out of whatever change held it, and the screen says which.
 - A timed offer is counted from the price that holds in that place without it. A guest group's discount is not part of that base, so two discounts never add up.
 
 ## With a server in the venue
@@ -44,6 +44,16 @@ The owner chooses up to six dishes to offer after a dish or a category (Menu, Su
 Menu, Menu languages. English and Arabic are on the item; Russian, Hindi, Urdu, Tagalog and Chinese are rows of `catalog.translation`, each remembering the English it was made from. A guest sees one only when a person approved it and the English is still the same; otherwise English. The owner chooses which languages guests can pick. Texts are typed, imported from a spreadsheet, or drafted by a translating service (`Translator`, `setTranslator`); without an account a stand-in marks the text and is refused in production. A draft never overwrites what a person wrote.
 
 Allergens, diets and warnings never come from a service: they are a fixed list on the guest page (`fixed-words.json`), shown with the English beside them. **No native speaker has checked that list.** The page around the menu stays English.
+
+## Prices as UAE menus write them
+
+- **Market price** (`item.market_price`, `day_price` per branch and business day): typed on the till until set on the Sold out screen; guests are told to ask. Offers and percentages come off the day's figure; a fixed price rule never replaces it.
+- **Per 100 g** is a way of showing and typing; the price is stored per kilogram. A **minimum number** and **per person** are on the item.
+- A box of 3 or 6 is a "choice" group with a limit and a highest quantity per option. A happy hour can leave dishes out (`price_rule.exclude_item_ids`).
+- **How a branch writes its menu** (setting `catalog.menu_style`, card on Menus): price format, letter signs with one legend, a note at the foot. Alcohol and pork cannot be switched off (`packages/core/src/menu-style.ts`).
+- Descriptions can be proposed from the recipe in a style for the kind of venue (library module). Starter menus are written that way (setup module).
+
+Not built: brunch with several package tiers or a second child age band (segments' buffet holds one adult and one child price), and a change of shisha head from the session board (a dish in the starter menu covers ringing it up).
 
 ## Pictures made by a computer
 

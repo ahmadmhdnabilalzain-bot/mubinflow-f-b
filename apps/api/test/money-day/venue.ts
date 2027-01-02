@@ -61,14 +61,17 @@ export interface DayTools {
 /** One may sell alcohol and may have a walk-out written against it. */
 export const VENUE = { alcoholLicensed: true, venueTypes: ['restaurant' as const, 'lounge' as const] }
 
-export async function openVenue(t: TestApp, rng: Random, world: PayLaterWorld): Promise<Venue> {
+/** Without a pay-later world nobody pays later or orders ahead, unless the caller brings its own stand-ins. */
+export async function openVenue(t: TestApp, rng: Random, world?: PayLaterWorld): Promise<Venue> {
   // Every day starts on the same morning, whatever was played before it.
   t.clock.set('2027-01-01T06:00:00Z')
   const company = await t.company(VENUE)
   const menu = await seedMenu(t, company)
   const set = await furnish(t, company, menu, rng)
-  await connectPayLater(company.owner)
-  await allowAhead(company.owner, rng)
+  if (world) {
+    await connectPayLater(company.owner)
+    await allowAhead(company.owner, rng)
+  }
   return {
     t,
     till: company.owner,
@@ -79,7 +82,7 @@ export async function openVenue(t: TestApp, rng: Random, world: PayLaterWorld): 
     },
     accountant: await signInLater(t, company),
     guests: true,
-    world,
+    ...(world ? { world } : {}),
     company,
     menu,
     ...set,

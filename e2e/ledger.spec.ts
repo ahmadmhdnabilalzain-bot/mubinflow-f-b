@@ -297,6 +297,11 @@ test('the owner hears of a cheque that will bounce, checks the VAT and prints a 
   await expect(page.getByText(/The cheque to Landlord for .* will not be covered\./)).toBeVisible()
 
   await page.goto('/money/vat')
+  // The records of a period with an undecided refund claim are kept two years longer.
+  const until = page.getByText(/keep this period’s records until/)
+  const before = await until.textContent()
+  await page.getByLabel('A refund claim for this period is still undecided').click()
+  await expect(until).not.toHaveText(before ?? '')
   await expect(page.getByText(/Nothing to put right/)).toBeVisible()
 
   await page.goto('/money/month-end')

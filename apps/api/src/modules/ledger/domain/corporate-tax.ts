@@ -12,20 +12,23 @@ export function corporateTax(input: {
   addBackFils: number
   freeZonePerson?: boolean
   taxGroup?: boolean
+  /** A free zone person's profit from qualifying activities, as the business states it. */
+  qualifyingFils?: number
 }): CorporateTax {
   const { year, revenueFils, profitFils, addBackFils } = input
   const taxableFils = Math.max(0, profitFils + addBackFils)
   const freeZone = input.freeZonePerson ?? false
+  const qualifyingFils = freeZone ? Math.min(input.qualifyingFils ?? 0, taxableFils) : 0
   const smallBusinessRelief =
     !freeZone &&
     Math.max(revenueFils, input.earlierRevenueFils) <= CORPORATE_TAX.smallBusinessRevenueFils &&
     `${year}-12-31` <= CORPORATE_TAX.smallBusinessLastPeriodEnd
   const taxFils = smallBusinessRelief
     ? 0
-    : // A free zone person has no 0% band on income that does not qualify, and a restaurant's sales to guests are
-      // taken not to: 9% from the first dirham.
+    : // A free zone person pays 0% on qualifying income only, with no 0% band on the rest: 9% from the first dirham.
+      // A restaurant's sales to guests are taken not to qualify unless the business says otherwise.
       applyRate(
-        freeZone ? taxableFils : Math.max(0, taxableFils - CORPORATE_TAX.thresholdFils),
+        freeZone ? taxableFils - qualifyingFils : Math.max(0, taxableFils - CORPORATE_TAX.thresholdFils),
         CORPORATE_TAX.rateBp,
       )
   return {
@@ -34,6 +37,7 @@ export function corporateTax(input: {
     profitFils,
     addBackFils,
     taxableFils,
+    qualifyingFils,
     smallBusinessRelief,
     thresholdFils: CORPORATE_TAX.thresholdFils,
     rateBp: CORPORATE_TAX.rateBp,

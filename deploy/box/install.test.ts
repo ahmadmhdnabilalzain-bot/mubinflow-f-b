@@ -9,8 +9,9 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { backupNow, backupsIn, copyAway, restore, testRestore } from './backup.ts'
+import { backupNow, backupsIn, copyAway, drill, restore, testRestore } from './backup.ts'
 import { putBack, setup } from './cli.ts'
+import { decryptFile, encryptFile } from './copy.ts'
 import { query, startCluster, stopCluster } from './database.ts'
 import { folders, loadSettings, type Settings } from './settings.ts'
 import { readStatus } from './status.ts'
@@ -153,6 +154,14 @@ describe('a computer in a venue', () => {
     expect(status('backup').at(-1)).toMatchObject({ ok: true, detail: name })
     expect(status('restore_test').at(-1)).toMatchObject({ ok: true })
     expect(status('copy').at(-1)).toMatchObject({ ok: true })
+    // The first night also has the month's drill: every total of the restored copy is what it was.
+    expect(status('drill').at(-1)).toMatchObject({ ok: true })
+    const report = readFileSync(
+      path.join(folders(settings.home).backups, 'drills', status('drill').at(-1)?.detail ?? ''),
+      'utf8',
+    )
+    expect(report).toContain('rows.identity.company')
+    expect(report).toMatch(/^PASSED$/m)
     const copy = readFileSync(path.join(usb, 'mubinflow-copy', `${name}.enc`))
     expect(copy.subarray(0, 8).toString()).toBe('Salted__')
     expect(copy.includes('owner@example.com')).toBe(false)
@@ -167,6 +176,21 @@ describe('a computer in a venue', () => {
     for (const key of ['backup', 'restore_test', 'copy', 'database', 'disk', 'clock']) {
       expect(health.checks.find((c) => c.key === key)).toMatchObject({ level: 'ok' })
     }
+    // A figure that differs from what was written down fails the drill, which says which.
+    const noted = path.join(folders(settings.home).backups, `${name}.totals`)
+    const open = path.join(work.path, 'totals.txt')
+    await decryptFile(noted, open, settings.secretKey)
+    const kept2 = readFileSync(noted)
+    writeFileSync(
+      open,
+      readFileSync(open, 'utf8').replace('rows.identity.company|1', 'rows.identity.company|2'),
+    )
+    await encryptFile(open, noted, settings.secretKey)
+    const forged = await drill(settings, name)
+    expect(forged.passed).toBe(false)
+    expect(forged.report).toMatch(/rows\.identity\.company .* DIFFERS/)
+    writeFileSync(noted, kept2)
+    expect((await drill(settings)).passed).toBe(true)
     // It is not made again the same day.
     await supervisor.tick()
     expect(backupsIn(folders(settings.home).backups)).toHaveLength(1)

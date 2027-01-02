@@ -148,6 +148,11 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   // One tap for a package with nothing to choose; what is left is kept under the guest's name.
   await page.getByRole('button', { name: /^Gin service/ }).click()
   await expect(page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')).toHaveCount(3)
+  // The bottle is carried out, and each hand-over is said.
+  const onTheWay = page.getByRole('region', { name: 'Bottles on the way' })
+  await onTheWay.getByRole('button', { name: 'Take it out' }).click()
+  await onTheWay.getByRole('button', { name: 'On the table' }).click()
+  await expect(onTheWay).toHaveCount(0)
   await page.getByRole('button', { name: /Keep the rest of Bottle of house/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Keep bottle' }).click()
   await expect(page.getByText('Bottle kept').first()).toBeVisible()
@@ -322,5 +327,144 @@ for (const lang of ['en', 'ar'] as const) {
       }
     }
     expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr')
+  })
+}
+
+test('a second tap after a lost answer lets nobody in twice and pours nothing twice', async ({ page }) => {
+  const company = await signUp(page, CLUB)
+  const { branchId } = company
+  await stockNightVenue(company)
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(
+    // The night that is on: it began yesterday until the closing hour.
+    new Date(Date.now() - 5 * 3_600_000),
+  )
+  const { id } = await api(page.request, nightlifeApi.createEvent, {
+    body: {
+      date: today,
+      name: 'Tonight',
+      doorsAt: '21:00',
+      capacity: 50,
+      entertainment: false,
+      special: false,
+      ticketed: false,
+      coverFils: 0,
+      creditFils: 0,
+      feeFils: 0,
+      promoFils: 0,
+    },
+    branchId,
+  })
+  await api(page.request, nightlifeApi.publishEvent, { params: { id }, branchId })
+  /** The server does it; the answer never reaches the screen. */
+  const loseAnswer = (url: string) =>
+    page.route(
+      url,
+      async (route) => {
+        await route.fetch()
+        await route.abort()
+      },
+      { times: 1 },
+    )
+
+  await page.goto('/pos/door')
+  const inside = page.locator('[data-inside]')
+  await expect(inside).toHaveText('0')
+  await loseAnswer('**/api/nightlife/events/*/admit')
+  const letIn = page.getByRole('button', { name: 'Let in', exact: true }).first()
+  await letIn.click()
+  await expect(inside).toHaveText('1')
+  await letIn.click()
+  await expect(page.getByText(/Inside now: \d/).first()).toBeVisible()
+  // What the server holds, not what the screen has caught up with.
+  expect((await api(page.request, nightlifeApi.doorBoard, { branchId })).event?.inside).toBe(1)
+
+  await page.goto('/pos/bar')
+  await page.getByRole('button', { name: 'New tab' }).click()
+  await page.getByRole('dialog').getByLabel('Name').fill('Samir')
+  await loseAnswer('**/api/nightlife/tabs')
+  const openTab = page.getByRole('dialog').getByRole('button', { name: 'Open tab' })
+  await openTab.click()
+  await expect(openTab).toBeEnabled()
+  await openTab.click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Samir/ })).toHaveCount(1)
+
+  await page.getByRole('button', { name: /^Mojito/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Check the ID' })
+    .getByRole('button', { name: 'Emirates ID' })
+    .click()
+  const served = page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')
+  await expect(served).toHaveCount(1)
+  await loseAnswer('**/api/nightlife/tabs/*/drinks')
+  const mojito = page.getByRole('button', { name: /^Mojito/ })
+  await mojito.click()
+  await expect(served).toHaveCount(2)
+  await mojito.click()
+  await expect(page.getByText('Mojito added').first()).toBeVisible()
+  const poured = async () => {
+    const [tab] = await api(page.request, nightlifeApi.tabs, { branchId })
+    const order = await api(page.request, orderingApi.order, {
+      params: { id: tab?.orderId as string },
+      branchId,
+    })
+    return order.lines.length
+  }
+  expect(await poured()).toBe(2)
+  await expect(served).toHaveCount(2)
+  // Answered now: the next tap is a new drink.
+  await mojito.click()
+  await expect(served).toHaveCount(3)
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a tab moved to a table with a minimum for each guest asks how many they are (${lang})`, async ({
+    page,
+  }) => {
+    const company = await signUp(page, CLUB)
+    const { branchId } = company
+    const { tables } = await stockNightVenue(company)
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(
+      new Date(Date.now() - 5 * 3_600_000),
+    )
+    const { id } = await api(page.request, nightlifeApi.createEvent, {
+      body: {
+        date: today,
+        name: 'Tonight',
+        doorsAt: '21:00',
+        capacity: 50,
+        entertainment: false,
+        special: false,
+        ticketed: false,
+        coverFils: 0,
+        creditFils: 0,
+        feeFils: 0,
+        promoFils: 0,
+      },
+      branchId,
+    })
+    await api(page.request, nightlifeApi.publishEvent, { params: { id }, branchId })
+    await api(page.request, nightlifeApi.saveTablePrices, {
+      params: { id },
+      body: { prices: [{ tableId: tables.T1, minSpendFils: 25_000, perPerson: true }] },
+      branchId,
+    })
+    const tab = await api(page.request, nightlifeApi.openTab, { body: { name: 'Samir' }, branchId })
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/bar')
+    await page.getByRole('button', { name: /^Samir/ }).click()
+    await page.getByRole('button', { name: lang === 'ar' ? 'نقل إلى طاولة' : 'Move to a table' }).click()
+    const dialog = page.getByRole('dialog')
+    const table = dialog.getByRole('button', { name: 'T1', exact: true })
+    await table.click()
+    await dialog.getByLabel(lang === 'ar' ? 'عدد الضيوف' : 'Guests').fill('4')
+    await expectGoodPage(page)
+    await table.click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const minimum = await api(page.request, nightlifeApi.tillMinimum, {
+      params: { id: tab.orderId },
+      branchId,
+    })
+    expect(minimum).toMatchObject({ minSpendFils: 100_000 })
   })
 }

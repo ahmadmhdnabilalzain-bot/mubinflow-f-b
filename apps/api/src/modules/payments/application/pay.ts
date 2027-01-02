@@ -15,6 +15,7 @@ import {
 } from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
+import { changeToHand } from './hand-over.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
 import { appliedReward } from './rewards.ts'
 import { tillSettings } from './settings.ts'
@@ -125,6 +126,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
       detail: p.detail,
     })),
     pending,
+    change: check.practice ? null : await changeToHand(ctx, checkId),
     // Nothing of a guest's is offered on a practice bill: it is all real.
     deposits: check.practice ? [] : deposits,
     passes: check.practice ? [] : passes,
@@ -273,6 +275,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     if (!input.accountId) throw invalid('account_required', 'Choose the account')
     await chargeHouseAccount(ctx, {
       accountId: input.accountId,
+      personId: input.personId,
       paymentId: input.paymentId,
       amountFils: amountFils + input.tipFils,
       number: String(check.orderNumber),

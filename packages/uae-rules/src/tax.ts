@@ -81,6 +81,24 @@ export const RECORD_RETENTION: Dated & { years: number } = {
   confidence: 'reported',
 }
 
+export const VAT_RETENTION: Dated & { years: number; whileRefundOpenYears: number } = {
+  years: 5,
+  whileRefundOpenYears: 2,
+  validFrom: '2026-04-01',
+  source:
+    'Cabinet Decision 17 of 2026, https://mof.gov.ae/en/news/ministry-of-finance-announces-amendments-to-tax-procedures-executive-regulations-effective-april-2026/',
+  confidence: 'reported',
+}
+
+/** The last day the records of a tax period have to be kept for VAT. Corporate tax asks longer: RECORD_RETENTION. */
+export function vatRecordsKeptUntil(periodEnd: string, refundClaimOpen: boolean): string {
+  const years = VAT_RETENTION.years + (refundClaimOpen ? VAT_RETENTION.whileRefundOpenYears : 0)
+  const [y, m, d] = periodEnd.split('-').map(Number) as [number, number, number]
+  // The same day years later; where that month is shorter, its last day.
+  const last = new Date(Date.UTC(y + years, m, 0)).getUTCDate()
+  return new Date(Date.UTC(y + years, m - 1, Math.min(d, last))).toISOString().slice(0, 10)
+}
+
 export const EINVOICING: Dated & {
   largeRevenueFils: Fils
   large: { appointBy: string; liveBy: string }

@@ -3,7 +3,7 @@
 Decided on 2 January 2027 with the owner: first every feature any competitor has that makes sense in the UAE, then 30 to 40 more on top.
 
 - **Part 1, competitors:** the 298-item checklist (`docs/CHECKLIST.md`) came from the first study. The second sweep of about 60 products found 41 more (`docs/research/06-second-sweep.md`, from search extracts, some from memory). They go before part 2.
-- **Part 2, our own:** the 40 ideas below. They are ideas, not promises. "New" means that our first study did not find it in the products it read; each is checked once more before anybody says "nobody else has this" to a customer.
+- **Part 2 and 3, our own:** the 100 ideas below. They are ideas, not promises. "New" means that our first study did not find it in the products it read; each is checked once more before anybody says "nobody else has this" to a customer.
 
 State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
@@ -20,7 +20,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E7 | Ask the menu: "something light without nuts under 60 dirhams", in any of the offered languages, answers only from real recipes | Sells more, helps tourists | idea |
 | E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | building (venue-booking): built, not yet on main |
 | E9 | Waiting list that fills gaps: a cancelled table is offered by WhatsApp to those waiting, first to answer and pay has it | No empty tables | building (venue-booking): built, not yet on main; WhatsApp never tried with Meta |
-| E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | idea |
+| E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | partly there |
 
 ## Regulars
 
@@ -29,7 +29,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | building (people-rest) |
 | E12 | Win-back by itself: a slipping regular gets the offer that worked for similar guests, with consent and a limit, and the owner sees what came back in dirhams | Measured return | idea |
 | E13 | What a regular is worth in a year, and what losing them costs | Right decisions on comps | idea |
-| E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | idea |
+| E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | done: `/money/customer-accounts` (people and limits, "Month report"), chosen at the till |
 
 ## Kitchen and stock
 
@@ -50,8 +50,8 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | done: the owner’s home (`/`), "Net profit today" and what it is made of |
 | E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | done: `/money/cash-flow` (13 weeks; warns of a cheque the money will not cover) |
 | E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | done: `/money/fee-check` (claim letters for payment companies and delivery apps; never tried on a real statement) |
-| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
-| E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | idea |
+| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | building (insights): built, waits for merge |
+| E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | building (insights): built, waits for merge |
 | E27 | Bank file: a loan-ready report with sales, profit and cash, signed by the venue, for a bank or investor | Growth | done: `/money/month-end`, "Report for a bank" (`/print/bank-report`) |
 
 ## Staff
@@ -76,9 +76,9 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E36 | Promoter truth: who really brought guests and what those spent, commission worked out | No arguments | partly there |
-| E37 | Bottle on the way: from the bar to the table, each hand-over scanned, measured against the stock | Stops theft | idea |
-| E38 | Crowd and licence count: people inside against the allowed number, from door and bills | Safety and licence | partly there |
+| E36 | Promoter truth: who really brought guests and what those spent, commission worked out | No arguments | done |
+| E37 | Bottle on the way: from the bar to the table, each hand-over scanned, measured against the stock | Stops theft | partly there |
+| E38 | Crowd and licence count: people inside against the allowed number, from door and bills | Safety and licence | done |
 
 ## Running it
 
@@ -92,3 +92,107 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 - Recognising faces of guests: personal data of a special kind, high risk.
 - Collecting donations on the bill: in the UAE only licensed bodies may collect; possible only together with one.
 - Prices that rise with demand: possible as happy hours and time prices; secret rises harm trust and may break consumer rules.
+
+# Part 3: sixty more, so that our own list is one hundred
+
+The product owner asked on 2 January 2027 for "maybe additional 100 features" on top of what everybody has. E1 to E40 are above. Before one is built, its builder checks what is already there: a few are half built under another name. Order of building: first what saves or earns a venue money every week, then what is pleasant.
+
+## The guest
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E41 | Build it as you like: take an ingredient off or swap it with one tap, and price, calories and allergens change at once | Fewer wrong dishes | idea |
+| E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | idea |
+| E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
+| E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |
+| E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
+| E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | idea |
+| E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
+| E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
+| E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | idea |
+| E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | idea |
+| E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
+| E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | idea |
+| E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | idea |
+| E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | idea |
+
+## Regulars
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E55 | Family card: children with age, allergies and birthday, with the parent's yes | Whole families stay | idea |
+| E56 | Promise book: what a manager promised ("the next dessert is on us") is there at the next visit, in every branch | Promises kept | idea |
+| E57 | Complaint to the end: one person in charge, a deadline, what it cost, and a question to the guest afterwards | Complaints turn into regulars | idea |
+| E58 | Why they left: one question to a regular who stopped coming, the answers counted | Shows what to repair first | idea |
+| E59 | First visit to third visit: the three weeks that decide whether someone becomes a regular, followed by themselves | The cheapest growth there is | idea |
+
+## Kitchen and stock
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E60 | Mistakes and returns book: each dish that came back, why, whose mistake, what it cost, made again or taken off, and what to teach | The owner's own wish; the loss nobody writes down | building (ordering-faults) |
+| E61 | The right plate: photo and steps on the kitchen screen, in the cook's language | The same dish on every shift | idea |
+| E62 | Frying oil by use: counted from the baskets sold, with the change due and the check written down | Saves oil, passes inspection | idea |
+| E63 | Thaw and prepare plan for tomorrow from bookings, weather and last weeks | Nothing frozen at noon, nothing thrown away at night | idea |
+| E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | idea |
+| E65 | Price shock: chicken went up 8%, these five dishes lose money, this price would repair it | Margin repaired the same day | idea |
+| E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | idea |
+| E67 | Energy by hour: electricity, water and gas bills against sales, and what runs while nobody eats | A cost nobody watches | idea |
+| E68 | Repair or replace: each machine's repairs, days out of use and age, with advice | No money into old machines | idea |
+| E69 | Trays and pots that must come home: who has the harees pot, since when, deposit held | Catering stops losing them | idea |
+
+## The team
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E70 | Ready in one day: a new person's first shift with short tasks on the practice till, signed off | Staff change often here | idea |
+| E71 | Too much: who had too many late nights, short rests or hours, told before they leave | Keeps good people | idea |
+| E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | idea |
+| E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | idea |
+| E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | idea |
+| E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | idea |
+| E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | building (operator) |
+
+## Money and decisions
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E77 | Three things today: only the three actions worth most dirhams this morning, each with its button | An owner has five minutes | idea |
+| E78 | Break-even clock: at what time today the day has paid for itself | Everyone understands it | idea |
+| E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | idea |
+| E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | idea |
+| E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | idea |
+| E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | built |
+| E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
+| E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
+| E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
+| E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | idea |
+| E87 | Ready to sell or franchise: three years of clean figures, contracts and licences in one sealed folder | A better price for the business | idea |
+| E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | idea |
+
+## The authorities
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E89 | Inspection report read in: the paper or PDF is kept, readable and searchable, each remark becomes a task with a person, a deadline and a photo of the repair | The owner's own wish | building (segments) |
+| E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | idea |
+| E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | building (segments) |
+| E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
+| E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | idea |
+| E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | idea |
+
+## Nights, beach and events
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E95 | Last call: tables told in time, the bar closes by itself at the licensed hour | Licence kept safe | idea |
+| E96 | Safe way home: a taxi offered with the bill after drinks, and "leave the car here" | Care, and zero alcohol behind the wheel | idea |
+| E97 | Cloakroom by code: no paper tickets, bag and coat found at once | Quick at four in the morning | idea |
+
+## Running it
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E98 | Fire drill for the system: ten minutes of practice without internet or without the card machine | Nobody panics on the real day | idea |
+| E99 | Any phone becomes the spare till in a minute, and stops being one when the till is back | Never closed by a broken screen | idea |
+| E100 | Take it back: any setting changed in the last day can be undone, with who changed what | Nobody is afraid to touch it | idea |

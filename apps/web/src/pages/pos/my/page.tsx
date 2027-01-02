@@ -3,6 +3,7 @@ import { Home, LogOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
+import { MyContests } from '@/features/contests/my-contests'
 import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { thisMonth, today, useDuration, useMonthName } from '@/features/people/common'
@@ -110,6 +111,7 @@ function Today() {
       <Card>
         <ClockPanel />
       </Card>
+      <MyContests />
       <MyLessons />
       <MyAnnouncements />
       <StaffNotes />

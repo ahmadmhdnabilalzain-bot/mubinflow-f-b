@@ -1,5 +1,5 @@
 import { noticesApi } from '@mubinflow/contracts'
-import { type AppModule, on } from '../module.ts'
+import { type AppModule, on, onArrival } from '../module.ts'
 import { runsCompanyWork } from '../responsibility.ts'
 import { planNotice } from './plan.ts'
 import { startNoticeDelivery } from './send.ts'
@@ -36,8 +36,8 @@ export const noticesModule: AppModule = {
     on('identity.notification_raised', 'notices.plan', async (ctx, { notificationId }) => {
       if (await runsCompanyWork(ctx)) await planNotice(ctx, notificationId)
     }),
-    on('sync.rows_arrived', 'notices.plan_arrived', async (ctx, { table, ids }) => {
-      if (table !== 'platform.notification' || !(await runsCompanyWork(ctx))) return
+    onArrival(['platform.notification'], 'notices.plan_arrived', async (ctx, { ids }) => {
+      if (!(await runsCompanyWork(ctx))) return
       for (const id of ids) await planNotice(ctx, id)
     }),
   ],

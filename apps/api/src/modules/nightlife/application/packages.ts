@@ -1,7 +1,7 @@
 import type { PackageInput } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { addLines, orderView } from '../../ordering/index.ts'
+import { addLines } from '../../ordering/index.ts'
 import { readSettings } from './shared.ts'
 
 /**
@@ -30,19 +30,6 @@ export async function sellPackage(ctx: Ctx, orderId: string, input: PackageInput
     holdCourses: [],
     rush: false,
     confirmAllergy: false,
-  })
-  // Somebody has to carry it out: the floor is told where, and what.
-  const view = await orderView(ctx, orderId)
-  const sold = view.lines.findLast((l) => l.menuItemId === input.menuItemId)
-  await ctx.notify({
-    kind: 'nightlife.bottle',
-    permission: 'nightlife.floor',
-    params: {
-      name: view.tableNames.join(', ') || view.customerName || `#${view.number}`,
-      item: sold?.name ?? '',
-    },
-    link: `/pos/order/${orderId}`,
-    dedupeKey: `nightlife.bottle:${sold?.id}`,
   })
   await ctx.live('nightlife')
 }

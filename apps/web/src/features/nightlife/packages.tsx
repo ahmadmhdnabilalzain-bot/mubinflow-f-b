@@ -41,6 +41,7 @@ export function BottlePackages({ orderId }: { orderId: string }) {
   const [choosing, setChoosing] = useState<SellableItem | null>(null)
   const sell = useAction(nightlifeApi.sellPackage, {
     refreshes: [orderingApi.order, nightlifeApi.tabs, nightlifeApi.vipBoard],
+    once: true,
     onDone: () => setChoosing(null),
   })
   const id = useIdQuestion(null)
@@ -231,6 +232,7 @@ function KeepDialog({
   const [place, setPlace] = useState('')
   const keep = useAction(nightlifeApi.storeBottle, {
     refreshes: [nightlifeApi.bottles],
+    once: true,
     onDone: () => {
       toast('done', t('packages.kept'))
       onClose()

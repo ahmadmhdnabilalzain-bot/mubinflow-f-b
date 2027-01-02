@@ -1,10 +1,13 @@
 import {
+  PAGE_PARTS,
   PageContent,
+  type PagePart,
   type PageSettings,
   type PageSettingsView,
   type PageSource,
   publicPageApi,
 } from '@mubinflow/contracts'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
@@ -12,6 +15,7 @@ import { useT } from '@/shared/i18n'
 import {
   Button,
   Card,
+  IconButton,
   ImageUpload,
   PageHeader,
   QueryView,
@@ -117,6 +121,27 @@ function Editor({ branchId, view }: { branchId: string; view: PageSettingsView }
           onChange={(coverFileId) => set({ coverFileId })}
         />
         <fieldset className="grid gap-2">
+          <legend className="mb-1 font-semibold">{t('pictures')}</legend>
+          <p className="text-ink-soft">{t('pictures_hint')}</p>
+          <div className="flex flex-wrap gap-3">
+            {/* One empty place after the last picture, up to six. */}
+            {[...form.content.pictureFileIds, null].slice(0, 6).map((id, at) => (
+              <ImageUpload
+                key={id ?? 'next'}
+                label={t('picture', { number: at + 1 })}
+                value={id}
+                onChange={(next) => {
+                  const all = [...form.content.pictureFileIds]
+                  if (next) all[at] = next
+                  else all.splice(at, 1)
+                  set({ pictureFileIds: all })
+                }}
+              />
+            ))}
+          </div>
+        </fieldset>
+        <PartOrder order={form.content.order} onChange={(order) => set({ order })} />
+        <fieldset className="grid gap-2">
           <legend className="mb-1 font-semibold">{t('choices')}</legend>
           {choices.map((c) => (
             <Toggle
@@ -146,6 +171,46 @@ function Editor({ branchId, view }: { branchId: string; view: PageSettingsView }
         </Button>
       </form>
     </Card>
+  )
+}
+
+/** Moving a part up or down: works by touch and keyboard, without dragging. */
+function PartOrder({ order, onChange }: { order: PagePart[]; onChange: (next: PagePart[]) => void }) {
+  const t = useT('publicpage')
+  const parts = [...new Set([...order, ...PAGE_PARTS])]
+  const move = (at: number, by: 1 | -1) => {
+    const next = [...parts]
+    const [part] = next.splice(at, 1)
+    if (part) next.splice(at + by, 0, part)
+    onChange(next)
+  }
+  return (
+    <fieldset>
+      <legend className="mb-1 font-semibold">{t('order')}</legend>
+      <ol className="grid gap-1">
+        {parts.map((part, at) => (
+          <li key={part} className="flex items-center justify-between gap-2 border-b border-line py-1">
+            <span>{t(`part.${part}`)}</span>
+            <span className="flex gap-1">
+              <IconButton
+                label={t('up', { part: t(`part.${part}`) })}
+                disabled={at === 0}
+                onClick={() => move(at, -1)}
+              >
+                <ArrowUp className="size-4" aria-hidden />
+              </IconButton>
+              <IconButton
+                label={t('down', { part: t(`part.${part}`) })}
+                disabled={at === parts.length - 1}
+                onClick={() => move(at, 1)}
+              >
+                <ArrowDown className="size-4" aria-hidden />
+              </IconButton>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </fieldset>
   )
 }
 

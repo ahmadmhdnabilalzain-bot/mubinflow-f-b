@@ -81,6 +81,9 @@ come back is what was entered after the last night's backup. **That is up to 24 
 own server.** For less, use the host's disk snapshots every hour, or add PostgreSQL log shipping, which is not built.
 Venue servers send back what they hold (`docs/INSTALL.md`, "Restoring the cloud while venues are live").
 
+**Once a month the backup is drilled** (`./drill.sh`, also by itself): put back beside the running database and every
+total compared (`docs/INSTALL.md`, "Restore drill"). The operator's console shows the last good one.
+
 ## Knowing it is up
 
 - `https://…/api/health` answers when the program runs, `https://…/api/ready` when it also reaches its database.
@@ -100,17 +103,21 @@ version, replaces the first, and removes the second. If the new one does not sta
 back, run it again with the old image: the database is not turned back, and the old version lives with the new
 columns, as venue servers do.
 
-What was measured on one machine, about 75 requests a second through the front door:
+`./deploy/hosting/test.sh <image> [extra processes]` proves it: four tills sell through the front door while the update
+runs, and the test fails if one sale is refused or the books differ from what was sold. On one machine:
 
-| Update | Requests | Failed | Slowest |
-| --- | --- | --- | --- |
-| A good version | 2,154 | 0 | 215 ms |
-| A version that does not start | 8,244 | 0 | 46 ms |
-| A good version again | 1,818 | 0 | 213 ms |
+| Extra processes | Sales during two runs | Refused | Invoices and payments | Slowest sale |
+| --- | --- | --- | --- | --- |
+| none | 359 and 381 | 0 | the same as the sales | 0.7 s |
+| 2 | 384 and 456 | 0 | the same as the sales | 1.3 s |
 
-The requests were pages, health checks and refused writes. **Not measured:** real sales being written during the
-change-over, and open screens' live connections, which are cut when their copy stops and are opened again by the
-screen. Do not use it for a version whose release notes ask for a stop, and not the first time in a rush hour.
+An earlier version of this drill found three refused sales in each update: a process on its way out turned away what
+arrived on open connections. It answers them now.
+
+**Not measured:** a busy day's volume, open screens' live connections (cut when their copy stops, opened again by the
+screen), and venues with their own server reached through the cloud, who may be "not connected" for some seconds while
+the first process changes (their tills go on selling). Do not use it for a version whose release notes ask for a stop,
+and not the first time in a rush hour.
 The machine itself (system updates, a bigger size) still needs a quiet hour; venues with their own server sell
 through it.
 
@@ -127,10 +134,10 @@ From `docs/PERFORMANCE.md`, on 4 processors and 16 GB, with the load generator o
 - A backup dump is about **a seventh** of the database (measured on the demo restaurant: 116 MB of records made a
   17 MB dump). So one year of one busy branch is a dump of about 0.55 GB.
 
-So **one program process is good for about 30 busy branches**, whatever the size of the machine. Extra processes
-beside it are now possible (`MF_EXTRA_APPS`, `deploy/Caddyfile.processes`, `docs/PERFORMANCE.md`), but **not with this
-folder's front door and updating without a stop**, which were not built or tried for them. The figures below therefore
-still count one installation for every 30 busy branches: on the high side.
+So **one program process is good for about 30 busy branches**, whatever the size of the machine. With spare
+processors, give it extra processes: `MF_EXTRA_APPS=2 ./hosting/setup.sh` (`docs/PERFORMANCE.md`). The front door and
+the update without a stop follow them. How many branches a bigger machine then carries was **not measured here**, so the
+figures below still count one installation for every 30 busy branches: on the high side.
 
 Most restaurants are far quieter than this "busy branch". The figures below are therefore high.
 
