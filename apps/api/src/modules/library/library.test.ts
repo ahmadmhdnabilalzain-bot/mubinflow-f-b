@@ -2,6 +2,7 @@ import { catalogApi, identityApi, type LibraryAddition, libraryApi, stockApi } f
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { approveLibraryPictures } from '../../../test/library-photos.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -71,7 +72,7 @@ describe('searching the library', () => {
 })
 
 describe('copying dishes into a menu', () => {
-  it('brings names, description, allergens, calories, a picture and a recipe', async () => {
+  it('brings names, description, allergens, calories and a recipe', async () => {
     const { company, brandId, menuId } = await venue()
     const result = await company.owner.call(libraryApi.add, {
       body: addition(brandId, menuId, ['margherita', 'pepperoni-pizza', 'karak-tea']),
@@ -98,19 +99,10 @@ describe('copying dishes into a menu', () => {
       calories: 1015,
       prepMinutes: 14,
       prepArea: 'pizza',
-      picture: { origin: 'own' },
+      // No photo of this dish exists yet, and nothing is drawn in its place.
+      picture: null,
     })
     expect(item.descriptionAr).toContain('موتزاريلا')
-
-    // Each looks like what it is. Dishes that look alike share one drawing, stored once.
-    await company.owner.call(libraryApi.add, {
-      body: addition(brandId, null, ['mandi-chicken', 'kabsa-chicken'], { recipes: false }),
-    })
-    const all = await company.owner.call(catalogApi.listItems)
-    const files = new Map(all.map((i) => [i.name, i.picture?.fileId]))
-    expect(files.get('Pepperoni pizza')).not.toBe(files.get('Margherita pizza'))
-    expect(files.get('Karak tea')).not.toBe(files.get('Margherita pizza'))
-    expect(files.get('Chicken kabsa')).toBe(files.get('Chicken mandi'))
 
     const recipe = await company.owner.call(stockApi.recipe, {
       params: { kind: 'item', id: item.id },
@@ -144,6 +136,8 @@ describe('copying dishes into a menu', () => {
       'karak-tea',
       'kunafa',
     ]
+    // The seller's approved pictures of these dishes are in storage.
+    await approveLibraryPictures(t.app.services.config.dataDir, keys)
     const result = await company.owner.call(libraryApi.add, { body: addition(brandId, menuId, keys) })
     expect(result.added.map((a) => a.key)).toEqual(keys)
     expect(result.recipes).toBe(10)
@@ -351,23 +345,22 @@ describe('who may, and whose it is', () => {
     ).rejects.toMatchObject({ status: 404 })
   })
 
-  it('serves the drawings to anybody and nothing else', async () => {
-    const drawing = await t.app.http.inject({ url: '/api/library/pictures/drawing-burger-dark-gold' })
-    expect(drawing.statusCode).toBe(200)
-    expect(drawing.headers['content-type']).toContain('image/svg+xml')
-    expect((await t.app.http.inject({ url: '/api/library/pictures/nothing' })).statusCode).toBe(404)
+  it('serves no picture that is not a photo of the library', async () => {
+    for (const key of ['drawing-burger-dark-gold', 'shish-taouk', 'nothing']) {
+      expect((await t.app.http.inject({ url: `/api/library/pictures/${key}` })).statusCode, key).toBe(404)
+    }
   })
 
-  it('fills the item editor with one dish and its picture', async () => {
+  it('fills the item editor with one dish', async () => {
     const { company, brandId } = await venue()
     const filled = await company.owner.call(libraryApi.prefill, { body: { brandId, key: 'shish-taouk' } })
     expect(filled).toMatchObject({
       name: 'Shish taouk',
       tags: ['garlic'],
-      pictureOrigin: 'own',
+      pictureOrigin: null,
+      fileId: null,
       itemId: null,
     })
-    expect((await t.app.http.inject({ url: `/api/files/${filled.fileId}` })).statusCode).toBe(200)
   })
 })
 

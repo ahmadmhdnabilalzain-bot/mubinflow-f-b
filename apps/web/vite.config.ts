@@ -17,7 +17,8 @@ const guestPages: Plugin = {
   name: 'guest-pages',
   configureServer(server) {
     server.middlewares.use((request, _response, next) => {
-      if (/^\/(t|order|receipt|bill)\/|^\/kiosk(\?|$)/.test(request.url ?? '')) request.url = '/guest.html'
+      if (/^\/(t|order|receipt|bill|pay)\/|^\/kiosk(\?|$)/.test(request.url ?? ''))
+        request.url = '/guest.html'
       next()
     })
   },

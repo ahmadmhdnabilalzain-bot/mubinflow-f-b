@@ -195,6 +195,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'storeId',
+      shape: '\\d+',
       label: { en: 'Store ID', ar: 'رقم المتجر (Store ID)' },
       hint: {
         en: 'Telr Merchant Administration System: Integrations, Hosted Payment Page',

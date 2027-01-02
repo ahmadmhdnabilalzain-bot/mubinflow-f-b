@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { Can, useSession } from '@/entities/session'
 import { itemColumns } from '@/features/catalog/columns'
 import { ItemsEditDialog, PlannedChanges } from '@/features/catalog/items-edit'
+import { QuickPrice } from '@/features/catalog/quick-price'
 import { fileUrl, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -27,10 +28,11 @@ export default function MenuItemsPage() {
   const localName = useLocalName()
   const format = useFormat()
   const navigate = useNavigate()
-  const { me } = useSession()
+  const { me, can } = useSession()
   const [search, setSearch] = useState('')
   const [archived, setArchived] = useState(false)
   const [several, setSeveral] = useState(false)
+  const [pricing, setPricing] = useState<ItemRow | null>(null)
   const items = useApi(catalogApi.listItems, { live: ['catalog'] })
   const query = search.trim().toLowerCase()
   const shown = (items.data ?? []).filter(
@@ -84,6 +86,7 @@ export default function MenuItemsPage() {
         }
       />
       {several && <ItemsEditDialog onClose={() => setSeveral(false)} />}
+      {pricing && <QuickPrice item={pricing} onClose={() => setPricing(null)} />}
       <div className="mb-4">
         <PlannedChanges />
       </div>
@@ -150,7 +153,7 @@ export default function MenuItemsPage() {
                     header: t('items.sections'),
                     optional: true,
                     cell: (i) =>
-                      i.sectionNames.join(', ') || (
+                      (lang === 'ar' ? i.sectionNamesAr.join('، ') : i.sectionNames.join(', ')) || (
                         <span className="text-ink-soft">{t('items.no_menu')}</span>
                       ),
                   },
@@ -167,7 +170,27 @@ export default function MenuItemsPage() {
                     key: 'price',
                     header: t('field.price'),
                     align: 'end',
-                    cell: (i) => (i.soldBy === 'open' ? t('soldBy.open') : format.money(i.priceFils)),
+                    cell: (i) =>
+                      i.soldBy === 'open' ? (
+                        t('soldBy.open')
+                      ) : can('catalog.manage_prices') ? (
+                        <button
+                          type="button"
+                          className="min-h-11 font-semibold text-brand underline"
+                          aria-label={t('price.change', {
+                            name: localName(i),
+                            price: format.money(i.priceFils),
+                          })}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setPricing(i)
+                          }}
+                        >
+                          {format.money(i.priceFils)}
+                        </button>
+                      ) : (
+                        format.money(i.priceFils)
+                      ),
                   },
                 ]}
               />

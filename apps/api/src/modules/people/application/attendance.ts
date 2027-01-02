@@ -309,6 +309,27 @@ export async function attendance(ctx: Ctx, range: { from: string; to: string }) 
   }
 }
 
+export interface StaffToday {
+  here: number
+  /** Planned for later today and not yet due. */
+  expected: number
+  /** Due and not clocked in. */
+  missing: { name: string; nameAr: string | null; from: string }[]
+}
+
+/** Who is at work in this branch right now, from the published rota and the clock. */
+export async function staffToday(ctx: Ctx): Promise<StaffToday> {
+  const day = await today(ctx)
+  const { rows } = await attendance(ctx, { from: day, to: day })
+  return {
+    here: rows.filter((r) => r.status === 'working').length,
+    expected: rows.filter((r) => r.status === 'expected').length,
+    missing: rows.flatMap((r) =>
+      r.status === 'absent' && r.planned ? [{ name: r.name, nameAr: r.nameAr, from: r.planned.from }] : [],
+    ),
+  }
+}
+
 export async function myHours(ctx: Ctx, month: string) {
   const me = await myStaff(ctx)
   if (!me) return { rows: [], corrections: [] }
