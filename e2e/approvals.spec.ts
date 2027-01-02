@@ -40,6 +40,36 @@ test('a waiter asks, the manager approves from their own screen, and the dish is
   await line.getByRole('button', { name: 'No, not started' }).click()
   await line.getByRole('button', { name: 'Cancel item' }).last().click()
   const approval = phone.getByRole('dialog', { name: /approv/i })
+  // A venue server with its line down cannot reach a manager who is away: it says so and offers no button.
+  const down = {
+    state: 'live',
+    online: false,
+    unsent: 1,
+    lastSeenAt: null,
+    copied: null,
+    lastError: null,
+    isVenueServer: true,
+    canLink: false,
+    forgotten: false,
+  }
+  await phone.route('**/api/sync/link', (route) => route.fulfill({ json: down }))
+  await phone.goto('/pos')
+  await phone.getByRole('button', { name: /^T1/ }).click()
+  await phone.getByRole('button', { name: /^Order \(/ }).click()
+  await phone.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
+  await line.getByRole('button', { name: 'Guest changed their mind' }).click()
+  await line.getByRole('button', { name: 'No, not started' }).click()
+  await line.getByRole('button', { name: 'Cancel item' }).last().click()
+  await expect(approval.getByText('The line to the internet is down', { exact: false })).toBeVisible()
+  await expect(approval.getByRole('button', { name: 'Ask a manager on their phone' })).toHaveCount(0)
+  await phone.unroute('**/api/sync/link')
+  await phone.goto('/pos')
+  await phone.getByRole('button', { name: /^T1/ }).click()
+  await phone.getByRole('button', { name: /^Order \(/ }).click()
+  await phone.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
+  await line.getByRole('button', { name: 'Guest changed their mind' }).click()
+  await line.getByRole('button', { name: 'No, not started' }).click()
+  await line.getByRole('button', { name: 'Cancel item' }).last().click()
   await approval.getByRole('button', { name: 'Ask a manager on their phone' }).click()
   await expect(approval.getByRole('status')).toContainText('Waiting')
   await expectGoodPage(phone)
