@@ -241,6 +241,8 @@ export async function setAllergies(
   input: {
     allergies: { allergen: Allergy['allergen']; note?: string | null | undefined }[]
     consent: boolean
+    /** Who was asked: staff at a desk, or the guest in their own account. */
+    source?: 'staff' | 'account'
   },
 ): Promise<void> {
   const guest = await requireGuest(ctx, id)
@@ -254,7 +256,7 @@ export async function setAllergies(
       purpose: 'allergy',
       channel: null,
       granted: input.consent,
-      source: 'staff',
+      source: input.source ?? 'staff',
       language: guest.language as 'en' | 'ar',
     })
   }

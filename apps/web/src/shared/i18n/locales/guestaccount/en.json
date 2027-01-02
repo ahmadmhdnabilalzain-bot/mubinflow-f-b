@@ -37,5 +37,9 @@
   "erase_yes": "Yes, delete my data",
   "erase_no": "Keep my data",
   "errors.booking_coming": "You have a booking coming. Cancel it first.",
-  "errors.money_left": "There is still money or a pass on your account. Use it or ask our staff first."
+  "errors.money_left": "There is still money or a pass on your account. Use it or ask our staff first.",
+  "allergies": "My allergies",
+  "allergies_ask": "What must you not eat?",
+  "save_allergies": "Save my allergies",
+  "errors.allergy_consent_needed": "Tick the box so that we may keep your allergies."
 }

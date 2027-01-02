@@ -7,6 +7,7 @@ import { LoyaltyState } from '../guests/index.ts'
 import { ReservationStatus } from '../reservations/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IsoDateTime, Language } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 const SlugParams = z.object({ slug: z.string().max(40) })
 /** The sign-in of this browser, kept by the page and sent with every request. */
@@ -34,6 +35,8 @@ export const GuestAccount = z.object({
   name: z.string(),
   phone: z.string(),
   language: Language,
+  /** Warned about wherever the venue serves this guest. */
+  allergies: z.array(Allergen),
   loyalty: LoyaltyState,
   bookings: z.array(AccountBooking),
   receipts: z.array(AccountReceipt),
@@ -105,6 +108,17 @@ export const guestAccountApi = {
     limit: { max: 10, minutes: 10 },
     params: SlugParams,
     body: Session,
+    response: z.object({ ok: z.literal(true) }),
+  }),
+  allergies: endpoint({
+    method: 'PUT',
+    path: '/my/:slug/allergies',
+    summary: 'A guest says what they must not eat, and agrees that it is kept',
+    access: 'public',
+    limit: USE,
+    params: SlugParams,
+    // An empty list takes them off and withdraws the consent.
+    body: Session.extend({ allergies: z.array(Allergen).max(20), consent: z.boolean() }),
     response: z.object({ ok: z.literal(true) }),
   }),
   signOut: endpoint({
