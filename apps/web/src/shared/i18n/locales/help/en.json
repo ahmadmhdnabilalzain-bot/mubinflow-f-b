@@ -292,5 +292,7 @@
   "leftovers.body": "Offer what is left near closing at a lower price. Guests take and pay on their phone and collect it. Nothing is listed after its collection time, and alcohol and shisha are never offered.",
   "leftovers.first": "Switch it on, then offer a dish.",
   "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
-  "contests.first": "Add a contest and name its prize."
+  "contests.first": "Add a contest and name its prize.",
+  "settings/rules.body": "Changes in the law that concern your branches, each with its official source, the day it applies and the screens to check. Confirm once you have read it.",
+  "settings/rules.first": "Open the newest and confirm."
 }

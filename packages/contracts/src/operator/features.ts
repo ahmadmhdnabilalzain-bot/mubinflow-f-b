@@ -157,6 +157,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'leftovers/:branchId',
   'me/:slug',
   'settings/public-page',
+  'settings/rules',
   // Learning the system is not something a plan withholds.
   'guide',
   '',

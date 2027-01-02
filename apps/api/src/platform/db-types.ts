@@ -4032,6 +4032,35 @@ export interface OperatorResellerPrice {
   yearlyFils: number
 }
 
+export interface OperatorRuleChange {
+  id: string
+  titleEn: string
+  titleAr: string
+  bodyEn: string
+  bodyAr: string
+  sourceUrl: string
+  sourceDate: string
+  startsOn: string
+  emirates: Generated<string[]>
+  venueTypes: Generated<string[]>
+  areas: Generated<string[]>
+  publishedAt: string
+  withdrawnAt: string | null
+}
+
+export interface OperatorRuleRead {
+  id: string
+  companyId: string
+  branchId: string
+  ruleId: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OperatorSigningKey {
   singleton: Generated<boolean>
   privateSealed: string
@@ -8279,6 +8308,8 @@ export interface DB {
   'operator.reseller': OperatorReseller
   'operator.resellerCharge': OperatorResellerCharge
   'operator.resellerPrice': OperatorResellerPrice
+  'operator.ruleChange': OperatorRuleChange
+  'operator.ruleRead': OperatorRuleRead
   'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff
   'operator.subscription': OperatorSubscription
