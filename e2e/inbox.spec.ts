@@ -118,7 +118,7 @@ test('the phone rings on the host screen, who it is appears, and a table is book
 })
 
 test('a WhatsApp message is read, taken, answered, noted and finished', async ({ page }) => {
-  const { guestWrites } = await venue(page)
+  const { branchId, guestWrites } = await venue(page)
   await page.goto('/inbox')
   await expect(page.getByText('Nothing waiting')).toBeVisible()
   await guestWrites('971502220001', 'Do you have a terrace?', 'Omar')
@@ -142,6 +142,15 @@ test('a WhatsApp message is read, taken, answered, noted and finished', async ({
   await page.getByLabel('Your note').fill('Comes on Fridays')
   await page.getByRole('button', { name: 'Save note' }).click()
   await expect(conversation.locator('[data-direction="note"]')).toContainText('Comes on Fridays')
+
+  await conversation.getByRole('button', { name: 'Keep as feedback' }).click()
+  const feedback = page.getByRole('dialog')
+  await feedback.getByLabel('How was it for the guest?').selectOption('4')
+  await feedback.getByRole('button', { name: 'Save feedback' }).click()
+  await expect(page.getByText('Saved to feedback').first()).toBeVisible()
+  expect(
+    (await api(page.request, guestsApi.feedback, { query: { show: 'all' }, branchId })).items,
+  ).toMatchObject([{ rating: 4 }])
 
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible()

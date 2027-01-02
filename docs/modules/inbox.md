@@ -12,6 +12,7 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - A sign-in code is kept sealed and shown as dots.
 - Chat booking is off until switched on. It asks day, number of people, then time (free times depend on the number), with buttons, in the guest's language. Anything it does not understand goes to a person. It stays quiet while a colleague is writing.
 - Offers (campaigns of the guests module) go out in the allowed hours, by SMS from `AD-<sender>`, never to the do-not-call list. A guest who writes STOP is put on the list.
+- A message from a guest can be kept as feedback, where the guests module follows it up.
 - Other modules: `sendSignInCode(ctx, { phone, code, language })` and `deliverOutbox(services)` from `index.ts`.
 
 ## Connecting
@@ -36,5 +37,7 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - No email sender, so email campaigns are marked failed.
 - The menu can be sent as a link the branch enters. Staff cannot send pictures or files.
 - Voice messages and videos from guests are not kept.
+- Guests are not asked for feedback by message after a visit.
+- WhatsApp ordering, address history and routing a call to another branch are not built.
 - "Order ready" goes only when a guest is on the order.
 - A forgotten guest's messages are deleted, but the files of pictures they sent stay stored.

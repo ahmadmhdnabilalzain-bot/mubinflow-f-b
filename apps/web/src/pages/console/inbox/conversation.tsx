@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { CallerFacts } from '@/features/inbox/caller-facts'
 import { LIVE, Phone, useDelivery, useWhen } from '@/features/inbox/common'
+import { KeepFeedback } from '@/features/inbox/keep-feedback'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
@@ -77,7 +78,7 @@ function Loaded({ detail, onBack }: { detail: ThreadDetail; onBack: () => void }
         >
           {messages.length === 0 && <li className="py-6 text-center text-ink-soft">{t('no_messages')}</li>}
           {messages.map((m) => (
-            <Bubble key={m.id} message={m} />
+            <Bubble key={m.id} message={m} guestId={thread.guestId} />
           ))}
         </ul>
         {can('inbox.reply') && <Composer detail={detail} />}
@@ -151,7 +152,7 @@ function Handling({ detail }: { detail: ThreadDetail }) {
   )
 }
 
-function Bubble({ message: m }: { message: Message }) {
+function Bubble({ message: m, guestId }: { message: Message; guestId: string | null }) {
   const t = useT('inbox')
   const when = useWhen()
   const delivery = useDelivery()
@@ -212,6 +213,9 @@ function Bubble({ message: m }: { message: Message }) {
         {m.kind === 'auto' && <span>{t('automatic')}</span>}
         {state && <span className={cx(failed && 'font-semibold text-warn')}>{state}</span>}
       </p>
+      {m.direction === 'in' && m.body && can('guests.edit') && (
+        <KeepFeedback text={m.body} guestId={guestId} />
+      )}
       {failed && can('inbox.reply') && m.kind !== 'sign_in_code' && m.kind !== 'campaign' && (
         <Button
           variant="secondary"
