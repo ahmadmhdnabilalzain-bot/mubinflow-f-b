@@ -163,7 +163,13 @@ function Return({ data }: { data: VatReturn }) {
           { key: 'vat', header: t('invoices.vat'), align: 'end', cell: (b) => format.amount(b.vatFils) },
         ]}
       />
-      <p className="mt-3 text-sm text-ink-soft">{t('vat.note')}</p>
+      <div className="mt-3 grid gap-2 text-sm text-ink-soft">
+        <p>{t('vat.note')}</p>
+        <ul className="list-disc ps-5">
+          <li>{t('vat.ask_tourists')}</li>
+          <li>{t('vat.ask_margin')}</li>
+        </ul>
+      </div>
       {box && (
         <Dialog open onClose={() => setBox(null)} kind="panel" title={`${box} ${t(`vat.box_${box}`)}`}>
           {shown.length === 0 ? (

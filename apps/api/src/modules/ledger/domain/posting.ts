@@ -333,7 +333,8 @@ const BILL_ACCOUNT: Record<z.infer<typeof ExpenseAccount>, AccountKey> = {
   other: 'other_costs',
 }
 const billAccount = (name: string): AccountKey =>
-  (BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs'
+  // Not something a bill is typed against: only a supplier's credit for a rebate says it.
+  name === 'rebate' ? 'rebates' : ((BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs')
 
 /**
  * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or

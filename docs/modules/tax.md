@@ -27,7 +27,7 @@
 
 `domain/audit-file.ts` writes the FAF: company, purchases by line, sales by line, general ledger, each with a totals row. The column names and order come from an open-source ERP app that cites Appendix 5 of the FTA document of October 2017. **No official page could be opened.** A tax agent must confirm it, and whether a newer layout replaced it.
 Not filled: tax agency and agent (TAN, TAAN), permit numbers, foreign currency, customer country other than AE, purchase tax code IA. Expenses entered by hand have no supplier TRN.
-VAT 201: boxes 1a-1g, 3-14 are filled. Boxes 2 and 15 are not (tourist refunds, refund request).
+VAT 201: boxes 1a-1g, 3-14 are filled. Box 2 (tourist refunds) is not filled, and the questions after box 14 that some call box 15 are not answered: neither is certain from a source we could open, so the VAT page says to ask a tax agent.
 
 ## E-invoices against PINT AE
 
