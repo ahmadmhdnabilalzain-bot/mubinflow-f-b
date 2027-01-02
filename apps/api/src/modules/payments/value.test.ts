@@ -136,7 +136,10 @@ describe('a reward while a terminal is taking the bill', () => {
       body: { amount: 150, reason: 'Moved from paper card' },
     })
     const bill = await order()
-    await owner().call(orderingApi.attachGuest, { params: { id: bill.order.id }, body: { guestId: guest.id } })
+    await owner().call(orderingApi.attachGuest, {
+      params: { id: bill.order.id },
+      body: { guestId: guest.id },
+    })
     const path = { params: { id: bill.checkId } }
     const paymentId = id()
     await owner().call(paymentsApi.startCard, { ...path, body: { paymentId, amountFils: bill.totalFils } })
