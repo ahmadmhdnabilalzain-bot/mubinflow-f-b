@@ -56,7 +56,15 @@ export function format(
   return text.replace(/\{(\w+)\}/g, (all, name: string) => String(params?.[name] ?? all))
 }
 
+/** An address may name its language, so that each language of a public page can be found and passed on. */
+function addressedLanguage(): Lang | null {
+  const asked = new URLSearchParams(window.location.search).get('lang')
+  return asked === 'en' || asked === 'ar' ? asked : null
+}
+
 function firstLanguage(): Lang {
+  const asked = addressedLanguage()
+  if (asked) return asked
   const saved = localStorage.getItem(STORAGE_KEY)
   if (saved === 'en' || saved === 'ar') return saved
   return navigator.language.startsWith('ar') ? 'ar' : 'en'
@@ -94,6 +102,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLang = useCallback((next: Lang) => {
     localStorage.setItem(STORAGE_KEY, next)
+    // Reloading must not bring back the language the address named.
+    if (addressedLanguage()) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('lang', next)
+      window.history.replaceState(window.history.state, '', url)
+    }
     setLangState(next)
     setExtra(null)
   }, [])

@@ -1,6 +1,12 @@
 import type { Job, SuggestedShift } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
-import { ALCOHOL_SERVICE_AGE, JUVENILE, type LabourRules, OUTDOOR_MIDDAY_BAN } from '@mubinflow/uae-rules'
+import {
+  ALCOHOL_JOBS,
+  ALCOHOL_SERVICE_AGE,
+  JUVENILE,
+  type LabourRules,
+  OUTDOOR_MIDDAY_BAN,
+} from '@mubinflow/uae-rules'
 import { ageOn, minutesInWindow, overlap, shiftMinutes, span, toHhmm, weekday } from './time.ts'
 
 /**
@@ -54,6 +60,7 @@ export interface SuggestInput {
   isRamadan: (day: string) => boolean
   onLeave: (staffId: string, day: string) => boolean
   alcoholBranch: boolean
+  abuDhabi?: boolean
 }
 
 const SHORTEST = 4 * 60
@@ -111,7 +118,8 @@ function room(
   const age = person.birthDate ? ageOn(person.birthDate, date) : null
   const juvenile = age !== null && age < JUVENILE.adultAge
   if (juvenile && minutesInWindow([start, end], JUVENILE.nightFrom, JUVENILE.nightTo) > 0) return 0
-  if (input.alcoholBranch && job === 'bartender' && age !== null && age < ALCOHOL_SERVICE_AGE.age) return 0
+  const drink = job === 'bartender' || (input.abuDhabi && (ALCOHOL_JOBS as readonly string[]).includes(job))
+  if (input.alcoholBranch && drink && age !== null && age < ALCOHOL_SERVICE_AGE.age) return 0
   const monthDay = date.slice(5)
   if (
     (person.outdoor || job === 'driver') &&
@@ -134,7 +142,11 @@ function room(
     person.weeklyHours * 60,
     rules.weeklyMinutes - Math.min(ramadanDays, 6) * rules.ramadanReductionMinutes,
   )
-  return Math.max(0, Math.min(day, limit - planned))
+  const since = addDays(date, -20)
+  const threeWeeks = theirs
+    .filter((s) => s.day >= since && s.day <= date)
+    .reduce((sum, s) => sum + shiftMinutes(s.from, s.to, s.breakMinutes), 0)
+  return Math.max(0, Math.min(day, limit - planned, rules.threeWeekMinutes - threeWeeks))
 }
 
 const breakFor = (input: SuggestInput, length: number) =>

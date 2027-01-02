@@ -6,7 +6,12 @@ import { describeSegmentsApprovals } from './application/approval-subjects.ts'
 import { onBookingRefund, spotItemIds } from './application/beach.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
-import { onEventCredit, onEventInvoiceReplaced, onEventRefund } from './application/catering.ts'
+import {
+  onEventCredit,
+  onEventInvoiceReplaced,
+  onEventMoneyReceived,
+  onEventRefund,
+} from './application/catering.ts'
 import { eventDishes } from './application/demand.ts'
 import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
@@ -34,6 +39,7 @@ export const segmentsModule: AppModule = {
   routes: segmentsRoutes,
   handlers: [
     on('segments.room_posting_due', 'segments.send_room_posting', (ctx, e) => sendPosting(ctx, e.postingId)),
+    on('payments.captured', 'segments.event_money', (ctx, payment) => onEventMoneyReceived(ctx, payment)),
     on('payments.refunded', 'segments.refund_to_event', (ctx, refund) => onEventRefund(ctx, refund)),
     on('payments.refunded', 'segments.refund_of_booking', (ctx, refund) => onBookingRefund(ctx, refund)),
     on('payments.refunded', 'segments.refund_to_room', (ctx, refund) => onRefund(ctx, refund)),

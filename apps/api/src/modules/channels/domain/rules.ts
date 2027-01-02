@@ -1,6 +1,6 @@
 import type { AppOrderProblem, AppPricing, AppRules, DriverDocument } from '@mubinflow/contracts'
 import { applyRate, type Fils } from '@mubinflow/core'
-import { RIDER_PERMIT_FROM } from '@mubinflow/uae-rules'
+import { inMiddayBan, RIDER_PERMIT_FROM } from '@mubinflow/uae-rules'
 
 /** What something costs on an app: the usual price with the app's mark-up, rounded up to its step. */
 export function appPrice(baseFils: Fils, pricing: AppPricing): Fils {
@@ -68,6 +68,16 @@ export function dispatchBlock(
   if (!permitNeeded || today < RIDER_PERMIT_FROM) return null
   if (!expires.rider_permit) return 'permit_missing'
   return expired.includes('rider_permit') ? 'permit_expired' : null
+}
+
+/**
+ * Whether the summer midday ban keeps a rider off the road at this moment. Only one who agreed this year, and
+ * has not taken it back, may go.
+ */
+export function middayBlocked(at: Date, consentOn: string | null, applies: boolean): boolean {
+  if (!applies || !inMiddayBan(at)) return false
+  const year = at.toISOString().slice(0, 4)
+  return !consentOn?.startsWith(year)
 }
 
 /** Pay for trips and hours. Hours are paid to the minute. */

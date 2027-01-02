@@ -72,6 +72,8 @@ export const Branch = z.object({
   tradeLicenceNo: z.string().nullable(),
   venueTypes: z.array(VenueType),
   insideHotel: z.boolean(),
+  /** The day it opened to the public, where that matters: new outlets are let off some duties. */
+  openedOn: IsoDate.nullable().optional(),
   alcoholLicensed: z.boolean(),
   shishaLicensed: z.boolean(),
   seats: z.number().nullable(),
@@ -96,6 +98,7 @@ export const BranchInput = inEitherLanguage(
       tradeLicenceNo: OptionalText,
       venueTypes: z.array(VenueType).min(1),
       insideHotel: z.boolean().default(false),
+      openedOn: IsoDate.nullish(),
       alcoholLicensed: z.boolean().default(false),
       shishaLicensed: z.boolean().default(false),
       seats: z.int().min(0).max(20_000).nullish(),
@@ -133,6 +136,8 @@ export const Company = z.object({
   largeTaxpayer: z.boolean(),
   status: z.enum(['trial', 'active', 'suspended', 'closed']),
   setupCompletedAt: IsoDateTime.nullable(),
+  /** Made to show the product: every screen says so. */
+  demo: z.boolean(),
   /** Owners, managers and others with office rights must use two-step sign-in. */
   twoStepRequired: z.boolean(),
 })

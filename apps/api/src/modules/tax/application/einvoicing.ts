@@ -14,6 +14,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { entityAt, getCompany, listBranches, listLegalEntities } from '../../identity/index.ts'
+import { holidaysOf } from '../../people/index.ts'
 import { addBusinessDays, buildEInvoice, checkEInvoice, type EInvoiceData } from '../domain/einvoice.ts'
 import { einvoiceProvider } from '../infrastructure/einvoice-provider.ts'
 import { creditNoteDocument, loadCreditNotes, loadInvoice } from '../infrastructure/rows.ts'
@@ -62,6 +63,16 @@ async function buildFor(
   return { data, document, stored, problems: checkEInvoice(data) }
 }
 
+/**
+ * The holidays around a day. A year the company has not confirmed is only an estimate for the days that follow the
+ * moon: those count as working days, so that a deadline is never shown later than it is.
+ */
+async function publicHolidays(ctx: Ctx, from: string): Promise<Set<string>> {
+  const year = Number(from.slice(0, 4))
+  const years = [await holidaysOf(ctx, year), await holidaysOf(ctx, year + 1)]
+  return new Set(years.flatMap((y) => y.days.filter((d) => y.confirmed || !d.estimated).map((d) => d.date)))
+}
+
 const asProblems = (codes: string[]) => codes.map((code) => ({ code, detail: null }))
 
 /** Sales to a business go through the e-invoicing system. Walk-in guests are outside it. */
@@ -90,7 +101,11 @@ async function queue(
       problems: json(asProblems(problems)),
       data: json(data),
       nextAttemptAt: ctx.now.toISOString(),
-      dueBy: addBusinessDays(stored.supplyDate, EINVOICING.issueWithinBusinessDays),
+      dueBy: addBusinessDays(
+        stored.supplyDate,
+        EINVOICING.issueWithinBusinessDays,
+        await publicHolidays(ctx, stored.supplyDate),
+      ),
     })
     .onConflict((c) => c.columns(['companyId', 'documentType', 'documentId']).doNothing())
     .execute()
@@ -168,6 +183,39 @@ export async function sendDueEInvoices(ctx: Ctx): Promise<number> {
     .execute()
   for (const { id } of due) await send(ctx, id)
   return due.length
+}
+
+/**
+ * Runs daily: says which e-invoices are close to, or past, the 14 business days without having been sent. One
+ * message of each kind a day, as long as it stays true.
+ */
+export async function warnDueEInvoices(ctx: Ctx): Promise<void> {
+  const today = localDate(ctx.now)
+  const soon = addBusinessDays(today, 3, await publicHolidays(ctx, today))
+  const waiting = await ctx.tx
+    .selectFrom('tax.einvoice')
+    .select(['number', 'dueBy'])
+    .where('state', 'in', ['waiting', 'incomplete', 'rejected', 'failed'])
+    .where('dueBy', '<=', soon)
+    .orderBy('dueBy')
+    .orderBy('number')
+    .execute()
+  for (const [kind, list] of [
+    ['overdue', waiting.filter((r) => r.dueBy < today)],
+    ['due', waiting.filter((r) => r.dueBy >= today)],
+  ] as const) {
+    const first = list[0]
+    if (!first) continue
+    await ctx.notify({
+      kind: `tax.einvoice_${kind}`,
+      severity: kind === 'overdue' ? 'critical' : 'warning',
+      params: { number: first.number, count: list.length, date: first.dueBy },
+      link: '/money/e-invoicing',
+      permission: 'tax.manage_einvoicing',
+      branchId: null,
+      dedupeKey: `einvoice-${kind}:${today}`,
+    })
+  }
 }
 
 const recordOf = (row: {

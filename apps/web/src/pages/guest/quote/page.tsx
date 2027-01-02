@@ -35,6 +35,8 @@ function Quote({ quote, branchId, token }: { quote: ClientQuote; branchId: strin
   const errorText = useErrorText('segments')
   const [name, setName] = useState('')
   const accept = useAction(cateringPublicApi.accept, { refreshes: [cateringPublicApi.quote] })
+  const pay = useAction(cateringPublicApi.pay, { onDone: ({ payUrl }) => window.location.assign(payUrl) })
+  const due = quote.depositFils - quote.paidFils
   const submit = (e: FormEvent) => {
     e.preventDefault()
     accept.mutate({ params: { branchId, token }, body: { name } })
@@ -107,6 +109,25 @@ function Quote({ quote, branchId, token }: { quote: ClientQuote; branchId: strin
         <p role="status" className="rounded-card bg-brand-soft p-3 text-lg">
           {t(`client.state.${quote.state}`)}
         </p>
+      )}
+      {quote.paidFils > 0 && (
+        <p data-testid="quote-paid">{t('client.paid', { amount: format.money(quote.paidFils) })}</p>
+      )}
+      {quote.canPay && due > 0 && (
+        <>
+          {pay.error && (
+            <p role="alert" className="text-danger">
+              {errorText(pay.error)}
+            </p>
+          )}
+          <Button
+            size="lg"
+            busy={pay.isPending}
+            onClick={() => pay.mutate({ params: { branchId, token }, body: { language: lang } })}
+          >
+            {t('client.pay', { amount: format.money(due) })}
+          </Button>
+        </>
       )}
     </div>
   )

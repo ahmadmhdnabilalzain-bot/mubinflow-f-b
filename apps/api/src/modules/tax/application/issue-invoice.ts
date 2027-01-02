@@ -5,8 +5,10 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { entityAt, getBranch, getCompany, listLegalEntities } from '../../identity/index.ts'
+import { withoutVat } from '../domain/staff-meal.ts'
 import { taxDocument } from '../domain/totals.ts'
 import { loadInvoice, type Seller } from '../infrastructure/rows.ts'
+import { taxChoices } from './choices.ts'
 import { nextDocumentNumber } from './number-series.ts'
 import { stored } from './scope.ts'
 
@@ -20,17 +22,29 @@ export async function issueInvoice(
   /** The credited invoice of the same sale that this one takes the place of. */
   replacesInvoiceId?: string,
 ): Promise<InvoiceDocument> {
-  if (!replacesInvoiceId) return writeInvoice(ctx, input, null)
+  if (!replacesInvoiceId) return writeInvoice(ctx, await asChosen(ctx, input), null)
   const { supplyDate, seller } = await loadInvoice(ctx, replacesInvoiceId)
   const entityId = (seller as Seller).entityId ?? null
   return writeInvoice(ctx, input, { invoiceId: replacesInvoiceId, supplyDate, entityId })
 }
+
+/** A bill paid wholly as a staff meal carries no VAT where the business chose so. */
+async function asChosen(ctx: Ctx, input: SaleInput): Promise<SaleInput> {
+  const sale = Sale.parse(input)
+  const staffMeal = sale.payments.length > 0 && sale.payments.every((p) => p.method === 'staff_meal')
+  return staffMeal && (await taxChoices(ctx)).staffMealVat === 'none' ? withoutVat(sale) : sale
+}
+
+/** The tax invoice for money taken in advance. The caller credits it again when the money is used. */
+export const issueAdvanceInvoice = (ctx: Ctx, input: SaleInput): Promise<InvoiceDocument> =>
+  writeInvoice(ctx, input, null, true)
 
 /** replaces: the invoice this one corrects, which has just been credited in full. */
 export async function writeInvoice(
   ctx: Ctx,
   input: SaleInput,
   replaces: { invoiceId: string; supplyDate: string; entityId: string | null } | null,
+  advance = false,
 ): Promise<InvoiceDocument> {
   const sale = Sale.parse(input)
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
@@ -61,6 +75,7 @@ export async function writeInvoice(
     lines,
     totals,
     replacesInvoiceId: replaces?.invoiceId ?? null,
+    ...(advance ? { advance: true } : {}),
   }
   const seller: Seller = {
     name: company.name,

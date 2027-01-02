@@ -33,6 +33,25 @@ export const purchasingEvents = {
       }),
     ),
   }),
+  /** What was refused at the door, or accepted although something was wrong. Food safety keeps it. */
+  'purchasing.goods_deviation': z.object({
+    receiptId: Id,
+    supplierId: Id,
+    supplierName: z.string(),
+    receivedOn: IsoDate,
+    lines: z.array(
+      z.object({
+        /** The line's place on the delivery, as in goods_received. */
+        lineNo: z.int(),
+        ingredientName: z.string(),
+        problem: z.enum(['refused', 'too_warm', 'too_cold', 'expired', 'supplier_licence']),
+        temperatureTenthC: z.int().nullable(),
+        /** Why it was refused, or why it was taken anyway. */
+        note: z.string().nullable(),
+        batchCode: z.string().nullable(),
+      }),
+    ),
+  }),
   /** Goods on consignment that went back unused. No money changes hands. */
   'purchasing.consignment_returned': z.object({
     returnId: Id,

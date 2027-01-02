@@ -1,9 +1,11 @@
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { onDoNotCall } from '../../../platform/do-not-call.ts'
 import { sendPush } from '../../../platform/notices/send.ts'
 import { getCompany } from '../../identity/index.ts'
 import { dueMessages, marketingSettings, markMessage } from './campaigns.ts'
 import { recordConsent } from './consent.ts'
+import { phonesOf } from './profiles.ts'
 
 export interface PushAddress {
   endpoint: string
@@ -106,6 +108,11 @@ export async function sendAppOffers(ctx: Ctx): Promise<void> {
   if (due.length === 0) return
   const company = (await getCompany(ctx)).name
   for (const message of due) {
+    const numbers = (await phonesOf(ctx, [message.guestId])).get(message.guestId) ?? []
+    if (await onDoNotCall(ctx, numbers)) {
+      await markMessage(ctx, message.messageId, 'failed')
+      continue
+    }
     const phones = await ctx.tx
       .selectFrom('guests.appSubscription')
       .select(['id', 'pushSealed'])

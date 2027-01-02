@@ -65,7 +65,13 @@ function server(kind: 'cloud' | 'venue') {
       return running?.pid as number
     },
     async start() {
-      running = spawn('node', ['apps/api/src/main.ts'], { env, stdio: ['ignore', 'inherit', 'inherit'] })
+      // With MF_TRACE set to a file, the venue's server writes where the time of its busy requests goes.
+      const trace =
+        env.MF_NODE_KIND === 'venue' && process.env.MF_TRACE ? ['--import', './scripts/load/trace.ts'] : []
+      running = spawn('node', [...trace, 'apps/api/src/main.ts'], {
+        env,
+        stdio: ['ignore', 'inherit', 'inherit'],
+      })
       await until(`the ${kind} server to start`, () =>
         fetch(`${env.MF_PUBLIC_URL}/api/health`).then(
           (r) => r.ok,

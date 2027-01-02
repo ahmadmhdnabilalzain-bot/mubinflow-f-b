@@ -514,6 +514,8 @@ export const TicketLine = z.object({
   leaveOut: z.array(z.string()),
   allergyConflicts: z.array(Allergen),
   allergyConfirmedBy: z.string().nullable(),
+  /** Said on the ticket: pork keeps its own board and pan, alcohol its own age. */
+  holds: z.array(z.enum(['pork', 'alcohol'])).default([]),
   ready: z.boolean(),
   cancelled: z.boolean(),
   /** Minutes after the ticket is started at which to start this dish. Only when dishes are timed together. */
@@ -1309,3 +1311,4 @@ export const orderingApi = {
     response: OrderHistoryDetail,
   }),
 }
+export * from './surplus.ts'

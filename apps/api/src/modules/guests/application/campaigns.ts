@@ -3,6 +3,7 @@ import { type SqlBool, sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashToken } from '../../../platform/crypto.ts'
 import { json } from '../../../platform/db.ts'
+import { onDoNotCall } from '../../../platform/do-not-call.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { getCompany } from '../../identity/index.ts'
@@ -357,10 +358,16 @@ export async function campaignAudience(ctx: Ctx, id: string) {
           .where('campaignId', '=', id)
           .where('status', 'not in', ['cancelled', 'held'])
           .execute()
+  // A number on the do-not-call list is not handed out to be written to by another tool either.
+  const byPhone = campaign.channel === 'whatsapp' || campaign.channel === 'sms'
+  const allowed: typeof rows = []
+  for (const row of rows) {
+    if (!byPhone || !(await onDoNotCall(ctx, [row.address]))) allowed.push(row)
+  }
   await ctx.audit('guests.audience_exported', {
     entity: 'campaign',
     entityId: id,
-    details: { count: rows.length },
+    details: { count: allowed.length },
   })
-  return rows.map((r) => ({ address: r.address, language: r.language as 'en' | 'ar', body: r.body }))
+  return allowed.map((r) => ({ address: r.address, language: r.language as 'en' | 'ar', body: r.body }))
 }

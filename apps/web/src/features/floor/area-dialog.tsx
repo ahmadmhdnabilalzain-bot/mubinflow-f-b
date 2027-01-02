@@ -3,7 +3,15 @@ import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
-import { Button, CheckboxField, ConfirmDialog, Dialog, TextField, useErrorText } from '@/shared/ui'
+import {
+  Button,
+  CheckboxField,
+  ConfirmDialog,
+  Dialog,
+  SelectField,
+  TextField,
+  useErrorText,
+} from '@/shared/ui'
 
 export function AreaDialog({
   area,
@@ -24,6 +32,9 @@ export function AreaDialog({
     outdoor: area?.outdoor ?? false,
     licensed: area?.licensed ?? false,
     smoking: area?.smoking ?? false,
+    sunFrom: area?.sunFrom ?? '',
+    sunTo: area?.sunTo ?? '',
+    noise: area?.noise ?? '',
   })
   const [removing, setRemoving] = useState(false)
   const refreshes = [floorApi.getPlan, floorApi.listTables]
@@ -37,7 +48,14 @@ export function AreaDialog({
   const remove = useAction(floorApi.removeArea, { refreshes, onDone: onClose })
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const body = AreaInput.safeParse(form)
+    // The sun is asked of outdoor areas only.
+    const hour = (value: string) => (form.outdoor && value ? value : null)
+    const body = AreaInput.safeParse({
+      ...form,
+      sunFrom: hour(form.sunFrom),
+      sunTo: hour(form.sunTo),
+      noise: form.noise || null,
+    })
     if (body.success) save.mutate({ params: { id }, body: body.data })
   }
   return (
@@ -87,6 +105,35 @@ export function AreaDialog({
             label={t('area.smoking')}
             checked={form.smoking}
             onChange={(smoking) => setForm({ ...form, smoking })}
+          />
+          {form.outdoor && (
+            <fieldset className="grid grid-cols-2 gap-3">
+              <legend className="mb-1 font-medium">{t('area.sun')}</legend>
+              <TextField
+                label={t('area.sun_from')}
+                type="time"
+                value={form.sunFrom}
+                onChange={(e) => setForm({ ...form, sunFrom: e.target.value })}
+              />
+              <TextField
+                label={t('area.sun_to')}
+                type="time"
+                value={form.sunTo}
+                onChange={(e) => setForm({ ...form, sunTo: e.target.value })}
+              />
+            </fieldset>
+          )}
+          <SelectField
+            label={t('area.noise')}
+            value={form.noise}
+            onChange={(e) => setForm({ ...form, noise: e.target.value as typeof form.noise })}
+            options={[
+              { value: '', label: t('area.noise_unsaid') },
+              ...(['quiet', 'lively', 'loud'] as const).map((value) => ({
+                value,
+                label: t(`area.noise.${value}`),
+              })),
+            ]}
           />
         </form>
       </Dialog>

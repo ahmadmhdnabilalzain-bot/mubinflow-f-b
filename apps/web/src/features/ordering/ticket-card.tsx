@@ -152,6 +152,11 @@ export function TicketCard({
                     {otherOptions(line.options)}
                   </span>
                 )}
+                {line.holds.length > 0 && (
+                  <span className="block text-lg font-bold uppercase">
+                    {line.holds.map((h) => t(`line.holds_${h}`)).join(' · ')}
+                  </span>
+                )}
                 {line.leaveOut.length > 0 && (
                   <span className="block text-lg font-semibold">
                     {t('line.leave_out', { what: line.leaveOut.map(words.tag).join(t('list_comma')) })}

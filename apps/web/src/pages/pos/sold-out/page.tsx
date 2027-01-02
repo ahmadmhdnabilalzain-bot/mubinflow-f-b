@@ -26,6 +26,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { MarketPrices } from './market.tsx'
 import { StockList, StockSettings, stockRefreshes, useStockReason } from './stock.tsx'
 
 interface Row {
@@ -66,6 +67,7 @@ export default function SoldOutPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </header>
+          {can('catalog.manage_prices') && <MarketPrices />}
           <QueryView query={board}>
             {(data) => {
               const items: Row[] = data.items.filter(matches).map((i) => ({

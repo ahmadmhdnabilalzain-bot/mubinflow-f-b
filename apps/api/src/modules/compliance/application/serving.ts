@@ -1,5 +1,6 @@
 import type { BodyOf, complianceApi } from '@mubinflow/contracts'
 import {
+  type Branch,
   type Channel,
   type IdCheck,
   type MayServe,
@@ -8,12 +9,26 @@ import {
   ServingSettings,
 } from '@mubinflow/contracts'
 import { businessDay, isOn, localDate } from '@mubinflow/core'
-import { SERVING } from '@mubinflow/uae-rules'
+import { type PorkStatus, porkStatus, ramadanAsks, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { currentBranch } from './shared.ts'
 
 const KEY = 'compliance.serving'
 const OFF_PREMISES: readonly Channel[] = ['takeaway', 'own_delivery', 'aggregator']
+
+type AlcoholAge = (ctx: Ctx, day: string) => Promise<number>
+let lowerAge: AlcoholAge | null = null
+
+/**
+ * Where an emirate may serve alcohol younger than the federal age, the module that asks the owner about it says here
+ * which age the owner confirmed. Without an answer it is the federal age.
+ */
+export function useAlcoholAge(age: AlcoholAge): void {
+  lowerAge = age
+}
+
+const alcoholAge = async (ctx: Ctx, day: string): Promise<number> =>
+  lowerAge ? lowerAge(ctx, day) : SERVING.alcohol.minAge
 
 const settingsOf = (ctx: Ctx) => ctx.setting(KEY, ServingSettings, ServingSettings.parse({}))
 
@@ -27,14 +42,25 @@ export async function mayServe(
 ): Promise<MayServe> {
   const { kind } = input
   const at = input.at ?? ctx.now
-  const minAge = SERVING[kind].minAge
   const no = (reason: ServeReason): MayServe => ({ allowed: false, reason, minAge })
   const branch = await currentBranch(ctx)
+  const minAge =
+    kind === 'alcohol' ? await alcoholAge(ctx, businessDay(at, branch.closingHour)) : SERVING.shisha.minAge
   if (branch.emirate === 'SHJ') return no('emirate_ban')
   if (!(kind === 'alcohol' ? branch.alcoholLicensed : branch.shishaLicensed)) return no('not_licensed')
   if (input.channel && OFF_PREMISES.includes(input.channel)) return no('not_in_delivery')
+  // Whether an order by phone or from the website may carry alcohol for collection is the owner's to say.
+  // Unanswered means no, for both questions.
+  const pickup = input.channel === 'phone' || input.channel === 'web'
+  if (kind === 'alcohol' && pickup && (await settingsOf(ctx)).alcoholPickup !== 'allow') {
+    return no('not_in_delivery')
+  }
+  const self = input.channel === 'table_qr' || input.channel === 'kiosk'
+  if (kind === 'alcohol' && self && (await settingsOf(ctx)).alcoholSelfOrder !== 'allow') {
+    return no('not_self_order')
+  }
 
-  // A licence on file that has run out stops sales. None on file yet does not: the branch record says it is licensed.
+  // Alcohol is sold only with the licence on file and in date. A shisha permit that has run out stops sales too.
   const record = await ctx.tx
     .selectFrom('compliance.item as i')
     .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
@@ -45,6 +71,7 @@ export async function mayServe(
     .orderBy('r.recordedAt', 'desc')
     .orderBy('r.id', 'desc')
     .executeTakeFirst()
+  if (kind === 'alcohol' && !record) return no('licence_missing')
   if (record?.expiresOn && record.expiresOn < localDate(at)) return no('licence_expired')
 
   const settings = await settingsOf(ctx)
@@ -124,4 +151,57 @@ export async function addIdCheck(ctx: Ctx, body: BodyOf<typeof complianceApi.add
     .execute()
   await ctx.live('compliance')
   return { ok: true as const }
+}
+
+/** Whether this branch may sell pork, by the rule and the permit on file. */
+export async function porkStatusOf(ctx: Ctx, branch: Branch): Promise<PorkStatus> {
+  const record = await ctx.tx
+    .selectFrom('compliance.item as i')
+    .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
+    .select('r.expiresOn')
+    .where('i.branchId', '=', branch.id)
+    .where('i.ruleKey', '=', 'pork_permit_dxb')
+    .orderBy('r.recordedAt', 'desc')
+    .orderBy('r.id', 'desc')
+    .executeTakeFirst()
+  return porkStatus(branch, !!record && (!record.expiresOn || record.expiresOn >= localDate(ctx.now)))
+}
+
+export const porkStatusHere = async (ctx: Ctx) => porkStatusOf(ctx, await currentBranch(ctx))
+
+/** Eaten elsewhere: collected, delivered or ordered on the online shop. Allowed by day with the permit. */
+const OFF_BY_DAY: readonly Channel[] = ['takeaway', 'own_delivery', 'aggregator', 'phone', 'web']
+
+/** The venue's confirmed Ramadan, when this moment falls inside it. */
+export async function ramadanAt(ctx: Ctx, at: Date) {
+  const { ramadan } = await settingsOf(ctx)
+  const day = localDate(at)
+  return ramadan && day >= ramadan.from && day <= ramadan.to ? ramadan : null
+}
+
+/**
+ * Sharjah in Ramadan: no dine-in by day, and takeaway or delivery only with the daytime permit. Null: nothing
+ * stops it.
+ */
+export async function ramadanStop(
+  ctx: Ctx,
+  input: { channel: Channel; at: Date },
+): Promise<'ramadan_dine_in' | 'ramadan_permit' | null> {
+  const branch = await currentBranch(ctx)
+  if (!ramadanAsks(branch.emirate).includes('no_daytime_dine_in')) return null
+  const ramadan = await ramadanAt(ctx, input.at)
+  const { dineInClosedFrom: from, dineInClosedTo: to } = ramadan ?? {}
+  if (!from || !to || !isOn({ from, to }, input.at)) return null
+  if (!OFF_BY_DAY.includes(input.channel)) return 'ramadan_dine_in'
+  const permit = await ctx.tx
+    .selectFrom('compliance.item as i')
+    .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
+    .select('r.expiresOn')
+    .where('i.branchId', '=', branch.id)
+    .where('i.ruleKey', '=', 'ramadan_daytime_shj')
+    .orderBy('r.recordedAt', 'desc')
+    .orderBy('r.id', 'desc')
+    .executeTakeFirst()
+  const valid = permit && (!permit.expiresOn || permit.expiresOn >= localDate(input.at))
+  return valid ? null : 'ramadan_permit'
 }

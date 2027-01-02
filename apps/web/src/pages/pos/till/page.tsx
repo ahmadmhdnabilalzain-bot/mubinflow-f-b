@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
+import { PendingTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { call, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -58,6 +59,7 @@ export default function TillPage() {
     <div className="flex h-full flex-col">
       <TillHeader title={t('nav.till')} />
       <ScreenBody className="p-3 sm:p-4">
+        <PendingTerminalTasks />
         <div className="mx-auto grid max-w-5xl gap-4">
           {till.data && (
             <div
