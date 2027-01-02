@@ -226,7 +226,8 @@ export const GuestCharges = z.object({
   serviceChargeBp: z.int(),
   municipalityFeeBp: z.int(),
   vatBp: z.int(),
-  priceBasis: z.string(),
+  /** all_inclusive and vat_inclusive prices already hold the VAT; exclusive ones do not. */
+  priceBasis: z.enum(['all_inclusive', 'vat_inclusive', 'exclusive']),
 })
 export type GuestCharges = z.infer<typeof GuestCharges>
 

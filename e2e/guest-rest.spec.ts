@@ -93,6 +93,8 @@ test('an online order paid first, then the receipt, the rating and the manager',
   await dish(guest, 'Latte').click()
   await dialog(guest).getByRole('button', { name: /^Add/ }).click()
   await guest.getByRole('button', { name: /^See your order/ }).click()
+  // Menu prices already hold the VAT, and the cart says so.
+  await expect(dialog(guest).getByText('Prices include 5% VAT')).toBeVisible()
   await dialog(guest).getByLabel('Your name').fill('Noor')
   await dialog(guest).getByLabel('Mobile number').fill('050 333 3333')
   await dialog(guest)

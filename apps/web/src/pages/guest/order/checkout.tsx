@@ -105,7 +105,7 @@ export function Cart({
     serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
     municipalityFeeBp > 0 && x.t('charge.municipality', { percent: municipalityFeeBp / 100 }),
     vatBp > 0 &&
-      x.t(priceBasis === 'inclusive' ? 'charge.vat_included' : 'charge.vat_added', { percent: vatBp / 100 }),
+      x.t(priceBasis === 'exclusive' ? 'charge.vat_added' : 'charge.vat_included', { percent: vatBp / 100 }),
   ].filter(Boolean)
 
   const send = async (confirmAllergy = false) => {
