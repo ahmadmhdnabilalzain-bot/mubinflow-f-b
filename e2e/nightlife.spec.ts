@@ -103,7 +103,9 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await expectGoodPage(page)
 
   await page.goto('/pos/vip')
-  const t1 = page.locator('[data-table="T1"]')
+  const t1 = page.locator('[data-vip="T1"]')
+  // The tables stand where they are in the room.
+  await page.locator('[data-table="T1"]').click()
   await t1.getByRole('button', { name: 'Keep this table' }).click()
   await page.getByRole('dialog').getByLabel('Name').fill('Khalid')
   await page.getByRole('dialog').getByRole('button', { name: 'Keep this table' }).click()
@@ -112,6 +114,8 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await expect(page.getByRole('meter')).toBeVisible()
   await expect(page.getByText(/AED\s1,000\.00\sto\sgo/)).toBeVisible()
   await page.goto('/pos/vip')
+  await expect(page.locator('[data-table="T1"]')).toContainText(/Khalid/)
+  await page.locator('[data-table="T1"]').click()
   await expect(t1).toContainText(/AED\s1,000\.00\sto\sgo/)
   await expectGoodPage(page)
   await t1.getByRole('button', { name: 'Charge the shortfall' }).click()

@@ -386,5 +386,9 @@
   "packages.less": "{name}: إنقاص واحد",
   "packages.keep": "احفظ الباقي من {name}",
   "packages.kept": "حُفظت الزجاجة",
-  "errors.not_a_package": "ليست هذه من باقات الزجاجات"
+  "errors.not_a_package": "ليست هذه من باقات الزجاجات",
+  "vip.plan": "مخطط الصالة",
+  "vip.list": "القائمة",
+  "vip.choose": "المس طاولة لعرضها",
+  "vip.booked": "محجوزة"
 }

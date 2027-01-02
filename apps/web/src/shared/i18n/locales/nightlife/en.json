@@ -386,5 +386,9 @@
   "packages.less": "One less {name}",
   "packages.keep": "Keep the rest of {name}",
   "packages.kept": "Bottle kept",
-  "errors.not_a_package": "This is not one of your bottle packages"
+  "errors.not_a_package": "This is not one of your bottle packages",
+  "vip.plan": "Floor plan",
+  "vip.list": "List",
+  "vip.choose": "Touch a table to see it",
+  "vip.booked": "Booked"
 }
