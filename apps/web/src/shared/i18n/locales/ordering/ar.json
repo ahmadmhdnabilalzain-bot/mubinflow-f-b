@@ -992,5 +992,7 @@
   "errors.surplus_unpaid": "ادفع ثمن ما اخترته أولًا.",
   "audit.surplus_offered": "عرض طبقًا من الفائض",
   "audit.surplus_closed": "سحب عرض فائض",
-  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه"
+  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه",
+  "errors.already_came_back": "سُجّل هذا لهذا الطبق قبل لحظات",
+  "errors.note_needed": "اكتبوا شيئاً أولاً"
 }

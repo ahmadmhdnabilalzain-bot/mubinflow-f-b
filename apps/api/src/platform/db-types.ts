@@ -5925,6 +5925,25 @@ export interface PlatformSetting {
   rowNode: string | null
 }
 
+export interface PlatformSettingChange {
+  id: string
+  companyId: string
+  branchId: string | null
+  key: string
+  before: NullableJson
+  after: Json
+  permission: string
+  byUserId: string | null
+  byName: string
+  at: string
+  takenBackBy: string | null
+  takenBackAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformSyncConflict {
   id: Generated<string>
   companyId: string
@@ -8373,6 +8392,7 @@ export interface DB {
   'platform.serverKey': PlatformServerKey
   'platform.session': PlatformSession
   'platform.setting': PlatformSetting
+  'platform.settingChange': PlatformSettingChange
   'platform.syncConflict': PlatformSyncConflict
   'platform.syncPeer': PlatformSyncPeer
   'platform.syncReference': PlatformSyncReference
