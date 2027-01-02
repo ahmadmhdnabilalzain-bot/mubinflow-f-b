@@ -6,6 +6,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addLines, openOrder, orderView, removeLine, repeatAndSend, setTables } from '../../ordering/index.ts'
 import { cardResult, chargeToAccount, receiveOnAccount, startCard } from '../../payments/index.ts'
 import { cardHold } from '../infrastructure/card-hold.ts'
+import { chargeIfShort } from './minimum.ts'
 import { readSettings, tradingDay } from './shared.ts'
 import { carryDoorId } from './wristband.ts'
 
@@ -209,6 +210,7 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
   for (const line of (await orderView(ctx, tab.orderId)).lines) {
     if (line.state === 'draft' || line.state === 'pending') await removeLine(ctx, line.id)
   }
+  await chargeIfShort(ctx, tab.orderId)
   const view = await orderView(ctx, tab.orderId)
   const checks = view.checks.filter((c) => c.status === 'open' && c.openFils > 0)
   if (checks.length === 0) throw conflict('nothing_to_pay', 'There is nothing to pay on this bill')

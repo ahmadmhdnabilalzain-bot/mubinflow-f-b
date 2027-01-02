@@ -5,6 +5,7 @@ import * as cloak from '../application/cloakroom.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
+import * as minimum from '../application/minimum.ts'
 import { sellPackage } from '../application/packages.ts'
 import { debtorTold, reliefList } from '../application/relief.ts'
 import { nightReport } from '../application/report.ts'
@@ -58,7 +59,9 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.bookTable, async (ctx, { body }) => ({ id: await vip.bookTable(ctx, body) }))
   implement(api.seatBooking, async (ctx, { params }) => ({ orderId: await vip.seatBooking(ctx, params.id) }))
   implement(api.cancelBooking, (ctx, { params }) => done(vip.cancelBooking(ctx, params.id)))
-  implement(api.shortfall, (ctx, { params, body }) => vip.shortfall(ctx, params.id, body.action))
+  implement(api.shortfall, (ctx, { params, body }) => vip.shortfall(ctx, params.id, body.action, body.reason))
+  implement(api.tillMinimum, (ctx, { params }) => minimum.tillMinimum(ctx, params.id))
+  implement(api.tillShortfall, (ctx, { params, body }) => minimum.tillShortfall(ctx, params.id, body))
   implement(api.spendMeter, (ctx, { params }) => vip.spendMeter(ctx, params.id))
 
   implement(api.tabs, (ctx) => tabs.listTabs(ctx))

@@ -266,6 +266,17 @@ export type VipBoard = z.infer<typeof VipBoard>
 /** What the order screen shows for a table with a minimum spend. Nothing when there is none. */
 export const SpendMeter = z.object({ minSpendFils: Money, spentFils: Money, remainingFils: Money }).nullable()
 
+/** The same at the till. mustSettle: no money is taken until it is charged or a manager lets it go. */
+export const TillMinimum = z
+  .object({ minSpendFils: Money, spentFils: Money, remainingFils: Money, mustSettle: z.boolean() })
+  .nullable()
+export type TillMinimum = z.infer<typeof TillMinimum>
+const Settle = z.object({
+  action: z.enum(['charge', 'waive']),
+  /** Why the minimum is let go. Needed to let it go. */
+  reason: z.string().trim().min(1).max(200).optional(),
+})
+
 export const TabInput = z
   .object({
     name: OptionalText,
@@ -716,7 +727,28 @@ export const nightlifeApi = {
     ...floor,
     approval: true,
     params: IdParams,
-    body: z.object({ action: z.enum(['charge', 'waive']) }),
+    body: Settle,
+    response: z.object({ remainingFils: Money }),
+  }),
+  // Under /payments: a booking can agree to a minimum where the nightlife add-on is not bought.
+  tillMinimum: endpoint({
+    method: 'GET',
+    path: '/payments/orders/:id/minimum',
+    summary: 'Whether a bill is short of its minimum spend',
+    access: 'payments.take',
+    ...branch,
+    params: IdParams,
+    response: TillMinimum,
+  }),
+  tillShortfall: endpoint({
+    method: 'POST',
+    path: '/payments/orders/:id/shortfall',
+    summary: 'Charge what is missing to the minimum at the till, or let it go with a manager',
+    access: 'payments.take',
+    ...branch,
+    approval: true,
+    params: IdParams,
+    body: Settle,
     response: z.object({ remainingFils: Money }),
   }),
   spendMeter: endpoint({

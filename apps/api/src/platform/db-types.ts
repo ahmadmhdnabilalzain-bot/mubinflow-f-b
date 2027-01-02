@@ -3108,7 +3108,7 @@ export interface NightlifeComp {
   companyId: string
   branchId: string
   businessDate: string
-  kind: 'comp' | 'token'
+  kind: 'comp' | 'token' | 'discount'
   orderId: string | null
   lineId: string | null
   valueFils: Generated<number>
@@ -3122,6 +3122,7 @@ export interface NightlifeComp {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sourceId: string | null
 }
 
 export interface NightlifeCreditUse {
