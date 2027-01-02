@@ -1,4 +1,5 @@
 import { type Allergen, type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
+import { useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
@@ -64,6 +65,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
   const wallet = useApi(reservationsApi.myWallet, { params: { token }, enabled: booking.status === 'booked' })
   const refreshes = [reservationsApi.myBooking, reservationsApi.onlineTimes, reservationsApi.myWallet]
   const cancel = useAction(reservationsApi.myCancel, { refreshes, onDone: () => setAsking(false) })
+  const queries = useQueryClient()
   const v = venue.data
   return (
     <div className="grid gap-4">
@@ -196,7 +198,20 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         <ConfirmDialog
           open={asking}
           onClose={() => setAsking(false)}
-          onConfirm={() => cancel.mutate({ params: { token } })}
+          onConfirm={() =>
+            cancel.mutate(
+              {
+                params: { token },
+                body: {
+                  keptFils: booking.cancelKeptFils,
+                  backFils: booking.cancelBackFils,
+                  aheadBackFils: booking.aheadBackFils,
+                },
+              },
+              // Refused because the figures moved: read them again, the dialog stays open with the new ones.
+              { onError: () => void queries.invalidateQueries() },
+            )
+          }
           title={t('guest.cancel_title')}
           body={`${
             booking.aheadFils > 0
@@ -217,7 +232,13 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           }`}
           action={t('guest.cancel')}
           busy={cancel.isPending}
-        />
+        >
+          {cancel.error && (
+            <p role="alert" className="text-danger">
+              {errorText(cancel.error)}
+            </p>
+          )}
+        </ConfirmDialog>
       </BrandArea>
     </div>
   )

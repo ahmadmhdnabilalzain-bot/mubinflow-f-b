@@ -1003,6 +1003,8 @@ export const reservationsApi = {
     access: 'public',
     limit: WRITE,
     params: TokenParams,
+    /** What the guest was shown before saying yes. Nothing is cancelled if it is no longer so. */
+    body: z.object({ keptFils: z.int(), backFils: z.int(), aheadBackFils: z.int() }).partial().nullish(),
     response: GuestBooking,
   }),
 }

@@ -272,4 +272,22 @@ describe('bringing back, cancelling and no-shows are as they were promised', () 
     await act(v, 'no_show')
     expect(await v.mine(token)).toMatchObject({ status: 'no_show' })
   })
+
+  it('refuses a cancellation that would keep more than the guest was shown', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    const shown = await v.mine(token)
+    expect(shown).toMatchObject({ cancelKeptFils: 0, cancelBackFils: 10_000 })
+    // The dialog stood open past the last free moment.
+    t.clock.set('2027-01-02T16:01:00Z')
+    const promised = { keptFils: 0, backFils: 10_000, aheadBackFils: 0 }
+    await expect(v.guest.call(api.myCancel, { params: { token }, body: promised })).rejects.toMatchObject({
+      code: 'cancel_changed',
+    })
+    expect(await v.mine(token)).toMatchObject({ status: 'booked', cancelKeptFils: 8_000 })
+    const now = { keptFils: 8_000, backFils: 2_000, aheadBackFils: 0 }
+    await v.guest.call(api.myCancel, { params: { token }, body: now })
+    expect(await v.mine(token)).toMatchObject({ status: 'cancelled' })
+  })
 })
