@@ -243,7 +243,7 @@ export async function sendMenu(ctx: Ctx, appId: string): Promise<void> {
       nameAr: i.nameAr,
       section: i.section,
       priceFils: i.priceFils,
-      picture: i.pictureFileId ? `${site}/api/files/${i.pictureFileId}` : null,
+      picture: i.pictureFileId ? `${site}/api/files/${i.pictureFileId}?w=1280&crop=app` : null,
       allergens: i.allergens,
       soldOut: i.soldOut,
       options: i.options.map((o) => ({

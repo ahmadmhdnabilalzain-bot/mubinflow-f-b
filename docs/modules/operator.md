@@ -67,3 +67,8 @@ Changes apply when a business day starts, never during service, and are announce
 ## Reminders
 
 Each morning the cloud notes what an owner should hear about (the account's own warnings: trial ending, invoice due, office work or new orders about to stop), a week ahead and again the day before. Each is noted once. It goes by email and by WhatsApp from the books of whoever sells to that customer, so the seller (or reseller) sets its books sign-in under "Our business", signs in there, and connects email (Purchasing) and WhatsApp (Inbox). Without either, that way is skipped and the banner in the product is what remains. WhatsApp uses the inbox's `staff_alert` text; a text of its own would read better and must be approved by Meta.
+
+## Promises and resellers
+
+- The seller (or a reseller, for its own customers) may state hours to answer something urgent and anything else; they show with the support contact. Empty means nothing is promised. A running target shows on `/status`, where announced work outside opening hours is counted apart and emergency work counts as down time.
+- A reseller's share is noted on each invoice it writes, so a new share never changes what is already owed. The seller invoices it from its own books when it chooses (Resellers, Account) and marks it paid; a credit given to a customer comes off the next invoice.

@@ -22,6 +22,7 @@ export function AreaDialog({
     name: area?.name ?? '',
     nameAr: area?.nameAr ?? '',
     outdoor: area?.outdoor ?? false,
+    licensed: area?.licensed ?? false,
     smoking: area?.smoking ?? false,
   })
   const [removing, setRemoving] = useState(false)
@@ -76,6 +77,11 @@ export function AreaDialog({
             label={t('area.outdoor')}
             checked={form.outdoor}
             onChange={(outdoor) => setForm({ ...form, outdoor })}
+          />
+          <CheckboxField
+            label={t('area.licensed')}
+            checked={form.licensed}
+            onChange={(licensed) => setForm({ ...form, licensed })}
           />
           <CheckboxField
             label={t('area.smoking')}

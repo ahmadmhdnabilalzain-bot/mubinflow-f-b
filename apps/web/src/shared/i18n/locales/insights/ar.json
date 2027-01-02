@@ -445,6 +445,10 @@
   "ask.all_branches": "كل الفروع",
   "ask.open": "فتح التقرير",
   "notice.discount_cluster": "منح {name} اليوم {count} خصومات.",
+  "notice.guest_cluster": "استلم {name} اليوم {count} فواتير للضيف نفسه.",
+  "alerts.guest_cluster": "ضيف واحد على فواتير كثيرة لموظف واحد",
+  "alerts.guest_cluster_hint": "عندما يستلم موظف واحد هذا العدد من الفواتير للضيف نفسه في يوم واحد.",
+  "alerts.guest_cluster_figure": "من الفاتورة رقم",
   "alerts.discount_cluster": "خصومات كثيرة من شخص واحد",
   "alerts.discount_cluster_hint": "عندما يمنح شخص واحد هذا العدد من الخصومات في يوم واحد.",
   "alerts.discount_cluster_figure": "من الخصم رقم"

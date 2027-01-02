@@ -372,6 +372,54 @@ export const PlannedChangeRow = z.object({
 })
 export type PlannedChangeRow = z.infer<typeof PlannedChangeRow>
 
+export const PromotionKind = z.enum(['buy_get', 'package', 'coupon'])
+export type PromotionKind = z.infer<typeof PromotionKind>
+
+const Count = z.int().min(1).max(100_000)
+const promotionShape = {
+  name: Name,
+  nameAr: OptionalName,
+  kind: PromotionKind,
+  /** What has to be on the order, and how many of it. Not used by a coupon. */
+  buyItemIds: z.array(Id).max(200),
+  buyQty: z.int().min(1).max(100),
+  /** What gets cheaper. Empty on a coupon means everything. */
+  getItemIds: z.array(Id).max(200),
+  getQty: z.int().min(1).max(100),
+  /** Basis points off what is got. 10000 is free. */
+  percentOff: z.int().min(0).max(10_000),
+  /** A coupon may take an amount off instead. */
+  amountOff: Price.nullable(),
+  code: z.string().trim().min(4).max(20).nullable(),
+  maxPerOrder: Count.nullable(),
+  maxPerDay: Count.nullable(),
+  maxTotal: Count.nullable(),
+  /** Another offer may come on top on the same dish. */
+  stackable: z.boolean(),
+  priority: z.int().min(0).max(100),
+  branchIds: z.array(Id).min(1).nullable(),
+  channels: z.array(Channel),
+  schedule: WeeklySchedule.nullable(),
+}
+export const PromotionInput = z
+  .object(promotionShape)
+  .refine((p) => p.kind === 'coupon' || (p.buyItemIds.length > 0 && p.getItemIds.length > 0), {
+    message: 'rule_covers_nothing',
+    path: ['buyItemIds'],
+  })
+  .refine((p) => p.kind !== 'coupon' || p.code !== null, { message: 'code_needed', path: ['code'] })
+export type PromotionInput = z.infer<typeof PromotionInput>
+
+export const PromotionRow = z.object({
+  ...promotionShape,
+  nameAr: z.string().nullable(),
+  id: Id,
+  status: z.enum(['active', 'archived']),
+  /** How often it has been given. */
+  used: z.int(),
+})
+export type PromotionRow = z.infer<typeof PromotionRow>
+
 export const AvailabilityState = z.object({
   status: z.enum(['available', 'counting', 'sold_out']),
   remaining: z.int().nullable(),

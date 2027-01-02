@@ -137,7 +137,8 @@ export function checkMenu(menu: MenuFacts, day: string): CheckProblem[] {
     }
     const pork = section.items.filter((i) => i.containsPork).length
     if (rules.has('pork_apart') && pork > 0 && pork < section.items.length) {
-      found.push(problem('section', section, 'pork_not_apart', 'warning'))
+      // Mixing them misleads a guest about what they may eat: a rule, not advice.
+      found.push(problem('section', section, 'pork_not_apart', 'error'))
     }
     if (rules.has('healthy_option') && !section.items.some((i) => i.diets.includes('healthy'))) {
       found.push(problem('section', section, 'no_healthy_option', 'warning'))

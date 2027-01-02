@@ -861,5 +861,11 @@
   "words.unread_after": "Not understood after {dish}: “{said}”",
   "words.consent_title": "Use the microphone?",
   "words.consent_body": "Your browser turns speech into text, and may send the sound to its maker’s service to do it. Only what you say after pressing Speak is heard.",
-  "words.consent_yes": "I agree"
+  "words.consent_yes": "I agree",
+  "errors.serve_outside_area": "{names}: the licence does not cover table {tables}",
+  "errors.offer_discount": "This comes from an offer. Give your own discount on the dish to replace it",
+  "errors.code_unknown": "No offer has this code",
+  "more.code": "Coupon code",
+  "more.code_apply": "Use this code",
+  "errors.offer_not_better": "Your order already has a better offer. Keep the code for next time."
 }

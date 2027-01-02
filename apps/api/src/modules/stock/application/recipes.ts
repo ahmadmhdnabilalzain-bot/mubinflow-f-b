@@ -17,6 +17,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { allIngredients, type Book, price, unitCosts, usableQuantities } from '../domain/recipes.ts'
 import { priceForTarget, withoutVat } from '../domain/stock.ts'
 import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY, standing } from './book.ts'
+import { assertUnlocked } from './recipe-book.ts'
 import { bookInUse, refreshAllSubstituteAllergens } from './substitutes.ts'
 
 type SoldItem = EventPayload<'ordering.lines_sent'>['lines'][number]
@@ -242,6 +243,7 @@ export async function saveRecipe(
   input: ReturnType<typeof RecipeInput.parse>,
 ): Promise<RecipeDetail> {
   await ctx.lock('stock.recipes')
+  if (kind === 'item') await assertUnlocked(ctx, id)
   const book = await loadBook(ctx)
   for (const line of input.lines) {
     if (!book.ingredients.has(line.ingredientId)) throw notFound('Ingredient')
@@ -353,4 +355,25 @@ export async function alertPriceRises(ctx: Ctx, before: readonly DishCost[], bil
       dedupeKey: `stock.dish_cost_up:${billId}:${dish.menuItemId}`,
     })
   }
+}
+
+/**
+ * Every ingredient each dish with a recipe can contain, prepared ones opened up and extras included. A recall
+ * uses it to leave out the dishes that cannot have had a batch. A dish that is not in the map has no recipe, so
+ * nothing can be said about it.
+ */
+export async function ingredientsOfDishes(ctx: Ctx): Promise<Map<string, ReadonlySet<string>>> {
+  const book = await loadBook(ctx)
+  const result = new Map<string, ReadonlySet<string>>()
+  for (const item of await itemIndex(ctx)) {
+    const base = book.recipe('item', item.id)
+    if (!base) continue
+    const found = allIngredients(book, base.lines)
+    for (const option of item.options) {
+      const extra = book.recipe('option', option.id)
+      if (extra) allIngredients(book, extra.lines, found)
+    }
+    result.set(item.id, found)
+  }
+  return result
 }

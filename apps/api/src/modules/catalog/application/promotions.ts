@@ -1,0 +1,257 @@
+import type {
+  Channel,
+  PromotionInput,
+  PromotionKind,
+  PromotionRow,
+  WeeklySchedule,
+} from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
+import { invalid, notFound } from '../../../platform/errors.ts'
+import { appliesHere } from '../domain/pricing.ts'
+import { applyPromotions, type Promotion } from '../domain/promotions.ts'
+import { assertBranches, blankToNull, lockMenus, menuChanged } from './shared.ts'
+
+const rows = (ctx: Ctx) => ctx.tx.selectFrom('catalog.promotion').selectAll()
+
+/** How often each offer has been given, in all and today, leaving out one order. */
+async function usage(ctx: Ctx, exceptOrderId?: string) {
+  let query = ctx.tx
+    .selectFrom('catalog.promotionUse')
+    .select((eb) => [
+      'promotionId',
+      eb.fn.sum<string>('times').as('total'),
+      eb.fn
+        .sum<string>(eb.case().when('usedOn', '=', localDate(ctx.now)).then(eb.ref('times')).else(0).end())
+        .as('today'),
+    ])
+    .groupBy('promotionId')
+  if (exceptOrderId) query = query.where('orderId', '!=', exceptOrderId)
+  return new Map(
+    (await query.execute()).map((u) => [u.promotionId, { total: Number(u.total), today: Number(u.today) }]),
+  )
+}
+
+export async function listPromotions(ctx: Ctx): Promise<PromotionRow[]> {
+  const used = await usage(ctx)
+  return (await rows(ctx).orderBy('status').orderBy('name').execute()).map((r) => ({
+    id: r.id,
+    name: r.name,
+    nameAr: r.nameAr,
+    kind: r.kind as PromotionKind,
+    buyItemIds: r.buyItemIds,
+    buyQty: r.buyQty,
+    getItemIds: r.getItemIds,
+    getQty: r.getQty,
+    percentOff: r.percentOff,
+    amountOff: r.amountOff,
+    code: r.code,
+    maxPerOrder: r.maxPerOrder,
+    maxPerDay: r.maxPerDay,
+    maxTotal: r.maxTotal,
+    stackable: r.stackable,
+    priority: r.priority,
+    branchIds: r.branchIds,
+    channels: r.channels as Channel[],
+    schedule: r.schedule as WeeklySchedule | null,
+    status: r.status,
+    used: used.get(r.id)?.total ?? 0,
+  }))
+}
+
+export async function savePromotion(ctx: Ctx, id: string, input: z.output<typeof PromotionInput>) {
+  await lockMenus(ctx)
+  if (input.branchIds) await assertBranches(ctx, input.branchIds)
+  const code = blankToNull(input.code)?.toUpperCase() ?? null
+  if (code) {
+    const taken = await ctx.tx
+      .selectFrom('catalog.promotion')
+      .select('id')
+      .where('code', '=', code)
+      .where('status', '=', 'active')
+      .where('id', '!=', id)
+      .executeTakeFirst()
+    if (taken) throw invalid('code_taken', 'Another offer already has this code')
+  }
+  const values = {
+    name: input.name,
+    nameAr: blankToNull(input.nameAr),
+    kind: input.kind,
+    buyItemIds: input.kind === 'coupon' ? [] : input.buyItemIds,
+    buyQty: input.buyQty,
+    getItemIds: input.getItemIds,
+    getQty: input.getQty,
+    percentOff: input.percentOff,
+    amountOff: input.kind === 'coupon' ? input.amountOff : null,
+    code,
+    maxPerOrder: input.maxPerOrder,
+    maxPerDay: input.maxPerDay,
+    maxTotal: input.maxTotal,
+    stackable: input.stackable,
+    priority: input.priority,
+    branchIds: input.branchIds,
+    channels: input.channels,
+    schedule: input.schedule ? json(input.schedule) : null,
+    status: 'active' as const,
+  }
+  await ctx.tx
+    .insertInto('catalog.promotion')
+    .values({ id, companyId: ctx.companyId, ...values })
+    .onConflict((c) => c.column('id').doUpdateSet(values))
+    .execute()
+  await ctx.audit('catalog.offer_saved', { entity: 'promotion', entityId: id, details: { name: input.name } })
+  await menuChanged(ctx, id)
+  return { ok: true as const }
+}
+
+export async function archivePromotion(ctx: Ctx, id: string) {
+  await lockMenus(ctx)
+  const row = await ctx.tx
+    .updateTable('catalog.promotion')
+    .set({ status: 'archived' })
+    .where('id', '=', id)
+    .returning('name')
+    .executeTakeFirst()
+  if (!row) throw notFound('Offer')
+  await ctx.audit('catalog.offer_ended', { entity: 'promotion', entityId: id, details: { name: row.name } })
+  await menuChanged(ctx, id)
+  return { ok: true as const }
+}
+
+/** The coupon somebody typed, if this branch has one by that code. Null: the code is not a coupon. */
+export async function couponByCode(ctx: Ctx, typed: string) {
+  const offer = await rows(ctx)
+    .where('code', '=', typed.trim().toUpperCase())
+    .where('status', '=', 'active')
+    .executeTakeFirst()
+  if (!offer || (offer.branchIds && !offer.branchIds.includes(ctx.branch))) return null
+  return { percentBp: offer.amountOff === null ? offer.percentOff : 0, amountFils: offer.amountOff }
+}
+
+/** Keeps a code typed on an order, if an offer here knows it. */
+export async function addOrderCode(ctx: Ctx, orderId: string, typed: string): Promise<void> {
+  const code = typed.trim().toUpperCase()
+  if (!(await couponByCode(ctx, code))) throw invalid('code_unknown', 'No offer has this code')
+  await ctx.tx
+    .insertInto('catalog.orderCode')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branch, orderId, code })
+    .onConflict((c) => c.columns(['branchId', 'orderId', 'code']).doNothing())
+    .execute()
+}
+
+export interface OfferLine {
+  id: string
+  menuItemId: string
+  qty: number
+  grossFils: number
+  /** When it was ordered: an offer counts for what was ordered while it was on. */
+  at: Date
+}
+
+export interface OfferDiscount {
+  lineId: string
+  amountFils: number
+  /** The offers behind it, for the bill. */
+  names: string[]
+  promotionIds: string[]
+}
+
+/** What the offers take off this order now, with the number of times each is given. */
+export async function offersFor(
+  ctx: Ctx,
+  order: { id: string; channel: Channel },
+  lines: readonly OfferLine[],
+): Promise<{ discounts: OfferDiscount[]; times: Map<string, number> }> {
+  const none = { discounts: [], times: new Map<string, number>() }
+  const active = await rows(ctx).where('status', '=', 'active').execute()
+  if (active.length === 0 || lines.length === 0) return none
+  // Caps are counted under one lock, so that two tills cannot both give the last one.
+  if (active.some((p) => p.maxPerDay !== null || p.maxTotal !== null))
+    await ctx.lock('catalog.promotion_caps')
+  const used = await usage(ctx, order.id)
+  const byId = new Map(active.map((p) => [p.id, p]))
+  const promotions: Promotion[] = active.map((p) => {
+    const before = used.get(p.id) ?? { total: 0, today: 0 }
+    const left = [
+      p.maxPerOrder,
+      p.maxPerDay === null ? null : p.maxPerDay - before.today,
+      p.maxTotal === null ? null : p.maxTotal - before.total,
+    ].filter((n): n is number => n !== null)
+    return {
+      ...p,
+      kind: p.kind as PromotionKind,
+      timesLeft: left.length ? Math.max(0, Math.min(...left)) : null,
+    }
+  })
+  const codes = await ctx.tx
+    .selectFrom('catalog.orderCode')
+    .select('code')
+    .where('orderId', '=', order.id)
+    .execute()
+  const given = applyPromotions(
+    lines.map((line) => ({
+      ...line,
+      onFor: (id) => {
+        const p = byId.get(id)
+        return Boolean(
+          p &&
+            appliesHere(
+              { branchIds: p.branchIds, channels: p.channels, schedule: p.schedule as WeeklySchedule | null },
+              { branchId: ctx.branch, channel: order.channel, at: line.at },
+            ),
+        )
+      },
+    })),
+    promotions,
+    codes.map((c) => c.code),
+  )
+  return {
+    discounts: [...given.lines].map(([lineId, x]) => ({
+      lineId,
+      amountFils: x.amountFils,
+      names: [...x.promotionIds].map((id) => byId.get(id)?.name ?? ''),
+      promotionIds: [...x.promotionIds],
+    })),
+    times: given.times,
+  }
+}
+
+/** The discounts of an order that offers made. */
+export async function offerDiscountIds(ctx: Ctx, orderId: string): Promise<Set<string>> {
+  const uses = await ctx.tx
+    .selectFrom('catalog.promotionUse')
+    .select('discountIds')
+    .where('orderId', '=', orderId)
+    .execute()
+  return new Set(uses.flatMap((u) => u.discountIds))
+}
+
+/** Writes down what was given on an order. Offers no longer on it count zero times. */
+export async function recordUses(
+  ctx: Ctx,
+  orderId: string,
+  uses: readonly { promotionId: string; times: number; discountIds: string[] }[],
+): Promise<void> {
+  await ctx.tx
+    .updateTable('catalog.promotionUse')
+    .set({ times: 0, discountIds: [] })
+    .where('orderId', '=', orderId)
+    .execute()
+  for (const use of uses) {
+    const values = { times: use.times, discountIds: use.discountIds, usedOn: localDate(ctx.now) }
+    await ctx.tx
+      .insertInto('catalog.promotionUse')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        orderId,
+        promotionId: use.promotionId,
+        ...values,
+      })
+      .onConflict((c) => c.columns(['branchId', 'orderId', 'promotionId']).doUpdateSet(values))
+      .execute()
+  }
+}

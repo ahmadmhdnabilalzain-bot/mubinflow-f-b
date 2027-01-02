@@ -1,0 +1,133 @@
+import { ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { roundToCoin } from '@mubinflow/core'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { books, counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
+
+let t: TestApp
+let company: TestCompany
+let menu: SeededMenu
+let manager: Awaited<ReturnType<TestApp['person']>>
+const TODAY = '2027-01-01'
+
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+beforeEach(async () => {
+  t.clock.set('2027-01-01T08:00:00Z')
+  company = await t.company()
+  menu = await seedMenu(t, company)
+  await giveTrn(company)
+  manager = await t.person(company, 'manager', { pin: '246810' })
+})
+
+const id = () => crypto.randomUUID()
+const openShift = () => manager.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 20_000 } })
+const sell = async () => {
+  const bill = await counterOrder(
+    manager,
+    [menu.items.margherita, menu.items.latte].map((menuItemId) => ({ menuItemId, qty: 1_000 })),
+  )
+  // Seven fils off, so that no line comes to a whole coin.
+  await manager.call(orderingApi.addDiscount, {
+    params: { id: bill.order.id },
+    body: { kind: 'amount', value: 7, reason: 'test' },
+  })
+  const due = (await manager.call(paymentsApi.check, { params: { id: bill.checkId } })).cashDueFils
+  const paid = await manager.call(paymentsApi.pay, {
+    params: { id: bill.checkId },
+    body: { paymentId: id(), method: 'cash', amountFils: due },
+  })
+  return { due, invoiceId: paid.invoiceId as string }
+}
+const closeShift = async (toSafeFils: number, countedFils: number, reason?: string) => {
+  const shift = (await manager.call(paymentsApi.till)).shift
+  const shiftId = shift?.id ?? ''
+  await manager.call(paymentsApi.countShift, {
+    params: { id: shiftId },
+    body: { notes: [{ fils: 1, count: countedFils }] },
+  })
+  await manager.call(paymentsApi.closeShift, { params: { id: shiftId }, body: { toSafeFils, reason } })
+  return shiftId
+}
+
+describe('a cash refund', () => {
+  it('is handed over in coins that exist, with the odd fils booked as rounding', async () => {
+    await openShift()
+    const { due, invoiceId } = await sell()
+    const { invoice } = await manager.call(paymentsApi.refundView, { params: { id: invoiceId } })
+    const lines = [{ lineId: invoice.lines[0]?.lineId as string }]
+    const preview = await manager.call(paymentsApi.refundPreview, {
+      params: { id: invoiceId },
+      body: { lines },
+    })
+    const { payable } = roundToCoin(preview.totalFils)
+    expect(payable).not.toBe(preview.totalFils)
+
+    const refundId = id()
+    const give = () =>
+      manager.call(paymentsApi.refund, {
+        params: { id: invoiceId },
+        body: { refundId, lines, reason: 'Wrong dish' },
+      })
+    expect(await give()).toMatchObject({ totalFils: payable, cashFils: payable })
+    // Asked again, the same answer.
+    expect(await give()).toMatchObject({ totalFils: payable, cashFils: payable })
+
+    await t.drainEvents()
+    const b = await books(company, TODAY)
+    expect(b['Cash in the tills']).toBe(20_000 + due - payable)
+    expect(Object.values(b).reduce((a, x) => a + x, 0)).toBe(0)
+
+    // An honest drawer is not a fil out.
+    const shiftId = await closeShift(0, 20_000 + due - payable)
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shiftId } })
+    expect(report.cash).toMatchObject({ refundsFils: payable, expectedFils: 20_000 + due - payable })
+    expect(report.differences).toEqual([])
+  })
+})
+
+describe('the report of a closed drawer', () => {
+  it('says what went to the safe at closing, what was out and why', async () => {
+    await openShift()
+    const { due } = await sell()
+    const shiftId = await closeShift(15_000, 20_000 + due - 500, 'Gave wrong change')
+    const expected = { droppedFils: 0, closingDropFils: 15_000, differenceFils: -500 }
+    const differences = [
+      { drawer: 'Till 1', name: expect.any(String), differenceFils: -500, reason: 'Gave wrong change' },
+    ]
+    const shift = await manager.call(paymentsApi.shiftReport, { params: { id: shiftId } })
+    expect(shift.cash).toMatchObject(expected)
+    expect(shift.differences).toEqual(differences)
+    const day = await manager.call(paymentsApi.dayReport, { params: { day: TODAY } })
+    expect(day.cash).toMatchObject(expected)
+    expect(day.differences).toEqual(differences)
+    // The float is named by its kind, in the reader's language. No English words are stored beside it.
+    expect(shift.movements.find((m) => m.kind === 'float')?.reason ?? '').toBe('')
+  })
+})
+
+describe('a pass that is sold', () => {
+  it('is called a pass in the list of payments and in the journal', async () => {
+    await openShift()
+    await manager.call(paymentsApi.sellValue, {
+      body: {
+        paymentId: id(),
+        kind: 'pass',
+        amountFils: 15_000,
+        uses: 10,
+        menuItemIds: [menu.items.latte],
+        method: 'cash',
+      },
+    })
+    const listed = await manager.call(paymentsApi.list, { query: { from: TODAY, to: TODAY } })
+    expect(listed.map((r) => r.purpose)).toEqual(['pass'])
+    await t.drainEvents()
+    const journal = await company.owner.call(ledgerApi.journal)
+    expect(journal.items.map((e) => e.memoKey)).toContain('payment_pass')
+    expect(journal.items.map((e) => e.memoKey)).not.toContain('payment_gift_card')
+  })
+})

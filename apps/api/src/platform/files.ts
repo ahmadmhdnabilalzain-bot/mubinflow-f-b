@@ -15,6 +15,13 @@ export const DOCUMENT_TYPES =
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 const WIDTHS = [160, 320, 640, 1280]
 
+/**
+ * The shape each place shows a picture in, width over height. The photo is cut around what draws the eye, not just in
+ * the middle. The delivery-app shape is a usual one: check it against each app's rules when its account is opened.
+ */
+export const CROPS = { square: 1, wide: 16 / 9, app: 4 / 3 } as const
+export type Crop = keyof typeof CROPS
+
 /** Keeps file contents on disk. The database keeps who owns them and where they come from. */
 export class FileStore {
   readonly #root: string
@@ -59,14 +66,27 @@ export class FileStore {
   }
 
   /** A smaller copy of a picture, made once and kept. */
-  async resized(id: string, wanted: number): Promise<Buffer> {
+  async resized(id: string, wanted: number, crop?: Crop): Promise<Buffer> {
     const width = WIDTHS.find((w) => w >= wanted) ?? 1280
-    const variant = `.${width}.webp`
+    const variant = crop ? `.${width}.${crop}.webp` : `.${width}.webp`
     try {
       return await this.read(id, variant)
     } catch {
-      const data = await sharp(await this.read(id))
-        .resize({ width, withoutEnlargement: true })
+      const original = sharp(await this.read(id))
+      let size: { width: number; height?: number } = { width }
+      if (crop) {
+        // A small picture is cut to shape at its own size, never blown up.
+        const { width: w = width, height: h = width } = await original.metadata()
+        const fits = Math.min(width, w, Math.floor(h * CROPS[crop]))
+        size = { width: fits, height: Math.round(fits / CROPS[crop]) }
+      }
+      const data = await original
+        .resize({
+          ...size,
+          ...(crop
+            ? { fit: 'cover' as const, position: sharp.strategy.attention }
+            : { withoutEnlargement: true }),
+        })
         .webp({ quality: 80 })
         .toBuffer()
       await this.write(id, data, variant)

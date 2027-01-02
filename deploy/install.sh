@@ -60,6 +60,13 @@ if [ ! -f .env ]; then
     # https. The app itself is then reached by this computer only.
     if [ -n "$https_name$cloud" ]; then listen=127.0.0.1:8080 profiles=https-venue; fi
   fi
+  # Is the disk under the database encrypted? yes, no, or nothing where that cannot be told.
+  disk=''
+  device=$(findmnt -no SOURCE --target /var/lib/docker 2>/dev/null | sed 's/\[.*//' || true)
+  if [ -b "$device" ] && chain=$(lsblk -nso TYPE "$device" 2>/dev/null); then
+    if printf '%s' "$chain" | grep -qw crypt; then disk=yes; else disk=no; fi
+  fi
+  [ "$disk" = yes ] || say 'Encrypt the disk of this computer (or the volume at your host): the database itself is not. docs/INSTALL.md says how.'
   (
     umask 077
     cat > .env.new <<SETTINGS
@@ -78,6 +85,7 @@ MF_LAN_ADDRESS=${ip:-}
 MF_HTTP_PORT=${port:-80}
 MF_PROXIES=${profiles:+1}
 MF_COPY_DIR=$copy
+MF_DISK_ENCRYPTED=$disk
 MF_UPDATE_IMAGE=$auto_update
 MF_IMAGE=${image:-mubinflow}
 MF_BACKUP_DIR=${backups:-./backups}
