@@ -88,7 +88,7 @@ export async function seedDemo(
     await openDeliveries(venue, today, now)
     await venue.settle()
     await writeUpTheWeek(venue, today)
-    // Delivered now: the next step turns the clock back, and what is newer than the clock waits for ever.
+    // Before the clock goes back to now: what it set off is due a minute later.
     await venue.settle()
     await holdTonight(venue, now)
     await venue.settle()
