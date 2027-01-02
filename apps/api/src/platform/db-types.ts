@@ -4825,6 +4825,18 @@ export interface PeoplePayrollLine {
   branchMinutes: NullableJson
 }
 
+export interface PeopleProcedure {
+  id: string
+  companyId: string
+  title: string
+  body: string
+  archived: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeoplePunch {
   id: string
   companyId: string
@@ -7578,6 +7590,7 @@ export interface DB {
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine
+  'people.procedure': PeopleProcedure
   'people.punch': PeoplePunch
   'people.sale': PeopleSale
   'people.shift': PeopleShift
