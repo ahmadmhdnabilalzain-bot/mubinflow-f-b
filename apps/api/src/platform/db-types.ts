@@ -4044,6 +4044,20 @@ export interface PaymentsChargeback {
   rowNode: string | null
 }
 
+export interface PaymentsDepositInvoice {
+  id: string
+  companyId: string
+  branchId: string
+  depositId: string
+  invoiceId: string
+  fils: number
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsDepositSlip {
   id: string
   companyId: string
@@ -6714,6 +6728,21 @@ export interface TaxFeeProfile {
   rowNode: string | null
 }
 
+export interface TaxFreeSupply {
+  id: string
+  companyId: string
+  legalEntityId: string | null
+  date: string
+  recipient: string | null
+  description: string
+  valueFils: number
+  addedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxIncomingEinvoice {
   id: string
   companyId: string
@@ -6790,6 +6819,7 @@ export interface TaxInvoice {
   rowNode: string | null
   replacesInvoiceId: string | null
   supplyDate: string | null
+  advance: Generated<boolean>
 }
 
 export interface TaxInvoiceLine {
@@ -7168,6 +7198,7 @@ export interface DB {
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositInvoice': PaymentsDepositInvoice
   'payments.depositSlip': PaymentsDepositSlip
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
@@ -7333,6 +7364,7 @@ export interface DB {
   'tax.creditNoteLine': TaxCreditNoteLine
   'tax.einvoice': TaxEinvoice
   'tax.feeProfile': TaxFeeProfile
+  'tax.freeSupply': TaxFreeSupply
   'tax.incomingEinvoice': TaxIncomingEinvoice
   'tax.intercompany': TaxIntercompany
   'tax.invoice': TaxInvoice

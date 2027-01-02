@@ -395,6 +395,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /library/prefill',
     'POST /library/photos/prepare', // makes a new picture beside the old one
     'POST /stock/costing/preview',
+    'POST /tax/cash-limit', // says whether a cash payment passes the legal limit
   ],
   'a printed code stands for the same product everywhere, and is learned while counting': [
     'PUT /stock/barcodes/:code',

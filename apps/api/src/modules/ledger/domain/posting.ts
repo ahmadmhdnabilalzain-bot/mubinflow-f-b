@@ -161,7 +161,13 @@ export function creditNoteDraft(note: CreditNoteDocument, brandOf: BrandOf): Dra
     date: note.businessDay,
     memoKey: 'credit_note',
     memo: { number: note.number, invoice: note.invoiceNumber },
-    lines: saleLines(note, -1, brandOf),
+    lines: [
+      ...saleLines(note, -1, brandOf),
+      // An advance invoice taken back: the money it had used up is a deposit again.
+      ...(note.advance
+        ? [debit('sales_clearing', note.totals.totalFils), credit('deposits', note.totals.totalFils)]
+        : []),
+    ],
   }
 }
 

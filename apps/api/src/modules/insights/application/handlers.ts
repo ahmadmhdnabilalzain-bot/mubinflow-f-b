@@ -7,12 +7,15 @@ import { recordAddedTips, recordCosts, recordCreditNote, recordInvoice, recordRe
 import { watchGuestCluster, watchMargins } from './signals.ts'
 
 export async function onInvoice(ctx: Ctx, invoice: EventPayload<'tax.invoice_issued'>) {
+  // Money taken in advance is no sale yet: the sale is counted when it is invoiced in full.
+  if (invoice.advance) return
   await watchMargins(ctx, await recordInvoice(ctx, invoice))
   await watchGuestCluster(ctx, invoice)
 }
 
-export const onCreditNote = (ctx: Ctx, note: EventPayload<'tax.credit_note_issued'>) =>
-  recordCreditNote(ctx, note, null)
+export const onCreditNote = async (ctx: Ctx, note: EventPayload<'tax.credit_note_issued'>) => {
+  if (!note.advance) await recordCreditNote(ctx, note, null)
+}
 
 export async function onSaleCost(ctx: Ctx, cost: EventPayload<'stock.sale_costed'>) {
   const costs = cost.lines.map((line) => ({

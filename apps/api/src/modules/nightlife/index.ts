@@ -1,8 +1,12 @@
+import { doorAge, type NightEmirate } from '@mubinflow/uae-rules'
 import { type AppModule, on } from '../../platform/module.ts'
+import { useAlcoholAge } from '../compliance/index.ts'
+import { getBranch } from '../identity/index.ts'
 import { onOrderChanged } from '../ordering/index.ts'
 import { guardReopen, referToDeposits } from '../payments/index.ts'
 import { followOrder } from './application/follow.ts'
 import { noteDocument, noteOrderOver } from './application/listeners.ts'
+import { readSettings } from './application/shared.ts'
 import { remindCoal } from './application/shisha.ts'
 import { assertNotWalkedOut } from './application/tabs.ts'
 import { bookingsOfOrder } from './application/vip.ts'
@@ -19,6 +23,12 @@ onOrderChanged('nightlife.follow_order', followOrder)
 referToDeposits('nightlife.bookings', bookingsOfOrder)
 // The debt of a walk-out follows the invoice it was written for.
 guardReopen('nightlife.walk_outs', assertNotWalkedOut)
+
+// The lower age an owner in Ras Al Khaimah confirmed for the door is the till's age too.
+useAlcoholAge(async (ctx, day) => {
+  const { emirate } = await getBranch(ctx, ctx.branch)
+  return doorAge(emirate as NightEmirate, day, (await readSettings(ctx)).rakAge18)
+})
 
 export const nightlifeModule: AppModule = {
   name: 'nightlife',

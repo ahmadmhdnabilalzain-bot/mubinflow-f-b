@@ -136,7 +136,6 @@
   "payment.receipt": "افتح الإيصال",
   "receipt.invoice": "فاتورة ضريبية",
   "receipt.receipt": "إيصال",
-  "receipt.trn": "الرقم الضريبي {trn}",
   "receipt.print": "اطبع أو احفظ",
   "known.open": "زرتنا من قبل؟ أضف حساسياتك وتفضيلاتك",
   "known.title": "بياناتك",
@@ -317,5 +316,14 @@
   "mark.pork": "لحم خنزير",
   "mark.alcohol": "كحول",
   "mark.non_halal": "غير حلال",
-  "daily_kcal": "الاحتياج اليومي من الطاقة: {adult} سعرة حرارية لمن عمره 13 سنة فأكثر، و{child} سعرة للأطفال من 4 إلى 12 سنة."
+  "daily_kcal": "الاحتياج اليومي من الطاقة: {adult} سعرة حرارية لمن عمره 13 سنة فأكثر، و{child} سعرة للأطفال من 4 إلى 12 سنة.",
+  "receipt.trn_label": "رقم التسجيل الضريبي",
+  "receipt.licence": "الرخصة التجارية",
+  "receipt.phone": "الهاتف",
+  "receipt.supply_date": "تاريخ التوريد",
+  "receipt.buyer": "العميل",
+  "receipt.address": "عنوان العميل",
+  "receipt.buyer_trn": "الرقم الضريبي للعميل",
+  "receipt.net": "الإجمالي قبل الضريبة",
+  "receipt.vat_at": "ضريبة القيمة المضافة {rate}٪"
 }

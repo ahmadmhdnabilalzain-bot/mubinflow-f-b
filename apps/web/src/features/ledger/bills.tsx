@@ -1,6 +1,7 @@
 import { ledgerApi, type OpenBill, type SupplierPayInput, type SupplierPayment } from '@mubinflow/contracts'
 import { AGE_GROUPS, addDays, ageGroup, type Fils } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
+import { CashLimitWarning } from '@/entities/cash-limit'
 import { useSupplierName } from '@/entities/supplier'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -248,6 +249,12 @@ function Pay({
             type="date"
             value={chequeDate}
             onChange={(e) => setChequeDate(e.target.value)}
+          />
+        )}
+        {method === 'cash' && (
+          <CashLimitWarning
+            date={date}
+            supplies={bills.map((b) => ({ billId: b.id, amountFils: amounts[b.id] ?? 0 }))}
           />
         )}
         <p className="text-sm text-ink-soft">{t('pay.records_only')}</p>

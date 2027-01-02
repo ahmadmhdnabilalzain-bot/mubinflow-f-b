@@ -16,6 +16,7 @@ import {
   PageHeader,
   PrintButton,
   QueryView,
+  SelectField,
   Table,
   TextArea,
   TextField,
@@ -178,6 +179,18 @@ function Settings({ settings }: { settings: ServingSettings }) {
               hint={t('serving.licensed_only_hint')}
               checked={values.alcoholLicensedAreasOnly}
               onChange={(on) => setValues({ ...values, alcoholLicensedAreasOnly: on })}
+            />
+            <SelectField
+              label={t('serving.pickup')}
+              hint={t('serving.pickup_hint')}
+              value={values.alcoholPickup}
+              onChange={(e) =>
+                setValues({ ...values, alcoholPickup: e.target.value as ServingSettings['alcoholPickup'] })
+              }
+              options={(['unasked', 'allow', 'block'] as const).map((v) => ({
+                value: v,
+                label: t(`serving.pickup_${v}`),
+              }))}
             />
             <fieldset className="grid gap-2">
               <legend className="mb-1 text-sm font-medium">{t('serving.dry_days')}</legend>

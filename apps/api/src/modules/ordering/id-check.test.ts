@@ -1,8 +1,15 @@
-import { catalogApi, complianceApi, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  complianceApi,
+  nightlifeApi,
+  type OrderLineRequest,
+  orderingApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { mayServe } from '../compliance/index.ts'
 import { placeGuestOrder } from './index.ts'
 
 let t: TestApp
@@ -121,5 +128,47 @@ describe('the age for alcohol (D4)', () => {
     )
     const taken = await rak.owner.call(orderingApi.order, { params: { id: view.orderId } })
     expect(taken.lines[0]?.minAge).toBe(21)
+  })
+})
+
+describe('Ras Al Khaimah, where the owner confirmed 18', () => {
+  it('asks the ID for 18 at the till as at the door, and lets the owner keep alcohol off pick-up orders', async () => {
+    const rak = await t.company({ alcoholLicensed: true, emirate: 'RAK' })
+    const theirs = await seedMenu(t, rak)
+    const drink = [line(theirs.items.mojito)]
+    const ask = async () => {
+      const order = await rak.owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+      const add = () =>
+        rak.owner.call(orderingApi.addLines, { params: { id: order.id }, body: { lines: drink, send: true } })
+      return { order, add }
+    }
+    const before = await ask()
+    await expect(before.add()).rejects.toMatchObject({ code: 'id_check', details: { minAge: 21 } })
+
+    await rak.owner.call(nightlifeApi.saveSettings, {
+      body: { ...(await rak.owner.call(nightlifeApi.settings)).settings, rakAge18: true },
+    })
+    const after = await ask()
+    await expect(after.add()).rejects.toMatchObject({ code: 'id_check', details: { minAge: 18 } })
+    const passed = await rak.owner.call(orderingApi.idCheck, {
+      params: { id: after.order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+    })
+    expect(passed.idCheckedAge).toBe(18)
+    await after.add()
+
+    const phone = await t.as(rak, (ctx) => mayServe(ctx, { kind: 'alcohol', channel: 'phone' }))
+    expect(phone).toMatchObject({ allowed: true, minAge: 18 })
+    const { settings } = await rak.owner.call(complianceApi.serving)
+    await rak.owner.call(complianceApi.saveServing, { body: { ...settings, alcoholPickup: 'block' } })
+    for (const channel of ['phone', 'web'] as const) {
+      expect(await t.as(rak, (ctx) => mayServe(ctx, { kind: 'alcohol', channel }))).toMatchObject({
+        allowed: false,
+        reason: 'not_in_delivery',
+      })
+    }
+    expect(await t.as(rak, (ctx) => mayServe(ctx, { kind: 'alcohol', channel: 'waiter' }))).toMatchObject({
+      allowed: true,
+    })
   })
 })

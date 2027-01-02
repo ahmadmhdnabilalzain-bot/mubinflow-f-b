@@ -8,7 +8,7 @@ import {
   type OptionGroup,
   stockApi,
 } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { mayBeSealedDrink, newId } from '@mubinflow/core'
 import { Archive, ChevronLeft, Copy, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Controller, FormProvider, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
@@ -363,6 +363,7 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
               },
             })}
           />
+          <SealedDrinkWarning />
           {me.brands.length > 1 && !existing && (
             <SelectField
               label={t('field.brand')}
@@ -801,5 +802,17 @@ function Step({
           .map((d) => ({ value: d.id, label: localName(d) }))}
       />
     </fieldset>
+  )
+}
+
+/** A drink that looks like one sold sealed: excise may then apply to it. */
+function SealedDrinkWarning() {
+  const t = useT('catalog')
+  const [type, name, nameAr] = useWatch({ name: ['type', 'name', 'nameAr'] })
+  if (!mayBeSealedDrink({ type, name: name ?? '', nameAr })) return null
+  return (
+    <p role="status" className="rounded-card border border-line bg-warn-soft p-3 text-sm sm:col-span-2">
+      {t('items.excise_sealed')}
+    </p>
   )
 }

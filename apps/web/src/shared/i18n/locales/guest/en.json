@@ -136,7 +136,6 @@
   "payment.receipt": "Open the receipt",
   "receipt.invoice": "Tax Invoice",
   "receipt.receipt": "Receipt",
-  "receipt.trn": "TRN {trn}",
   "receipt.print": "Print or save",
   "known.open": "Been here before? Bring your allergies and wishes",
   "known.title": "Your details",
@@ -317,5 +316,14 @@
   "mark.pork": "PORK",
   "mark.alcohol": "ALCOHOL",
   "mark.non_halal": "NON HALAL",
-  "daily_kcal": "Daily energy needs: {adult} kcal for ages 13 and over, {child} kcal for ages 4 to 12."
+  "daily_kcal": "Daily energy needs: {adult} kcal for ages 13 and over, {child} kcal for ages 4 to 12.",
+  "receipt.trn_label": "TRN",
+  "receipt.licence": "Trade licence",
+  "receipt.phone": "Phone",
+  "receipt.supply_date": "Date of supply",
+  "receipt.buyer": "Customer",
+  "receipt.address": "Customer address",
+  "receipt.buyer_trn": "Customer TRN",
+  "receipt.net": "Total before VAT",
+  "receipt.vat_at": "VAT {rate}%"
 }

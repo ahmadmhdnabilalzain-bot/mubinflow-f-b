@@ -646,5 +646,10 @@
   "alcohol.in_stock": "الموجود الآن في المخزون",
   "alcohol.unit.g": "غ",
   "alcohol.unit.ml": "مل",
-  "alcohol.unit.pc": "قطعة"
+  "alcohol.unit.pc": "قطعة",
+  "serving.pickup": "الكحول في طلبات الهاتف أو الموقع التي يستلمها الضيف",
+  "serving.pickup_hint": "يحدد ذلك ترخيصك. لا يُسمح أبداً بالتوصيل أو السفري. ولا يعرض المتجر الإلكتروني الكحول في أي حال.",
+  "serving.pickup_unasked": "لم تتم الإجابة (مسموح في طلبات الهاتف)",
+  "serving.pickup_allow": "مسموح",
+  "serving.pickup_block": "غير مسموح"
 }
