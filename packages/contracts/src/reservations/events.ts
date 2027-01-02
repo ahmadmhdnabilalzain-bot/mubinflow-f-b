@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { EventDefs } from '../shared/event.ts'
 import { Id, IsoDateTime } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 const Reservation = z.object({
   reservationId: Id,
@@ -12,6 +13,8 @@ const Reservation = z.object({
   partySize: z.int(),
   tableIds: z.array(Id),
   source: z.enum(['staff', 'phone', 'whatsapp', 'web', 'walk_in', 'partner']),
+  allergies: z.array(Allergen).optional(),
+  notes: z.string().nullable().optional(),
 })
 
 /** Events this module announces. Names start with "reservations.". The inbox sends the messages. */
@@ -24,7 +27,11 @@ export const reservationsEvents = {
     orderId: Id.nullable(),
     /** How long the table is theirs. Ordering says on the table when it is needed again. */
     durationMinutes: z.int().optional(),
+    /** Set when whoever seated the party was practising, so that the order is practice too. */
+    trainingId: Id.nullable().optional(),
   }),
+  /** The allergies or the note of a booking were written or changed. The guest is not told. */
+  'reservations.noted': Reservation,
   'reservations.no_show': Reservation,
   /** The host marked a seated party as gone. */
   'reservations.left': Reservation,

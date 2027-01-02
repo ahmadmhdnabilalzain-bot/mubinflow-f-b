@@ -318,5 +318,10 @@
   "channels.practised": "أُنشئ حجز تجريبي بتاريخ {date}.",
   "errors.practice_channel_off": "القناة التجريبية غير متاحة على نظام حيّ.",
   "audit.channel_saved": "تعديل موقع حجز",
-  "audit.channel_secret_replaced": "استبدال المفتاح السري لموقع حجز"
+  "audit.channel_secret_replaced": "استبدال المفتاح السري لموقع حجز",
+  "allergies": "الحساسية",
+  "allergies_of": "حساسية: {list}",
+  "list_comma": "، ",
+  "guest.allergies": "هل لدى أحد من مجموعتكم حساسية من طعام ما؟",
+  "guest.allergies_hint": "اختر ما يجب ألا يتناوله. نستخدم هذه المعلومة لسلامة طاولتكم فقط. ويرجى إبلاغ النادل أيضاً."
 }

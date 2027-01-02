@@ -5014,6 +5014,7 @@ export interface ReservationsReservation {
   rowVersion: Generated<number>
   rowNode: string | null
   depositTerms: NullableJson
+  allergies: Generated<string[]>
   channelId: string | null
   channelName: string | null
   channelRef: string | null
