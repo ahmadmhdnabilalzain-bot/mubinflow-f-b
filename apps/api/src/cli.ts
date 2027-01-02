@@ -52,7 +52,7 @@ const commands: Record<string, () => Promise<void>> = {
   },
   seed: async () => {
     await runMigrate()
-    const { seedDemo } = await import('./seed.ts')
+    const { seedDemo } = await import('./demo/index.ts')
     await seedDemo(config, say)
   },
 }
