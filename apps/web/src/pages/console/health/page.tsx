@@ -2,7 +2,7 @@ import { type Health, upkeepApi } from '@mubinflow/contracts'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Card, EmptyState, PageHeader, QueryView } from '@/shared/ui'
+import { Badge, Button, Card, EmptyState, LinkButton, PageHeader, QueryView } from '@/shared/ui'
 import { CheckList } from './check-list.tsx'
 
 export default function HealthPage() {
@@ -14,9 +14,14 @@ export default function HealthPage() {
         title={t('title')}
         intro={t('intro')}
         actions={
-          <Button variant="secondary" busy={health.isFetching} onClick={() => health.refetch()}>
-            {t('again')}
-          </Button>
+          <>
+            <LinkButton variant="quiet" to="/print/computer-broke">
+              {t('broke.open')}
+            </LinkButton>
+            <Button variant="secondary" busy={health.isFetching} onClick={() => health.refetch()}>
+              {t('again')}
+            </Button>
+          </>
         }
       />
       <QueryView query={health}>{(data) => <HealthView health={data} />}</QueryView>

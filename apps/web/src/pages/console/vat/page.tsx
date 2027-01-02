@@ -1,7 +1,9 @@
 import { taxApi, type VatBox, type VatDocument, type VatReturn } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { useState } from 'react'
+import { EntitySelect, useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
+import { BetweenCompanies, TaxGroupCard } from '@/features/tax/companies'
 import { downloadText } from '@/features/tax/download'
 import { call, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -33,7 +35,14 @@ function lastQuarter(today: string) {
 export default function VatPage() {
   const t = useT('tax')
   const [period, setPeriod] = useState(() => lastQuarter(localDate(new Date())))
-  const query = useApi(taxApi.vatReturn, { query: period, live: ['tax'], keepPrevious: true })
+  const [entityId, setEntityId] = useState('')
+  const { several, entities } = useLegalEntities()
+  const chosen = entityId || entities[0]?.id
+  const query = useApi(taxApi.vatReturn, {
+    query: { ...period, ...(several && chosen ? { entityId: chosen } : {}) },
+    live: ['tax'],
+    keepPrevious: true,
+  })
   return (
     <>
       <PageHeader title={t('vat.title')} intro={t('vat.intro')} actions={<PrintButton />} />
@@ -50,8 +59,15 @@ export default function VatPage() {
           value={period.to}
           onChange={(e) => e.target.value && setPeriod({ ...period, to: e.target.value })}
         />
+        <EntitySelect value={chosen ?? ''} onChange={setEntityId} />
       </div>
       <QueryView query={query}>{(data) => <Return data={data} />}</QueryView>
+      {several && (
+        <div className="mt-6 grid gap-4" data-no-print>
+          <TaxGroupCard />
+          <BetweenCompanies />
+        </div>
+      )}
     </>
   )
 }
@@ -77,7 +93,9 @@ function Return({ data }: { data: VatReturn }) {
   const audit = async () => {
     setBusy(true)
     try {
-      const result = await call(taxApi.auditFile, { query: { from: data.from, to: data.to } })
+      const result = await call(taxApi.auditFile, {
+        query: { from: data.from, to: data.to, ...(data.business ? { entityId: data.business.id } : {}) },
+      })
       downloadText(result.fileName, result.content)
     } catch (error) {
       toast('error', errorText(error))
@@ -97,6 +115,13 @@ function Return({ data }: { data: VatReturn }) {
   const shown = data.documents.filter((d) => d.box === box)
   return (
     <>
+      {data.business && (
+        <p className="mb-3 font-semibold">
+          {data.business.grouped
+            ? t('vat.for_group', { trn: data.business.trn ?? '' })
+            : t('vat.for', { name: data.business.name, trn: data.business.trn ?? '—' })}
+        </p>
+      )}
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <Stat
           label={t(net >= 0 ? 'vat.to_pay' : 'vat.to_get_back')}
@@ -123,7 +148,7 @@ function Return({ data }: { data: VatReturn }) {
       )}
       <div className="mb-4 flex flex-wrap gap-2" data-no-print>
         <ExportButton
-          fileName={`vat-${data.from}-${data.to}`}
+          fileName={`vat-${data.business?.trn ?? ''}-${data.from}-${data.to}`.replace('--', '-')}
           columns={documentColumns}
           rows={data.documents}
         />
@@ -210,7 +235,14 @@ function Return({ data }: { data: VatReturn }) {
             <Button
               busy={file.isPending}
               onClick={() =>
-                file.mutate({ body: { from: data.from, to: data.to, reference: reference || null } })
+                file.mutate({
+                  body: {
+                    from: data.from,
+                    to: data.to,
+                    reference: reference || null,
+                    entityId: data.business?.id ?? null,
+                  },
+                })
               }
             >
               {t('vat.file')}

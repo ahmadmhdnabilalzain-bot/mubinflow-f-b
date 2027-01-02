@@ -10,6 +10,7 @@ import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
+import { helpTheKitchen } from './kitchen.ts'
 import { takeFromLibrary } from './library.ts'
 import { writeMenu } from './menu.ts'
 import { holdTonight } from './nightlife.ts'
@@ -98,6 +99,7 @@ export async function seedDemo(
     await venue.settle()
     await finishSetup(venue)
     await buyingToday(venue, today)
+    await helpTheKitchen(venue)
     await venue.settle()
     const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
     if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')

@@ -5,6 +5,7 @@ import {
   Emirate,
   Id,
   IdParams,
+  IsoDate,
   IsoDateTime,
   Language,
   Name,
@@ -22,6 +23,38 @@ export const Password = z.string().min(10, 'At least 10 characters').max(200)
 export const Pin = z.string().regex(/^\d{4,6}$/, '4 to 6 digits')
 /** Tax Registration Number: 15 digits, starts with 1 and ends with 3. */
 export const Trn = z.string().regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+
+/** A company that sells, with its own tax number. The first one is the company itself. */
+export const LegalEntity = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  trn: z.string().nullable(),
+  vatRegisteredOn: IsoDate.nullable(),
+  tradeLicenceNo: z.string().nullable(),
+  address: z.string().nullable(),
+  addressAr: z.string().nullable(),
+  emirate: Emirate.nullable(),
+  primary: z.boolean(),
+})
+export type LegalEntity = z.infer<typeof LegalEntity>
+
+export const LegalEntityInput = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  trn: Trn.nullish(),
+  vatRegisteredOn: IsoDate.nullish(),
+  tradeLicenceNo: OptionalText,
+  address: OptionalText,
+  addressAr: OptionalText,
+  emirate: Emirate,
+})
+export type LegalEntityInput = z.infer<typeof LegalEntityInput>
+
+export const BranchEntity = z.object({ branchId: Id, entityId: Id, from: IsoDate })
+export type BranchEntity = z.infer<typeof BranchEntity>
+export const BranchEntityInput = z.object({ entityId: Id, from: IsoDate })
+export type BranchEntityInput = z.infer<typeof BranchEntityInput>
 
 export const Branch = z.object({
   id: Id,
@@ -200,6 +233,8 @@ export const SignUpInput = z.object({
   email: z.email(),
   password: Password,
   language: Language.default('en'),
+  /** The owner's own number, so that we can reach a new customer. Printed nowhere. */
+  phone: z.string().trim().max(30).optional(),
   branch: BranchInput,
 })
 export type SignUpInput = z.infer<typeof SignUpInput>
@@ -387,6 +422,35 @@ export const identityApi = {
     response: z.object({ approvalToken: z.string(), approverName: z.string() }),
   }),
 
+  legalEntities: endpoint({
+    method: 'GET',
+    path: '/identity/legal-entities',
+    summary: 'The companies that sell, and which branch belongs to which',
+    access: 'session',
+    response: z.object({ entities: z.array(LegalEntity), moves: z.array(BranchEntity) }),
+  }),
+  saveLegalEntity: endpoint({
+    method: 'PUT',
+    path: '/identity/legal-entities/:id',
+    summary: 'Add or change a company that sells',
+    access: 'identity.manage_company',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: LegalEntityInput,
+    response: z.array(LegalEntity),
+  }),
+  moveBranch: endpoint({
+    method: 'PUT',
+    path: '/identity/branches/:id/legal-entity',
+    summary: 'Put a branch under another company, from a day on',
+    access: 'identity.manage_company',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: BranchEntityInput,
+    response: Ok,
+  }),
   updateCompany: endpoint({
     method: 'PUT',
     path: '/identity/company',

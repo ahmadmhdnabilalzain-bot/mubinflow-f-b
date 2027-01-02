@@ -42,5 +42,7 @@ export const stockEvents = {
     ]),
     valueFils: z.int(),
     businessDay: IsoDate,
+    /** For transfer_out: the branch the goods are sent to. */
+    otherBranchId: Id.optional(),
   }),
 } satisfies EventDefs

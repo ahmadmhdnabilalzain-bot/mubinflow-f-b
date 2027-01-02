@@ -84,7 +84,8 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
   const booked = reservations.filter((r) => r.source !== 'walk_in')
   const noShows = booked.filter((r) => r.status === 'no_show').length
   const expected = noShows + booked.filter((r) => CAME.includes(r.status)).length
-  const sources = [...new Set(reservations.map((r) => r.source))].sort() as ReservationSource[]
+  // One line for each way of booking, and one for each booking site among the partners.
+  const from = Map.groupBy(reservations, (r) => JSON.stringify([r.source, r.channelName]))
   const turns = reservations.flatMap((r) =>
     r.status === 'left' && r.seatedAt && r.leftAt ? [Date.parse(r.leftAt) - Date.parse(r.seatedAt)] : [],
   )
@@ -94,7 +95,11 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
       ? Math.round(turns.reduce((a, b) => a + b, 0) / turns.length / 60_000)
       : null,
     noShowRateBp: expected ? Math.round((noShows * 10_000) / expected) : 0,
-    bySource: sources.map((source) => ({ source, ...sum(reservations.filter((r) => r.source === source)) })),
+    bySource: [...from.keys()].sort().map((key) => {
+      const list = from.get(key) ?? []
+      const [first] = list
+      return { source: first?.source as ReservationSource, channel: first?.channelName ?? null, ...sum(list) }
+    }),
     reservations,
   }
 }

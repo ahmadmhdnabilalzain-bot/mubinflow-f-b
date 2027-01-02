@@ -12,7 +12,7 @@ one (`/setup/old-till`) and practise mode (`/pos/practice`).
 | Sample menu | Per venue type, no alcohol or shisha without the licence. Saved as a draft through the menu import. Publishing confirms the allergens listed on the screen. Thrown away as a whole. |
 | Imports | Menu with sizes, choices and extras, suppliers, ingredients with opening stock, recipes, guests, gift cards, points, staff with their staff files and pay. Checking runs the same code and rolls it back. Each row stands alone, except a dish's recipe: all its rows or none. |
 | Undo | `setup.import_change` keeps what was made or changed. What was used since (stock moved, card spent, points spent, guest visited, recipe edited) stays and is named. |
-| Adding people | The guide and the staff import refuse a name or PIN somebody else has (`assertTellApart`), because approvals go by PIN. The People page does not yet. |
+| Adding people | Identity refuses a name or a new PIN somebody else has, because approvals go by PIN. The guide, the People page and the staff import all go through it. |
 | Go live | Refused while something needed is missing or somebody is practising. |
 
 ## Practise mode (lives in `ordering`)

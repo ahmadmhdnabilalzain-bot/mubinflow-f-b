@@ -95,6 +95,9 @@ export function TillsStep() {
             {t('tills.printers')}
           </LinkButton>
         )}
+        <LinkButton to="/print/equipment" variant="secondary">
+          {t('tills.equipment')}
+        </LinkButton>
       </div>
     </div>
   )

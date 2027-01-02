@@ -7,6 +7,7 @@ import { guestsModule } from './modules/guests/index.ts'
 import { identityModule } from './modules/identity/index.ts'
 import { inboxModule } from './modules/inbox/index.ts'
 import { insightsModule } from './modules/insights/index.ts'
+import { integrationsModule } from './modules/integrations/index.ts'
 import { ledgerModule } from './modules/ledger/index.ts'
 import { libraryModule } from './modules/library/index.ts'
 import { nightlifeModule } from './modules/nightlife/index.ts'
@@ -50,5 +51,6 @@ export const modules: AppModule[] = [
   devicesModule,
   setupModule,
   upkeepModule,
+  integrationsModule,
   noticesModule,
 ]

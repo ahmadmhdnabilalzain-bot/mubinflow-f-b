@@ -64,6 +64,7 @@ export class StoreRoom {
     await room.#fillShelves()
     await room.#writeRecipes()
     await room.#meetSuppliers()
+    await room.#keepContainers([...room.#suppliers.values()][0] as string)
     return room
   }
 
@@ -153,6 +154,22 @@ export class StoreRoom {
           },
         })
       }
+    }
+  }
+
+  /** Gas bottles and crates that go back: a few are here, with no deposit on a bill. */
+  async #keepContainers(supplierId: string): Promise<void> {
+    const { owner } = this.#house.venue
+    for (const [name, nameAr, kind, qty] of [
+      ['Gas bottle 25 kg', 'أسطوانة غاز 25 كجم', 'gas', 2],
+      ['Delivery crate', 'صندوق التوريد', 'crate', 6],
+    ] as const) {
+      const returnableId = newId()
+      await owner.call(purchasingApi.saveReturnable, {
+        params: { id: returnableId },
+        body: { supplierId, name, nameAr, kind, depositFils: 0, returnDays: 30 },
+      })
+      await owner.call(purchasingApi.receiveReturnables, { body: { moveId: newId(), returnableId, qty } })
     }
   }
 

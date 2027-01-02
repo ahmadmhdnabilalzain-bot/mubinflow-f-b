@@ -457,6 +457,21 @@ describe('WhatsApp', () => {
     expect(sentTo(lost)).toHaveLength(2)
   })
 
+  it('puts an allergy told while booking on the booking, and asks a person to look', async () => {
+    const phone = '+971502220009'
+    await c.owner.call(inboxApi.saveSettings, { body: { chatBooking: true } })
+    await writes(phone, text('Can I book a table? My son has a nut allergy'))
+    await writes(phone, tap('day:2027-01-02'))
+    await writes(phone, tap('party:2'))
+    await writes(phone, text('1pm'))
+    await writes(phone, tap('yes'))
+    const day = await c.owner.call(reservationsApi.day, { query: { date: '2027-01-02' } })
+    expect(day.reservations.find((r) => r.phone === phone)?.notes).toBe(
+      'Can I book a table? My son has a nut allergy',
+    )
+    expect((await threadOf(phone)).thread.needsPerson).toBe(true)
+  })
+
   it('stays quiet while a colleague is writing', async () => {
     const phone = '+971502220007'
     await writes(phone, text('Hello'))

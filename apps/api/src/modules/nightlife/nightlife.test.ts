@@ -532,6 +532,12 @@ describe('bottle service', () => {
     await sell()
     await t.drainEvents()
 
+    // The floor is told to bring it out, once for each bottle sold.
+    const calls = await t.as(c.company, (ctx) =>
+      ctx.tx.selectFrom('platform.notification').select(['kind', 'params']).execute(),
+    )
+    expect(calls.filter((n) => n.kind === 'nightlife.bottle')).toHaveLength(1)
+
     const order = await c.owner.call(orderingApi.order, { params: { id: orderId } })
     expect(order.lines).toMatchObject([{ amountFils: 91_500 }])
     expect(await c.owner.call(nightlifeApi.spendMeter, { params: { id: orderId } })).toMatchObject({
@@ -677,6 +683,46 @@ describe('bar tabs', () => {
       body: { lines: [{ menuItemId: c.menu.items.mojito, qty: 1_000 }] },
     })
     expect((await c.walkOut()).outstandingFils).toBe(80_000)
+  })
+})
+
+describe('what bar staff must not lose', () => {
+  it('keeps every approval code of a card held twice, and uses them in turn on a walk-out', async () => {
+    const c = await club()
+    await openNight(c)
+    const tab = await c.owner.call(nightlifeApi.openTab, {
+      body: { name: 'Omar', card: { amountFils: 3_000, approvalCode: 'AB1' } },
+    })
+    await c.owner.call(nightlifeApi.topUpHold, {
+      params: { id: tab.id },
+      body: { amountFils: 4_000, approvalCode: 'CD2' },
+    })
+    const row = async () => (await c.owner.call(nightlifeApi.tabs)).find((x) => x.id === tab.id)
+    expect(await row()).toMatchObject({
+      holdFils: 7_000,
+      holds: [
+        { ref: 'AB1', amountFils: 3_000 },
+        { ref: 'CD2', amountFils: 4_000 },
+      ],
+    })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} })
+    // 55.00 is owed: 30.00 comes from the first code and 25.00 from the second.
+    const slips = await t.as(c.company, (ctx) =>
+      ctx.tx
+        .selectFrom('payments.payment')
+        .select(['amountFils', 'providerRef'])
+        .orderBy('amountFils')
+        .execute(),
+    )
+    expect(slips).toMatchObject([
+      { amountFils: 2_500, providerRef: 'CD2' },
+      { amountFils: 3_000, providerRef: 'AB1' },
+    ])
   })
 })
 

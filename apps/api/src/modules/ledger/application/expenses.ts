@@ -50,6 +50,8 @@ export async function listExpenses(
 
 export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense> {
   within(ctx, 'ledger.record_expenses', input.branchId)
+  // Money of the owner is the company's business, whichever branch the cost was in.
+  if (input.paidFrom === 'owner_capital') within(ctx, 'ledger.record_expenses', null)
   await ownBranchOnly(ctx, input.branchId)
   const account = (await listAccounts(ctx)).find((a) => a.id === input.accountId)
   if (!account) throw notFound('Account')
