@@ -1,4 +1,4 @@
-import { type Account, complianceApi, ledgerApi, peopleApi, type Task } from '@mubinflow/contracts'
+import { type Account, complianceApi, finesApi, ledgerApi, peopleApi, type Task } from '@mubinflow/contracts'
 import { addDays, newId } from '@mubinflow/core'
 import type { House, Moment } from './service.ts'
 import { at } from './venue.ts'
@@ -280,6 +280,34 @@ export class Office {
     }
   }
 
+  /** One fine paid, one that was objected to, one that has to be paid this week. */
+  async #writeFines(): Promise<void> {
+    const write = (reference: string, what: string, amountFils: number, ago: number, left: number) =>
+      this.#owner.call(finesApi.add, {
+        body: {
+          authority: 'Dubai Municipality',
+          reference,
+          category: 'food_safety',
+          what,
+          issuedOn: addDays(this.#today, -ago),
+          amountFils,
+          payBy: addDays(this.#today, left),
+          objectBy: addDays(this.#today, left - 15),
+        },
+      })
+    const paid = await write('DM-4471', 'Food kept without a lid in the walk-in fridge', 100_000, 70, -40)
+    await this.#owner.call(finesApi.step, {
+      params: { id: paid.id },
+      body: { kind: 'paid', on: addDays(this.#today, -50), amountFils: 100_000, paidFrom: 'bank' },
+    })
+    const objected = await write('DM-5120', 'Hand wash sink without soap', 50_000, 12, 18)
+    await this.#owner.call(finesApi.step, {
+      params: { id: objected.id },
+      body: { kind: 'objected', on: addDays(this.#today, -6) },
+    })
+    await write('DM-5388', 'Fridge temperature not written down for two days', 200_000, 20, 4)
+  }
+
   async #setUpChecks(): Promise<void> {
     for (const [kind, name] of [
       ['fridge', 'Walk-in fridge'],
@@ -318,6 +346,7 @@ export class Office {
     }
     if (day === addDays(this.#today, -1)) {
       story.push({ when: at(day, '16:30'), happens: () => this.#importStatement(day) })
+      story.push({ when: at(day, '16:45'), happens: () => this.#writeFines() })
     }
     if (weekday(day) === 4) story.push({ when: at(day, '15:00'), happens: () => this.#paySuppliers(day) })
     if (weekday(day) === 1) story.push({ when: at(day, '12:50'), happens: () => this.#clearCheques(day) })

@@ -175,7 +175,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E89 | Inspection report read in: the paper or PDF is kept, readable and searchable, each remark becomes a task with a person, a deadline and a photo of the repair | The owner's own wish | building (segments) |
-| E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | idea |
+| E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | done (claude/x-business): `/compliance/fines`, not yet on main |
 | E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | building (segments) |
 | E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
 | E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | idea |

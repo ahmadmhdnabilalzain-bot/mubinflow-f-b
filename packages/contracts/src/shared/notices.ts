@@ -384,6 +384,8 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A violation is overdue',
     ar: 'مخالفة تأخر علاجها',
   },
+  'compliance.fine_due': { permission: 'compliance.manage', en: 'A fine is due', ar: 'موعد غرامة يقترب' },
+  'compliance.fine_late': { permission: 'compliance.manage', en: 'A fine is late', ar: 'غرامة تأخر سدادها' },
   'nightlife.coal': { permission: 'nightlife.floor', en: 'Shisha needs coal', ar: 'الشيشة تحتاج فحماً' },
   'nightlife.session_over': {
     permission: 'nightlife.floor',

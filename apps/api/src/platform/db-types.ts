@@ -1016,6 +1016,52 @@ export interface ComplianceEquipmentEvent {
   rowNode: string | null
 }
 
+export interface ComplianceFine {
+  id: string
+  companyId: string
+  branchId: string
+  visitViolationId: string | null
+  authority: string
+  reference: string | null
+  category: 'food_safety' | 'licence' | 'municipality' | 'labour' | 'tax' | 'alcohol_shisha' | 'traffic' | 'other'
+  what: string
+  place: string | null
+  issuedOn: string
+  amountFils: number
+  payBy: string | null
+  objectBy: string | null
+  fileIds: Generated<string[]>
+  prevention: string | null
+  preventionUserId: string | null
+  preventionDue: string | null
+  recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceFineStep {
+  id: string
+  companyId: string
+  branchId: string
+  fineId: string
+  kind: 'objected' | 'decided' | 'paid' | 'prevented' | 'withdrawn'
+  happenedOn: string
+  outcome: 'upheld' | 'reduced' | 'cancelled' | null
+  amountFils: number | null
+  payBy: string | null
+  paidFrom: string | null
+  reference: string | null
+  note: string | null
+  proofIds: Generated<string[]>
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceIdCheck {
   id: string
   companyId: string
@@ -8080,6 +8126,8 @@ export interface DB {
   'compliance.chemical': ComplianceChemical
   'compliance.equipment': ComplianceEquipment
   'compliance.equipmentEvent': ComplianceEquipmentEvent
+  'compliance.fine': ComplianceFine
+  'compliance.fineStep': ComplianceFineStep
   'compliance.idCheck': ComplianceIdCheck
   'compliance.incident': ComplianceIncident
   'compliance.incidentNote': ComplianceIncidentNote
