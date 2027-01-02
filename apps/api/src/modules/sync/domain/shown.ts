@@ -61,6 +61,7 @@ const NOT_BY_HAND_TABLES = new Set([
   'operator.licence',
   'payments.fee_claim',
   'payments.gift_order',
+  'payments.treat',
   'payments.test_session',
   'reservations.hold',
   'upkeep.help_request',

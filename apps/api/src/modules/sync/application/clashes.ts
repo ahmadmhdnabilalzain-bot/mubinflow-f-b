@@ -189,6 +189,7 @@ const WORDS = new Set([
   'origin',
   'pays_with',
   'reason',
+  'returned_why',
   'run_mode',
   'seating',
   'shape',

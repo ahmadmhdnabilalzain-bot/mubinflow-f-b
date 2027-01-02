@@ -1033,5 +1033,13 @@
   "value.metric.dishes": "Dishes sold",
   "field.min_qty": "Smallest amount",
   "field.before_raise": "Minimum before it was raised",
-  "field.reply_approved_at": "Reply approved on"
+  "field.reply_approved_at": "Reply approved on",
+  "table.payments.treat": "Treat sent to a friend",
+  "field.made_from": "Made from",
+  "field.phone_proven": "Phone confirmed",
+  "field.returned_why": "Why it was given back",
+  "field.treats": "Treats can be sent",
+  "field.treat_days": "Days a treat lasts",
+  "value.returned_why.refused": "The friend refused it",
+  "value.returned_why.expired": "It ran out of time"
 }

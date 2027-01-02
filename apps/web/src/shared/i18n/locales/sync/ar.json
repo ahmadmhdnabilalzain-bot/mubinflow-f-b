@@ -1041,5 +1041,13 @@
   "value.metric.dishes": "عدد الأصناف المباعة",
   "field.min_qty": "أقل كمية",
   "field.before_raise": "الحد الأدنى قبل رفعه",
-  "field.reply_approved_at": "تاريخ اعتماد الرد"
+  "field.reply_approved_at": "تاريخ اعتماد الرد",
+  "table.payments.treat": "دعوة مرسلة لصديق",
+  "field.made_from": "أُنشئ من",
+  "field.phone_proven": "تم تأكيد الهاتف",
+  "field.returned_why": "سبب الإرجاع",
+  "field.treats": "يمكن إرسال الدعوات",
+  "field.treat_days": "أيام صلاحية الدعوة",
+  "value.returned_why.refused": "رفضها الصديق",
+  "value.returned_why.expired": "انتهت مدتها"
 }
