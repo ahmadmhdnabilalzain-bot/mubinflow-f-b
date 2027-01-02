@@ -129,16 +129,24 @@ export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<Stoc
         .execute()
     ).map((s) => [s.ingredientId, s]),
   )
+  // Asked ingredient by ingredient, through the index: there are far more movements than ingredients.
   const stocked = new Set(
     (
       await ctx.tx
-        .selectFrom('stock.movement')
-        .select('ingredientId')
-        .distinct()
-        .where('branchId', '=', ctx.branch)
-        .where('kind', 'in', ['opening', 'receipt', 'count', 'transfer_in', 'production_in'])
+        .selectFrom('stock.ingredient as i')
+        .select('i.id')
+        .where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom('stock.movement as m')
+              .select('m.id')
+              .whereRef('m.ingredientId', '=', 'i.id')
+              .where('m.branchId', '=', ctx.branch)
+              .where('m.kind', 'in', ['opening', 'receipt', 'count', 'transfer_in', 'production_in']),
+          ),
+        )
         .execute()
-    ).map((r) => r.ingredientId),
+    ).map((r) => r.id),
   )
   const book = ctx.can('stock.view_cost') ? await loadBook(ctx) : null
   return ingredients.map((i) => {

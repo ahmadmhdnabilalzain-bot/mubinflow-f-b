@@ -1,16 +1,24 @@
-import type { Allergen, BodyOf, GuestMenu, guestOrderingApi, ShopSettings } from '@mubinflow/contracts'
-import { normalisePhone } from '@mubinflow/core'
+import type {
+  Allergen,
+  BodyOf,
+  GuestMenu,
+  guestOrderingApi,
+  ShopSettings,
+  ShopZone,
+} from '@mubinflow/contracts'
+import { covers, hasShape, normalisePhone, type Point } from '@mubinflow/core'
 import type { Ctx } from '../../../../platform/context.ts'
 import { json } from '../../../../platform/db.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
 import { guestForOrder } from '../../../guests/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { LIMITS, nextFreeTime, ordersByPhone, pace, timeProblem, within } from '../../domain/guest.ts'
+import { mapService } from '../../infrastructure/maps.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
-import { judgeUnproven, vouchedFor } from './unproven.ts'
+import { judgeUnproven, openForNumber, refuseIfManyUnpaid, vouchedFor } from './unproven.ts'
 import {
   assertNotOver,
   blockedBy,
@@ -82,6 +90,22 @@ interface ShopOrder {
   payFirst: boolean
 }
 
+/** An area with a circle or an outline is only for those who are in it. */
+async function checkArea(
+  ctx: Ctx,
+  zone: ShopZone,
+  centre: Point | null,
+  given: Point | null,
+  address: string,
+): Promise<void> {
+  if (!hasShape(zone)) return
+  const point = given ?? (centre ? ((await mapService(ctx)?.locate(ctx, address, centre)) ?? null) : null)
+  if (!point) throw invalid('location_needed', 'Share your location, so that we can see we reach you')
+  if (covers(zone, centre, point) === false) {
+    throw conflict('outside_area', 'You are outside this area')
+  }
+}
+
 /** While the kitchen is busy only so many orders are promised for each quarter of an hour. */
 async function checkRoom(
   ctx: Ctx,
@@ -95,7 +119,8 @@ async function checkRoom(
     .selectFrom('ordering.guestOrder')
     .select(['dueAt', 'openedAt'])
     .where('branchId', '=', ctx.branch)
-    .where('channel', '=', 'web')
+    // Phone orders fill the same kitchen.
+    .where('channel', 'in', ['web', 'phone', 'own_delivery'])
     .where('status', '!=', 'cancelled')
     .where('businessDay', '>=', new Date(ctx.now.getTime() - 8 * 86_400_000).toISOString().slice(0, 10))
     .execute()
@@ -131,26 +156,15 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
     throw conflict('shop_closed', 'We cannot take payments right now. Please call us')
   }
   await ctx.lock(`ordering.shop_phone:${phone}`)
+  // For everybody: knowing a regular's number must not be a way round.
+  if ((await openForNumber(ctx, phone)) >= LIMITS.openPerNumber) {
+    throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
+  }
   // A proven number and a guest served before are taken at their word.
   const unproven = !(await vouchedFor(ctx, visit, phone))
-  let held = false
-  if (unproven) {
-    const { count } = await ctx.tx
-      .selectFrom('ordering.guestOrder')
-      .select((eb) => eb.fn.countAll<number>().as('count'))
-      .where('branchId', '=', ctx.branch)
-      .where('channel', '=', 'web')
-      .where('status', '=', 'open')
-      .where('phone', '=', phone)
-      // What staff accepted is a real order, however many there are.
-      .where('waiterId', 'is', null)
-      .executeTakeFirstOrThrow()
-    if (Number(count) >= LIMITS.openPerNumber) {
-      throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
-    }
-    // What is paid first cannot fill the kitchen with made-up orders. Money is the proof, so nothing is held or counted.
-    if (!payFirst) held = (await judgeUnproven(ctx, shop)).hold
-  }
+  // What is paid first cannot fill the kitchen with made-up orders. Money is the proof, so nothing is held or counted.
+  const held = unproven && !payFirst && (await judgeUnproven(ctx, shop)).hold
+  if (unproven && payFirst) await refuseIfManyUnpaid(ctx)
   const hold = shop.acceptFirst || held || (payFirst && unproven)
   const base = { name, phone, dueAt: at, settings: shop, payFirst, unproven: unproven && !payFirst, hold }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }
@@ -158,6 +172,7 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   if (!zone) throw invalid('area_needed', 'Choose your delivery area')
   const address = fulfilment.address?.trim()
   if (!address || address.length < 5) throw invalid('address_needed', 'Write where we should bring it')
+  await checkArea(ctx, zone, shop.location, fulfilment.location ?? null, address)
   return {
     ...base,
     address: `${zone.name}: ${address}`,
@@ -170,7 +185,12 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   }
 }
 
-async function addFee(ctx: Ctx, orderId: string, fee: NonNullable<ShopOrder['fee']>): Promise<void> {
+export async function addFee(
+  ctx: Ctx,
+  orderId: string,
+  fee: NonNullable<ShopOrder['fee']>,
+  by = 'Guest',
+): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   const { count } = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -201,7 +221,7 @@ async function addFee(ctx: Ctx, orderId: string, fee: NonNullable<ShopOrder['fee
       chargeable: false,
       // Never in the kitchen, so it is on the bill without being sent.
       state: 'sent',
-      addedBy: 'Guest',
+      addedBy: by,
     })
     .execute()
   await ensureRestCheck(ctx, orderId)

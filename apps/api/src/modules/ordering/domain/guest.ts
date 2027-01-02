@@ -29,6 +29,8 @@ export const LIMITS = {
    * staff have looked. How many go through without being looked at is a setting of the shop.
    */
   unprovenWaiting: 60,
+  /** Online orders of a branch waiting to be paid at once, before somebody unproven is turned away. */
+  unpaidWaiting: 40,
   /** Wrong codes: per visit, and per table per day. */
   codeTries: 5,
   codeTriesPerTable: 40,

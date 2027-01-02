@@ -6,6 +6,7 @@ export default defineRoute({
   only: 'cloud',
   path: 'guests/marketing',
   permission: 'guests.marketing',
+  wholeCompany: true,
   nav: { group: 'guests', label: 'guests:nav.marketing', icon: Megaphone, order: 6 },
   page: () => import('./page.tsx'),
 })

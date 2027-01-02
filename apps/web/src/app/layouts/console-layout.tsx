@@ -1,8 +1,8 @@
 import { Menu as MenuIcon, X } from 'lucide-react'
 import { useState } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { useHasFeature } from '@/entities/account'
-import { SessionProvider } from '@/entities/session'
+import { SessionProvider, useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
@@ -27,6 +27,9 @@ function Shell() {
   const has = useHasFeature()
   const [openAt, setOpenAt] = useState<string | null>(null)
   const { pathname } = useLocation()
+  const { me } = useSession()
+  // The company insists: nothing else in the office until two-step sign-in is set up.
+  if (me.twoStep === 'required' && pathname !== '/account') return <Navigate to="/account" replace />
   // The phone menu closes by itself once another page opens.
   const open = openAt === pathname
   return (

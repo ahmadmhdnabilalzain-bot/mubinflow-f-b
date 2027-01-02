@@ -98,5 +98,7 @@
   "notice.restore_failed": "A backup could not be put back in the nightly test.",
   "notice.copy_failed": "The copy of the backup away from this computer failed.",
   "notice.update_failed": "A new version did not start. The version before it runs again.",
-  "notice.venue_backup_old": "{name}: no good backup since {when}."
+  "notice.venue_backup_old": "{name}: no good backup since {when}.",
+  "health.certificate.valid_at_one": "Phones open https://{name}. It is valid for {count} more day.",
+  "health.certificate.valid_at_other": "Phones open https://{name}. It is valid for {count} more days."
 }

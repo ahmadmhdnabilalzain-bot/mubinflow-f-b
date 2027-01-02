@@ -495,8 +495,12 @@ export const BillInput = z
     dueDate: IsoDate.nullish(),
     fileId: Id.nullish(),
     note: OptionalText,
+    /** The received e-invoice this bill was made from. */
+    einvoiceId: Id.nullish(),
     /** The draft this was checked from. A draft becomes a bill once. */
     draftId: Id.nullish(),
+    /** The supplier charged no VAT and the business declares it: goods brought in, or a service from abroad. */
+    reverseCharge: z.enum(['goods_import', 'services']).nullish(),
     /** Stock lines without a delivery record are added to stock now. */
     receiveNow: z.boolean().default(false),
     lines: z.array(BillLineInput).min(1).max(200),
@@ -504,6 +508,10 @@ export const BillInput = z
   .refine((b) => b.lines.every((l) => l.account !== 'stock' || (l.ingredientId && l.qty)), {
     path: ['lines'],
     message: 'Say which ingredient and how much',
+  })
+  .refine((b) => !b.reverseCharge || b.lines.every((l) => l.vatFils === 0), {
+    path: ['lines'],
+    message: 'Enter the amounts without VAT: you declare it yourself',
   })
 export type BillInput = z.input<typeof BillInput>
 
@@ -528,6 +536,8 @@ export type SupplierBill = z.infer<typeof SupplierBill>
 
 export const BillDetail = SupplierBill.extend({
   note: z.string().nullable(),
+  /** The business declares the VAT itself. */
+  reverseCharge: z.enum(['goods_import', 'services']).nullable(),
   lines: z.array(
     z.object({
       id: Id,
@@ -945,6 +955,25 @@ export const purchasingApi = {
     scope: 'branch',
     params: IdParams,
     response: BillDetail,
+  }),
+  einvoiceDraft: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/purchasing/einvoice-drafts/:id',
+    summary: 'A received e-invoice as the start of a supplier bill',
+    access: 'purchasing.bills',
+    params: IdParams,
+    response: z.object({
+      einvoiceId: Id,
+      /** Null when no supplier has this tax number or name: choose or add one. */
+      supplierId: Id.nullable(),
+      supplierName: z.string(),
+      supplierTrn: z.string().nullable(),
+      number: z.string(),
+      date: IsoDate,
+      totalFils: z.int(),
+      lines: z.array(z.object({ description: z.string(), netFils: z.int(), vatFils: z.int() })),
+    }),
   }),
   postBill: endpoint({
     method: 'POST',

@@ -13,6 +13,7 @@
  *   node deploy/box/cli.ts backup  --home <folder>
  *   node deploy/box/cli.ts restore --home <folder> <backup name>
  *   node deploy/box/cli.ts status  --home <folder>
+ *   node deploy/box/cli.ts unlock  --home <folder> <email>    when nobody can sign in any more
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -245,6 +246,13 @@ async function main(): Promise<void> {
     if (!argument) throw new Error(`Name a backup: ${backupsIn(folders(settings.home).backups).join(', ')}`)
     await withDatabase(settings, () => putBack(settings, currentRelease(settings), argument))
     say('The backup is back. Invoices go on with a new prefix.')
+  } else if (verb === 'unlock') {
+    if (!argument) throw new Error('Give the email address of the account')
+    say(
+      await withDatabase(settings, () =>
+        command(settings, currentRelease(settings), 'recover', false, [argument]),
+      ),
+    )
   } else if (verb === 'status') {
     say(`Version: ${currentRelease(settings)}`)
     if (waitingRelease(settings)) say(`Waiting: ${waitingRelease(settings)}`)
@@ -252,7 +260,7 @@ async function main(): Promise<void> {
       say(`${line.at}  ${line.kind}  ${line.ok ? 'ok' : 'FAILED'}  ${line.detail}`)
     }
   } else {
-    throw new Error('Use: setup, run, backup, restore or status')
+    throw new Error('Use: setup, run, backup, restore, unlock or status')
   }
 }
 

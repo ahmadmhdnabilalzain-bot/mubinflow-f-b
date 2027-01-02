@@ -1,5 +1,5 @@
 import { identityApi, ledgerApi } from '@mubinflow/contracts'
-import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { seedSales } from './support/seed.ts'
 
 const ready = async (page: Parameters<typeof signUp>[0]) => {
@@ -92,7 +92,105 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
   await expect(page.getByRole('table', { name: 'Trial balance' })).toBeVisible()
 })
 
+test('equipment is bought and sold, a loan is paid, and the month is checked', async ({ page }) => {
+  await ready(page)
+  await page.goto('/money/expenses')
+  await page.getByRole('tab', { name: 'Equipment' }).click()
+  await page.getByRole('button', { name: 'Add equipment' }).click()
+  let panel = page.getByRole('dialog')
+  await panel.getByLabel('What is it?').fill('Pizza oven')
+  await panel.getByLabel('Price, VAT included').fill('21000')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /Pizza oven.*19,666\.66/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Sell or remove' }).click()
+  panel = page.getByRole('dialog')
+  await panel.getByLabel('Sale price, VAT included').fill('10500')
+  await panel.getByLabel('Buyer', { exact: true }).fill('Second Hand Kitchens')
+  await panel.getByRole('button', { name: 'Record the sale' }).click()
+  await page.getByRole('link', { name: 'Invoice', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Tax invoice/ })).toBeVisible()
+  await expect(page.getByText('FA-000001')).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/money/expenses')
+  await page.getByRole('tab', { name: 'Loans' }).click()
+  await page.getByRole('button', { name: 'Add a loan' }).click()
+  panel = page.getByRole('dialog')
+  await panel.getByLabel('Lender').fill('Creek Bank')
+  await panel.getByLabel('Amount received').fill('12000')
+  await panel.getByLabel('First payment on').fill('2027-02-01')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Record next payment' }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Record payment of AED\s1,000\.00/ })
+    .click()
+  await expect(page.getByText(/11,000\.00 left of/)).toBeVisible()
+
+  await openFromMenu(page, 'Money', 'Month end')
+  await page.getByLabel('Month').fill('2027-01')
+  await expect(page.getByText('Bank statement imported')).toBeVisible()
+  await page.getByRole('link', { name: 'Report for the accountant' }).click()
+  await expect(page.getByRole('table', { name: 'Trial balance' })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('a company pays later: an old invoice, a reminder, the money and the statement', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await ready(page)
+  await page.goto('/money/customer-accounts')
+  await page.getByRole('button', { name: 'Add account' }).click()
+  let panel = page.getByRole('dialog')
+  await panel.getByLabel('Name', { exact: true }).fill('Creek Offices')
+  await panel.getByLabel('Most they may owe').fill('5000')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Creek Offices' }).click()
+  await page.getByRole('button', { name: 'Add an older invoice' }).click()
+  panel = page.getByRole('dialog', { name: 'Add an older invoice' })
+  await panel.getByLabel('Invoice').fill('OLD-7')
+  await panel.getByLabel('Date').fill('2026-11-01')
+  await panel.getByLabel('Still to pay').fill('840')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  const account = page.getByRole('dialog', { name: 'Creek Offices' })
+  await expect(account.getByText(/840\.00 is overdue/)).toBeVisible()
+  await account.getByRole('button', { name: 'Copy the reminder' }).click()
+  await expect(account.getByText(/Last reminded/)).toBeVisible()
+  await account.getByRole('link', { name: 'Statement' }).click()
+  await expect(page.getByRole('heading', { name: 'Statement of account' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: /OLD-7/ })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/money/customer-accounts')
+  await page.getByRole('button', { name: 'Creek Offices' }).click()
+  await page.getByRole('button', { name: 'Money received' }).click()
+  await page.getByRole('button', { name: /Record AED\s840\.00 received/ }).click()
+  await expect(page.getByText('Nothing unpaid')).toBeVisible()
+})
+
+test('an account pays what it owes at the till', async ({ page }) => {
+  await ready(page)
+  const id = crypto.randomUUID()
+  await api(page.request, ledgerApi.saveHouseAccount, {
+    params: { id },
+    body: { name: 'Creek Offices', limitFils: null },
+  })
+  await api(page.request, ledgerApi.addOpeningCharge, {
+    params: { id },
+    body: { number: 'OLD-1', date: '2026-12-01', amountFils: 84_000 },
+  })
+  await page.goto('/pos/accounts')
+  await page.getByRole('button', { name: /Creek Offices/ }).click()
+  await page.getByRole('button', { name: /^Bank transfer:\sAED\s840\.00/ }).click()
+  await expect(page.getByRole('button', { name: /Creek Offices.*Owes nothing/ })).toBeVisible()
+})
+
 const PAGES = [
+  '/pos/accounts',
+  '/money/customer-accounts',
+  '/money/month-end',
   '/money/profit',
   '/money/cash-flow',
   '/money/expenses',

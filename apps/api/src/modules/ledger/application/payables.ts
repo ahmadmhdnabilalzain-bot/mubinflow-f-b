@@ -6,6 +6,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { accountIds, within } from './accounts.ts'
+import { returnReceipt } from './house-accounts.ts'
 import { writeEntry } from './journal.ts'
 import { claimableVat } from './vat.ts'
 
@@ -268,9 +269,13 @@ export async function settleCheque(
     .set({
       status: cleared ? 'cleared' : action === 'bounce' ? 'bounced' : 'cancelled',
       clearedOn: cleared ? date : null,
+      claimedVatFils: cleared ? vatFils : null,
     })
     .where('id', '=', id)
     .execute()
+  if (!cleared && cheque.houseAccountId && cheque.paymentId) {
+    await returnReceipt(ctx, cheque.paymentId, cheque.houseAccountId, date)
+  }
   if (cleared && cheque.purpose === 'recurring' && vatFils > 0) {
     await ctx.emit('ledger.expense_recorded', {
       sourceId: id,
@@ -283,7 +288,7 @@ export async function settleCheque(
     })
   }
   // A cheque to a supplier that did not go through leaves the bills open again.
-  if (!cleared && cheque.paymentId) {
+  if (!cleared && cheque.paymentId && cheque.purpose === 'supplier') {
     const settled = await ctx.tx
       .selectFrom('ledger.settlement')
       .select(['billId', 'amountFils'])

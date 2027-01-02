@@ -3,7 +3,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { TableBottles } from '@/features/nightlife/packages.tsx'
 import { SpendBar } from '@/features/nightlife/spend-bar.tsx'
+import { useSelectedTable, VipPlan } from '@/features/nightlife/vip-plan.tsx'
+import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -15,6 +18,7 @@ import {
   LinkButton,
   QueryView,
   SelectField,
+  Tabs,
   TextField,
   useErrorText,
   useToast,
@@ -54,13 +58,7 @@ export default function VipPage() {
                 {data.tables.length === 0 ? (
                   <EmptyState title={t('vip.empty')} body={t('vip.empty_hint')} />
                 ) : (
-                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
-                    {data.tables.map((table) => (
-                      <li key={table.tableId} data-table={table.name}>
-                        <TableCard eventId={event.id} table={table} />
-                      </li>
-                    ))}
-                  </ul>
+                  <Views eventId={event.id} tables={data.tables} />
                 )}
               </>
             )
@@ -68,6 +66,48 @@ export default function VipPage() {
         </QueryView>
       </div>
     </div>
+  )
+}
+
+function Views({ eventId, tables }: { eventId: string; tables: VipTable[] }) {
+  const t = useT('nightlife')
+  const [view, setView] = useState('plan')
+  const { selected, select } = useSelectedTable(tables)
+  const card = (table: VipTable) => (
+    <div data-vip={table.name}>
+      <TableCard eventId={eventId} table={table} />
+    </div>
+  )
+  return (
+    <Tabs
+      value={view}
+      onChange={setView}
+      tabs={[
+        {
+          key: 'plan',
+          label: t('vip.plan'),
+          content: (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+              <VipPlan tables={tables} selectedId={selected?.tableId ?? null} onSelect={select} />
+              <div aria-live="polite">
+                {selected ? card(selected) : <p className="text-ink-soft">{t('vip.choose')}</p>}
+              </div>
+            </div>
+          ),
+        },
+        {
+          key: 'list',
+          label: t('vip.list'),
+          content: (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+              {tables.map((table) => (
+                <li key={table.tableId}>{card(table)}</li>
+              ))}
+            </ul>
+          ),
+        },
+      ]}
+    />
   )
 }
 
@@ -108,6 +148,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
           {b.status !== 'booked' && <SpendBar spent={b.spentFils} minimum={b.minSpendFils} />}
         </>
       )}
+      {b?.status === 'seated' && b.orderId && <TableBottles orderId={b.orderId} guestName={b.name} />}
       <div className="flex flex-wrap gap-2">
         {!b && (
           <Button size="lg" onClick={() => setBooking(true)}>
@@ -134,6 +175,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
         )}
         {b?.status === 'seated' && b.orderId && (
           <>
+            <WristbandButton orderId={b.orderId} />
             <LinkButton size="lg" variant="secondary" to={`/pos/order/${b.orderId}`}>
               {t('vip.order')}
             </LinkButton>

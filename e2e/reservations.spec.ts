@@ -1,4 +1,4 @@
-import { BookingRules, floorApi, reservationsApi } from '@mubinflow/contracts'
+import { BookingRules, floorApi, guestsApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
@@ -94,6 +94,56 @@ test('a booking is moved by dragging it on the timeline, and a no-show shows in 
   await page.getByLabel('To').fill(tomorrow())
   await expect(page.getByText('100%')).toBeVisible()
   await expect(page.getByRole('row', { name: /Sami/ })).toContainText('No-show')
+})
+
+test('a guest pays the deposit on their own phone and the host sees it', async ({ page, browser }) => {
+  const { branchId } = await venue(page)
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({
+      online: true,
+      deposits: [
+        { minParty: 2, depositPerGuestFils: 5_000, noShowFeePerGuestFils: 4_000, lateCancelHours: 24 },
+      ],
+    }),
+    branchId,
+  })
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const guest = await phone.newPage()
+  await guest.goto(`/book/${branchId}`)
+  await expect(guest.getByTestId('deposit-terms')).toContainText(/AED\s100\.00/)
+  await guest.getByLabel('Date').fill(tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByLabel('Name').fill('Mariam')
+  await guest.getByLabel('Phone').fill('0501239999')
+  await guest.getByRole('button', { name: 'Book my table' }).click()
+  await guest.getByRole('button', { name: /^Pay deposit AED\s100\.00$/ }).click()
+  // The practice payment page of the built-in gateway.
+  await guest.getByRole('button', { name: /^Pay/ }).click()
+  await expect(guest.getByTestId('deposit')).toContainText(/Deposit paid: AED\s100\.00/)
+  await phone.close()
+
+  await page.goto(`/host?date=${tomorrow()}`)
+  await page.locator('[data-reservation="Mariam"]').getByText('Mariam').click()
+  await expect(page.getByRole('dialog')).toContainText(/Deposit paid\s*AED\s100\.00/)
+})
+
+test('a guest on the do-not-serve list is flagged at the host stand', async ({ page }) => {
+  const { branchId } = await venue(page)
+  const guest = await api(page.request, guestsApi.create, { body: { name: 'Omar', phones: ['0501234567'] } })
+  await api(page.request, guestsApi.setStatus, {
+    params: { id: guest.id },
+    body: { vip: false, blockedReason: 'Left without paying' },
+  })
+  await api(page.request, reservationsApi.book, {
+    body: { date: today(), time: '22:00', partySize: 2, name: 'Omar', phone: '0501234567' },
+    branchId,
+  })
+  await page.goto('/host')
+  const row = page.locator('[data-reservation="Omar"]')
+  await expect(row).toContainText('Do not serve')
+  await row.getByText('Omar').click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('do-not-serve list')
 })
 
 test('a guest books on their phone, changes the time and cancels', async ({ page, browser }) => {

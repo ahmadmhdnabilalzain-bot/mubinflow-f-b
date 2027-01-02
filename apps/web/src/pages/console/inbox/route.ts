@@ -1,6 +1,9 @@
 import { MessagesSquare } from 'lucide-react'
-import { UnreadBadge } from '@/features/inbox/badge'
+import { lazy } from 'react'
 import { defineRoute } from '@/shared/lib/route'
+
+// Fetched with the side menu, not with the sign-in page: this file is read on every first visit.
+const UnreadBadge = lazy(async () => ({ default: (await import('@/features/inbox/badge')).UnreadBadge }))
 
 export default defineRoute({
   area: 'console',

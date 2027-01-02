@@ -7,6 +7,7 @@ import { useT } from '@/shared/i18n'
 import {
   Button,
   Card,
+  CheckboxField,
   MoneyField,
   PageHeader,
   QueryView,
@@ -337,6 +338,13 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
               </div>
             </div>
           ))}
+          {rules.deposits.length > 0 && (
+            <CheckboxField
+              label={t('rules.fee_vat')}
+              checked={rules.feeVat}
+              onChange={(feeVat) => set({ feeVat })}
+            />
+          )}
           <div>
             <Button
               variant="secondary"

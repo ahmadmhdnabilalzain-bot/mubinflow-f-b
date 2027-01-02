@@ -191,11 +191,26 @@ export function waitMinutes(input: {
 }
 
 /** What is asked up front and for not coming. Taking the money happens elsewhere. */
+/** The rule for a party of this size: the one with the largest size that fits. */
+export const ruleFor = (rules: readonly DepositRule[], party: number): DepositRule | undefined =>
+  [...rules].filter((r) => party >= r.minParty).sort((a, b) => b.minParty - a.minParty)[0]
+
+/**
+ * The rule a party is held to. Terms agreed at booking keep holding while the party is big enough for them,
+ * whatever the rules say now.
+ */
+export const termsFor = (
+  rules: readonly DepositRule[],
+  party: number,
+  agreed?: DepositRule | null,
+): DepositRule | undefined => (agreed && party >= agreed.minParty ? agreed : ruleFor(rules, party))
+
 export function amountsDue(
   rules: readonly DepositRule[],
   party: number,
+  agreed?: DepositRule | null,
 ): { depositFils: number; noShowFeeFils: number } {
-  const rule = [...rules].filter((r) => party >= r.minParty).sort((a, b) => b.minParty - a.minParty)[0]
+  const rule = termsFor(rules, party, agreed)
   return {
     depositFils: (rule?.depositPerGuestFils ?? 0) * party,
     noShowFeeFils: (rule?.noShowFeePerGuestFils ?? 0) * party,

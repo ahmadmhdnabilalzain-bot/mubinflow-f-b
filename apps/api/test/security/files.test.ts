@@ -103,6 +103,16 @@ describe('the request log', () => {
     expect(safeUrl('/api/guest/unsubscribe/tok')).toBe('/api/guest/unsubscribe/***')
     expect(safeUrl('/api/guest/join/code')).toBe('/api/guest/join/***')
     expect(safeUrl('/api/guest/feedback/code')).toBe('/api/guest/feedback/***')
+    for (const address of [
+      '/track/s3cretKey',
+      '/api/track/s3cretKey',
+      '/supplier-order/s3cretKey',
+      '/api/purchasing/public/orders/s3cretKey',
+      `/quote/${id}/s3cretKey`,
+      `/api/public/segments/quote/${id}/s3cretKey/accept`,
+    ]) {
+      expect(safeUrl(address)).not.toContain('s3cretKey')
+    }
     expect(safeUrl('/api/guests?q=0501234567')).toBe('/api/guests?***')
     expect(safeUrl('/api/inbox/do-not-call/%2B971501234567')).toBe('/api/inbox/do-not-call/***')
     expect(safeUrl(`/api/catalog/items/${id}`)).toBe(`/api/catalog/items/${id}`)

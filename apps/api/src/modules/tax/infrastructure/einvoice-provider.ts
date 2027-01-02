@@ -16,7 +16,8 @@ export interface ReceivedInvoice {
   netFils: number
   vatFils: number
   totalFils: number
-  data: unknown
+  /** The document as the provider gave it. Its lines, when readable, start the draft of a supplier bill. */
+  data: { lines?: { description: string; netFils: number; vatFils: number }[] } & Record<string, unknown>
 }
 
 /** An accredited e-invoicing provider (ASP). Throwing means it could not be reached: the send is tried again. */
