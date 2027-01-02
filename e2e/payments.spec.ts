@@ -1087,3 +1087,50 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a tip written on the card slip is keyed in afterwards (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const paymentId = crypto.randomUUID()
+    await api(page.request, paymentsApi.startCard, {
+      params: { id: order.checks[0]?.id ?? '' },
+      body: { paymentId, amountFils: 4_500 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            section: 'Tips on card slips',
+            add: 'Add the tip',
+            amount: 'Tip written on the slip',
+            done: 'Tip added',
+            soFar: /Tip AED\s5\.00/,
+          }
+        : {
+            section: 'إكراميات قسائم البطاقة',
+            add: 'أضف الإكرامية',
+            amount: 'الإكرامية المكتوبة على القسيمة',
+            done: 'أُضيفت الإكرامية',
+            soFar: /الإكرامية .*5\.00/,
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/pos/shift')
+    const slips = page.getByRole('region', { name: words.section })
+    await slips.getByRole('button', { name: words.add }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(words.amount).fill('5')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.add }).click()
+    await expect(page.getByText(words.done).first()).toBeVisible()
+    await expect(slips).toContainText(words.soFar)
+    await expectGoodPage(page)
+  })
+}

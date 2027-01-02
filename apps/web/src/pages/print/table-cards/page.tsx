@@ -1,4 +1,4 @@
-import { catalogApi, floorApi, type QrCard } from '@mubinflow/contracts'
+import { catalogApi, floorApi, guestOrderingApi, type QrCard } from '@mubinflow/contracts'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -86,6 +86,38 @@ export default function TableCardsPage() {
   )
 }
 
+/** The same table on the venue's own computer, for a guest with its Wi-Fi and no internet. */
+const onVenueWifi = (venueUrl: string, url: string) => venueUrl.replace(/\/$/, '') + new URL(url).pathname
+
+function NoInternet({ url, small }: { url: string; small: boolean }) {
+  const { size, path } = qrDrawing(url)
+  const width = small ? '16mm' : '22mm'
+  return (
+    <div data-venue-code className={cx('flex items-center gap-[2mm]', small && 'order-3')}>
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        role="img"
+        aria-label={url}
+        shapeRendering="crispEdges"
+        style={{ width, height: width }}
+      >
+        <rect width={size} height={size} fill="#fff" />
+        <path d={path} fill="#000" />
+      </svg>
+      {!small && (
+        <div className="text-[7.5pt] text-start">
+          <p lang="en" dir="ltr">
+            {en['card.no_internet']}
+          </p>
+          <p lang="ar" dir="rtl">
+            {ar['card.no_internet']}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
   const t = useT('floor')
   const layout = SIZES[size]
@@ -139,7 +171,9 @@ function CutMarks() {
 
 /** One card, always in both languages: the guest decides which one to read. */
 function TableCard({ card, size }: { card: QrCard; size: Size }) {
-  const { me, branch } = useSession()
+  const { me, branch, can } = useSession()
+  const guests = useApi(guestOrderingApi.getSettings, { enabled: can('ordering.setup') })
+  const venueUrl = guests.data?.venueUrl
   // A company can run several brands: the card carries the one whose menu a phone at this table will see.
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'table_qr' } })
   const brand = me.brands.find((b) => b.id === menu.data?.menus[0]?.brandId) ?? me.brands[0]
@@ -205,6 +239,7 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
         <path d={path} fill="#000" />
       </svg>
       {!small && <Say large={size === 'large'} />}
+      {venueUrl && <NoInternet url={onVenueWifi(venueUrl, card.url)} small={small} />}
     </article>
   )
 }

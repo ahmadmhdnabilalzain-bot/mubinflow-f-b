@@ -1,6 +1,7 @@
 import { type Allergen, OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
+import { guestSettings } from './guest/visit.ts'
 import { tellFloor } from './guest-news.ts'
 import { sendLines, warnKitchen } from './kitchen.ts'
 import {
@@ -144,7 +145,10 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   if (forId) {
     throw conflict('needs_id_ask', `Please order ${forId.name} with our staff`, { about: forId.name })
   }
-  const waits = priced.lines.map((l) => !payFirst && ((input.hold ?? acceptGuestOrders) || l.needsIdCheck))
+  const unconfirmed = input.tableId !== undefined && (await unconfirmedTable(ctx, order))
+  const waits = priced.lines.map(
+    (l) => !payFirst && ((input.hold ?? (acceptGuestOrders || unconfirmed)) || l.needsIdCheck),
+  )
   if (payFirst) {
     await ctx.tx
       .updateTable('ordering.guestOrder')
@@ -185,6 +189,22 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     awaitingStaff: waitingLineIds.length > 0,
     payBy: payFirst ?? null,
   }
+}
+
+/**
+ * Where the venue asks a waiter to confirm a free table: nobody of the staff opened it, and nothing on it has gone to
+ * the kitchen yet. A photograph of the code, used from elsewhere, then cooks nothing.
+ */
+async function unconfirmedTable(ctx: Ctx, order: OrderRow): Promise<boolean> {
+  if (order.waiterId || (await guestSettings(ctx)).tableCheck !== 'first_order') return false
+  const sent = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select('id')
+    .where('orderId', '=', order.id)
+    .where('sentAt', 'is not', null)
+    .limit(1)
+    .executeTakeFirst()
+  return sent === undefined
 }
 
 /** A delivery fee without anything to deliver is not owed. */
