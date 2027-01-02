@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 /** Building blocks used by every module's contracts. */
-export const Id = z.uuid()
+/** In one spelling. A counter or a lock named after an id must not be dodged by writing it in capitals. */
+export const Id = z.uuid().toLowerCase()
 export const IdParams = z.object({ id: Id })
 export const Fils = z.int()
 export const PositiveFils = z.int().min(0)

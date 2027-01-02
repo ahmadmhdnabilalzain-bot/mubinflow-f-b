@@ -805,6 +805,7 @@ describe('the online shop', () => {
     openFrom: null,
     openTo: null,
     acceptFirst: false,
+    unprovenPerHour: 20,
     onlinePayment: false,
     maxOrderFils: 20_000,
     coverFileId: null,
@@ -877,6 +878,21 @@ describe('the online shop', () => {
       await t.drainEvents()
       expect((await tickets()).map((x) => x.state)).toEqual(['new'])
       expect((await state(guest)).payBy).toBeNull()
+    })
+
+    it('neither holds new numbers for staff nor counts them, as the money is the proof', async () => {
+      await save({ payFirstPickup: true, unprovenPerHour: 1 })
+      const from = async (number: string) =>
+        send(await visitor(), [latte()], { fulfilment: { ...pickup, phone: number } })
+      for (const number of ['0503333341', '0503333342', '0503333343']) {
+        const sent = await from(number)
+        expect(sent).toMatchObject({ waiting: false })
+        expect(sent.payBy).not.toBeNull()
+      }
+      // Without paying first the allowance is still whole, and only then used up.
+      await save({ unprovenPerHour: 1 })
+      expect(await from('0503333344')).toMatchObject({ waiting: false, payBy: null })
+      expect(await from('0503333345')).toMatchObject({ waiting: true, payBy: null })
     })
 
     it('gives up an unpaid order, returns its portions and never shows it to the kitchen', async () => {
