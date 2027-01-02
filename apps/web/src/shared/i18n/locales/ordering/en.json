@@ -892,5 +892,6 @@
   "qr.why_paid": "There is nothing left to pay on this bill.",
   "qr.why_practice": "A practice bill cannot be paid.",
   "qr.print": "Scan to pay this bill",
-  "qr.print_until": "Valid until {time}"
+  "qr.print_until": "Valid until {time}",
+  "errors.bill_code_old": "This code is old. Print the bill again"
 }
