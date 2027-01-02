@@ -6,6 +6,10 @@ import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { EmptyState, ExportButton, PageHeader, PrintButton, QueryView, Table, TextField } from '@/shared/ui'
 
+/** A larger bill than others' is the sign of someone who offers more. */
+const perBill = (s: { salesFils: number; invoices: number }) =>
+  s.invoices ? Math.round(s.salesFils / s.invoices) : 0
+
 export default function PerformancePage() {
   const t = useT('people')
   const localName = useLocalName()
@@ -35,6 +39,7 @@ export default function PerformancePage() {
                 { header: t('perf.sales'), kind: 'money', value: (s) => s.salesFils },
                 { header: t('perf.invoices'), kind: 'number', value: (s) => s.invoices },
                 { header: t('perf.perHour'), kind: 'money', value: (s) => s.perHourFils },
+                { header: t('perf.perBill'), kind: 'money', value: (s) => perBill(s) },
               ]}
             />
             <PrintButton />
@@ -85,6 +90,13 @@ export default function PerformancePage() {
                       key: 'count',
                       header: t('perf.invoices'),
                       cell: (s) => format.number(s.invoices),
+                      align: 'end',
+                      optional: true,
+                    },
+                    {
+                      key: 'bill',
+                      header: t('perf.perBill'),
+                      cell: (s) => (s.invoices ? format.amount(perBill(s)) : '—'),
                       align: 'end',
                       optional: true,
                     },

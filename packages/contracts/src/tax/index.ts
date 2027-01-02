@@ -155,6 +155,8 @@ export const CreditNoteDocument = z.object({
   reason: z.string(),
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
+  /** Who issued it. */
+  issuedByName: z.string().nullish(),
 })
 export type CreditNoteDocument = z.infer<typeof CreditNoteDocument>
 

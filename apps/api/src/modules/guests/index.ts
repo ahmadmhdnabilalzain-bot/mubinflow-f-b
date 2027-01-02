@@ -10,9 +10,12 @@ import { guestsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from guests. */
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
-export { type GuestContact, guestContact } from './application/contact.ts'
+export { type GuestContact, guestContact, servedBefore } from './application/contact.ts'
+export { eraseAllGuests } from './application/everybody.ts'
+export { addFeedback } from './application/feedback.ts'
 export { blockedGuests, guestForOrder } from './application/for-order.ts'
 export {
+  adjustLoyalty,
   cancelRedemption,
   loyaltyFor,
   loyaltyLiability,
@@ -21,14 +24,17 @@ export {
 } from './application/loyalty.ts'
 export { findOrCreateGuest } from './application/profiles.ts'
 export { lookupGuests } from './application/queries.ts'
+export { type ImportedBefore, importGuests, takeBackImportedGuest } from './application/transfer.ts'
 export {
   balance,
+  bringOverGiftCard,
   cancelValue,
   codeForSale,
   giveBack,
   issue,
   listValue,
   spend,
+  takeBackGiftCard,
 } from './application/value.ts'
 
 export const guestsModule: AppModule = {

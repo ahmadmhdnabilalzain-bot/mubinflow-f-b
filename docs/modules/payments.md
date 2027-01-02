@@ -20,7 +20,8 @@
 
 - `startOnlinePayment(ctx, { purpose, checkId?, reference?, amountFils, tipFils, returnPath, language })` gives `{ paymentId, payUrl }`.
 - `onlinePayment(ctx, paymentId)` gives `{ state, amountFils, tipFils, invoiceId? }`.
-- `setCardTerminal(terminal)` connects a card terminal. `setReceiptPrinter(printer)` in `features/payments/printing.ts` connects a receipt printer and drawer. Until then the browser prints.
+- Printers, the drawer and the card terminal are the `devices` module (`docs/modules/devices.md`). The drawer opens when cash is taken or given back and on every drawer action, and the receipt prints when a till payment completes a bill. With none set up, nothing happens and the browser prints.
+- A card sent to a terminal stays waiting until `devices.terminal_answered` arrives. Saying "declined" or "unsure" by hand also stops an amount that has not reached the terminal.
 
 ## With a server in the venue
 
@@ -30,6 +31,5 @@
 ## Open
 
 - The Ziina and Stripe adapters were written without access to the live services and were never run against them. Try each with a test account before a restaurant uses it.
-- No card terminal and no receipt printer is connected yet.
 - Removing a reward on the pay screen gives the points back. Removing its discount on the order screen does not.
 - The ledger finds the waiting account of a payout from the payments it has booked. A payout handled before them is taken from the card account, also when it was online money. A `method` in `payments.settled` would close this.

@@ -102,7 +102,7 @@ export function ImportDialog({
           <input type="file" accept=".xlsx,.csv" onChange={(e) => choose(e.target.files?.[0])} />
         </label>
         {problem && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="whitespace-pre-line text-danger">
             {problem}
           </p>
         )}

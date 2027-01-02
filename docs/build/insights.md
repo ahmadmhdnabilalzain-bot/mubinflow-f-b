@@ -1,6 +1,6 @@
 # dashboards, reports and alerts (module `insights`, migrations 2400-2449)
 
-Starts from `claude/stage-2`.
+Starts from `claude/stage-3`.
 
 Checklist 7.21, 7.17 (branch comparison). Requests 8, 10, 14, 17 in the plan.
 

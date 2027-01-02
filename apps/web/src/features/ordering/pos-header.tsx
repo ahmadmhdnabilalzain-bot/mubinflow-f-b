@@ -1,5 +1,14 @@
 import { identityApi } from '@mubinflow/contracts'
-import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
+import {
+  Banknote,
+  ChefHat,
+  GraduationCap,
+  Languages,
+  LayoutGrid,
+  LogOut,
+  Martini,
+  Settings,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
@@ -30,7 +39,8 @@ export function PosHeader({
 }) {
   const t = useT('ordering')
   const common = useT('common')
-  const { me, can } = useSession()
+  const { me, can, branch } = useSession()
+  const night = branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
@@ -57,6 +67,12 @@ export function PosHeader({
             <span className="hidden lg:inline">{t('payments:nav.till')}</span>
           </NavLink>
         )}
+        {night && can('ordering.take_orders') && (
+          <NavLink to="/pos/bar" className={tab} aria-label={t('nightlife:nav.night')}>
+            <Martini className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('nightlife:nav.night')}</span>
+          </NavLink>
+        )}
         {can('ordering.run_kitchen') && (
           <NavLink to="/pos/kitchen" className={tab} aria-label={t('nav.kitchen')}>
             <ChefHat className="size-6" aria-hidden />
@@ -76,6 +92,16 @@ export function PosHeader({
       {children}
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
+        {can('ordering.take_orders') && (
+          <Link
+            to="/pos/practice"
+            aria-label={t('practice.title')}
+            title={t('practice.title')}
+            className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
+          >
+            <GraduationCap className="size-5" aria-hidden />
+          </Link>
+        )}
         {!me.device && (
           <Link
             to="/"

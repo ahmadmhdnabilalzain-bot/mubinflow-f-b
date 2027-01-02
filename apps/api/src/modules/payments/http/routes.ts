@@ -3,7 +3,7 @@ import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
-import { cardResult, sendToTerminal, startCard } from '../application/card.ts'
+import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
 import { usePass } from '../application/passes.ts'
@@ -49,7 +49,9 @@ export function paymentsRoutes(implement: Implement): void {
   implement(api.usePass, (ctx, { params, body }) => usePass(ctx, params.id, body))
   implement(api.startCard, (ctx, { params, body }) => startCard(ctx, params.id, body))
   implement(api.sendToTerminal, (ctx, { params }) => sendToTerminal(ctx, params.id))
-  implement(api.cardResult, (ctx, { params, body }) => cardResult(ctx, params.id, body.result, body.detail))
+  implement(api.cardResult, (ctx, { params, body }) =>
+    sayCardResult(ctx, params.id, body.result, body.detail),
+  )
   implement(api.cancelOnline, async (ctx, { params }) => ({
     id: params.id,
     state: await cancelOnline(ctx, params.id),

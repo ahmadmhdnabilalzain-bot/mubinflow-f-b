@@ -8,7 +8,7 @@ import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
+import { BrandArea, Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
 
 export default function BookPage() {
   const t = useT('reservations')
@@ -34,19 +34,21 @@ export default function BookPage() {
   const pick = (en: string | null, ar: string | null) => (lang === 'ar' ? (ar ?? en) : en)
   return (
     <GuestShell>
-      <h1 className="text-2xl font-semibold">
-        <bdi>{pick(v.name, v.nameAr)}</bdi>
-      </h1>
-      <p className="mb-6 text-ink-soft">
-        <bdi>
-          {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
-        </bdi>
-      </p>
-      {v.online ? (
-        <BookForm branchId={branchId} venue={v} />
-      ) : (
-        <EmptyState title={t('guest.closed')} body={v.phone ? t('guest.call', { phone: v.phone }) : ''} />
-      )}
+      <BrandArea brand={v.brand}>
+        <h1 className="text-2xl font-semibold">
+          <bdi>{pick(v.name, v.nameAr)}</bdi>
+        </h1>
+        <p className="mb-6 text-ink-soft">
+          <bdi>
+            {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
+          </bdi>
+        </p>
+        {v.online ? (
+          <BookForm branchId={branchId} venue={v} />
+        ) : (
+          <EmptyState title={t('guest.closed')} body={v.phone ? t('guest.call', { phone: v.phone }) : ''} />
+        )}
+      </BrandArea>
     </GuestShell>
   )
 }

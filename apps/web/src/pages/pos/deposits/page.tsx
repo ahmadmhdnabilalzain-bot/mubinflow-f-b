@@ -2,7 +2,6 @@ import { type Deposit, paymentsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { openCashDrawer } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -41,7 +40,6 @@ export default function DepositsPage() {
   const take = useAction(paymentsApi.takeDeposit, {
     refreshes: REFRESH,
     onDone: () => {
-      if (method === 'cash') openCashDrawer()
       setName('')
       setAmount(null)
       setPaymentId(newId())
@@ -137,7 +135,6 @@ function Return({ deposit, onClose }: { deposit: Deposit; onClose: () => void })
   const back = useAction(paymentsApi.refundDeposit, {
     refreshes: REFRESH,
     onDone: () => {
-      if (deposit.method === 'cash') openCashDrawer()
       onClose()
     },
   })

@@ -61,6 +61,7 @@
   "errors.already_exists": "This already exists.",
   "errors.network": "No connection to the server.",
   "errors.too_many_requests": "Too many requests. Wait a moment.",
+  "errors.pack_off": "This page is for another kind of venue.",
   "errors.bad_request": "The request was not understood.",
   "errors.branch_required": "Choose a branch first.",
   "errors.venue_offline": "The venue is not connected right now. Nothing was changed.",
@@ -113,5 +114,10 @@
   "import.action_other": "Import {count} rows",
   "import.not_in_file": "Not in the file",
   "import.unreadable": "This file could not be read.",
+  "errors.not_in_plan": "Your plan does not include this.",
+  "errors.account_limited": "This waits until the account is in order. Selling is not affected. See Settings, Subscription.",
+  "errors.selling_stopped": "New orders are stopped for this account. Open orders can be finished and paid. See Settings, Subscription.",
+  "errors.support_read_only": "Support can look, and cannot change anything.",
+  "plan.see": "See plans",
   "branch_paused": "This branch is paused: nothing new can be sold. Open bills can still be paid."
 }

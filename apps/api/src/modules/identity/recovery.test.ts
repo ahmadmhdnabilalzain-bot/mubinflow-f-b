@@ -178,6 +178,11 @@ describe('a lost second factor', () => {
     await expect(waiter.call(identityApi.me)).rejects.toMatchObject({ status: 401 })
     const users = await company.owner.call(identityApi.listUsers)
     expect(users.find((u) => u.id === waiter.userId)).toMatchObject({ hasTwoStep: false })
+    // Nor off somebody who can do more than the manager can.
+    const accountant = await t.person(company, 'accountant')
+    await expect(
+      manager.call(identityApi.resetTwoStep, { params: { id: accountant.userId } }),
+    ).rejects.toMatchObject({ code: 'role_too_strong' })
     const ownerId = (await company.owner.call(identityApi.me)).user.id
     await expect(manager.call(identityApi.resetTwoStep, { params: { id: ownerId } })).rejects.toMatchObject({
       code: 'owner_only',

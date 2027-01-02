@@ -1,6 +1,6 @@
 import { type BuiltinRole, PERMISSION_KEYS, type Permission, permissionsOf } from '@mubinflow/contracts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import type { Actor } from './actor.ts'
+import { type Actor, HIDDEN_FROM_SUPPORT, PASSWORD_ONLY } from './actor.ts'
 import { hashToken, newToken } from './crypto.ts'
 import { type Database, json, type Tx, withSystem } from './db.ts'
 import { relayedSession } from './relay.ts'
@@ -89,7 +89,7 @@ export async function readSession(
 ): Promise<SessionInfo | null> {
   const relayed = relayedSession(request, kind)
   if (relayed) {
-    const actor = await withSystem(db, (tx) => loadActor(tx, relayed))
+    const actor = await withSystem(db, (tx) => loadActor(tx, relayed, now))
     return actor && { companyId: relayed.companyId, actor, expiresAt: now.toISOString() }
   }
   const token = tokenFrom(request, kind)
@@ -104,7 +104,7 @@ export async function readSession(
       .where('expiresAt', '>', now.toISOString())
       .executeTakeFirst()
     if (!session) return null
-    const actor = await loadActor(tx, { ...session, data: session.data as Record<string, unknown> })
+    const actor = await loadActor(tx, { ...session, data: session.data as Record<string, unknown> }, now)
     return actor && { companyId: session.companyId, actor, expiresAt: session.expiresAt }
   })
 }
@@ -118,7 +118,28 @@ interface StoredSession {
   data: Record<string, unknown>
 }
 
-async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> {
+/** A support session holds only as long as the company's grant does, so ending it there ends it here. */
+async function loadSupport(tx: Tx, session: StoredSession, base: Omit<Actor, 'kind' | 'name'>, now: Date) {
+  const grant = await tx
+    .selectFrom('operator.supportGrant')
+    .select('id')
+    .where('id', '=', session.data.support as string)
+    .where('companyId', '=', session.companyId)
+    .where('endedAt', 'is', null)
+    .where('expiresAt', '>', now.toISOString())
+    .executeTakeFirst()
+  const staff = await tx
+    .selectFrom('operator.staff')
+    .select('name')
+    .where('id', '=', session.subjectId)
+    .where('disabledAt', 'is', null)
+    .executeTakeFirst()
+  if (!grant || !staff) return null
+  const everywhere = new Set(PERMISSION_KEYS.filter((p) => !HIDDEN_FROM_SUPPORT.includes(p)))
+  return { ...base, kind: 'operator' as const, name: `MubinFlow support: ${staff.name}`, everywhere }
+}
+
+async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Actor | null> {
   const base = {
     id: session.subjectId,
     sessionId: session.id,
@@ -131,14 +152,24 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
   if (session.kind === 'guest') {
     return { ...base, kind: 'guest', name: 'Guest', homeBranchId: (session.data.branchId as string) ?? null }
   }
+  if (session.kind === 'user' && typeof session.data.support === 'string') {
+    return loadSupport(tx, session, base, now)
+  }
   if (session.kind === 'operator') {
     const operator = await tx
-      .selectFrom('identity.operatorUser')
-      .select('name')
+      .selectFrom('operator.staff')
+      .select(['name', 'role'])
       .where('id', '=', session.subjectId)
       .where('disabledAt', 'is', null)
       .executeTakeFirst()
-    return operator ? { ...base, kind: 'operator', name: operator.name } : null
+    return operator
+      ? {
+          ...base,
+          kind: 'operator',
+          name: operator.name,
+          data: { ...session.data, staffRole: operator.role },
+        }
+      : null
   }
 
   const deviceId = session.kind === 'device' ? session.subjectId : session.deviceId
@@ -171,7 +202,15 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
     .executeTakeFirst()
   if (!user || user.status === 'closed') return null
   if (Number(session.data.epoch ?? 0) < user.sessionEpoch) return null
-  const granted = await permissionsOfUser(tx, session.subjectId)
+  let granted = await permissionsOfUser(tx, session.subjectId)
+  // A session with a device was opened with a PIN.
+  if (deviceId) {
+    const floor = (set: ReadonlySet<Permission>) => new Set([...set].filter((p) => !PASSWORD_ONLY.has(p)))
+    granted = {
+      everywhere: floor(granted.everywhere),
+      byBranch: new Map([...granted.byBranch].map(([id, set]) => [id, floor(set)])),
+    }
+  }
   return { ...base, ...granted, kind: 'user', name: user.name, homeBranchId: device?.branchId ?? null }
 }
 

@@ -55,6 +55,8 @@ export async function usePass(
     }
   }
   const check = await openCheck(ctx, checkId)
+  // A pass is real money: a practice bill cannot use it up.
+  if (check.practice) throw conflict('practice_no_rewards', 'A practice bill cannot use points')
   // A terminal or a guest's page is taking an amount: the bill must not shrink under it.
   if ((await reservedFils(ctx, checkId)) > 0) {
     throw conflict('payment_in_progress', 'Somebody else is paying this bill right now')

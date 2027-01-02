@@ -462,6 +462,25 @@ export function pointsDraft(
   }
 }
 
+/** Gift cards sold by the system used before: money already taken, still owed to whoever holds the card. */
+export function openingCreditDraft(
+  change: EventPayload<'guests.credit_changed'>,
+  eventId: string,
+  date: string,
+): Draft {
+  return {
+    sourceType: 'opening_credit',
+    sourceKey: eventId,
+    date,
+    memoKey: 'opening_credit',
+    memo: {},
+    lines: [
+      debit('opening', change.valueFils),
+      credit(change.kind === 'store_credit' ? 'store_credit' : 'gift_cards', change.valueFils),
+    ],
+  }
+}
+
 /**
  * Gift cards, passes and credit that change without money moving: given away, run out or corrected. Selling,
  * spending and refunding are booked with the money (see paymentDraft), so they give nothing here.

@@ -8,7 +8,16 @@ import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, ConfirmDialog, EmptyState, Loading, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  BrandArea,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  Loading,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 export default function MyBookingPage() {
   const t = useT('reservations')
@@ -41,80 +50,82 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
   const v = venue.data
   return (
     <div className="grid gap-4">
-      {v && (
-        <p className="text-lg font-medium">
-          <bdi>{lang === 'ar' ? (v.nameAr ?? v.name) : v.name}</bdi>
-        </p>
-      )}
-      <p className="text-lg">
-        {t('guest.summary', {
-          date: format.date(booking.at),
-          time: format.time(booking.at),
-          count: booking.partySize,
-        })}
-      </p>
-      <p>
-        <bdi>{booking.name}</bdi>
-      </p>
-      {booking.status !== 'booked' && (
-        <p role="status" className="font-medium">
-          {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
-        </p>
-      )}
-      {booking.depositFils > 0 && (
-        <p className="font-medium" data-testid="deposit">
-          {booking.depositPaidFils >= booking.depositFils
-            ? t('guest.deposit_paid', { amount: format.money(booking.depositPaidFils) })
-            : booking.status === 'booked'
-              ? t('guest.deposit', { amount: format.money(booking.depositFils) })
-              : booking.depositPaidFils > 0
-                ? t('guest.deposit_kept', { amount: format.money(booking.depositPaidFils) })
-                : null}
-        </p>
-      )}
-      {booking.canPay && (
-        <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
-      )}
-      {booking.noShowFeeFils > 0 && booking.status === 'booked' && (
-        <p className="text-ink-soft">
-          {t('guest.terms_fee', {
-            amount: format.money(booking.noShowFeeFils),
-            hours: booking.lateCancelHours ?? 0,
+      <BrandArea brand={v?.brand}>
+        {v && (
+          <p className="text-lg font-medium">
+            <bdi>{lang === 'ar' ? (v.nameAr ?? v.name) : v.name}</bdi>
+          </p>
+        )}
+        <p className="text-lg">
+          {t('guest.summary', {
+            date: format.date(booking.at),
+            time: format.time(booking.at),
+            count: booking.partySize,
           })}
         </p>
-      )}
-      {booking.canChange && !changing && (
-        <div className="grid gap-2">
-          {booking.canMove && (
-            <Button size="lg" onClick={() => setChanging(true)}>
-              {t('guest.change')}
-            </Button>
-          )}
-          <Button size="lg" variant="secondary" onClick={() => setAsking(true)}>
-            {t('guest.cancel')}
-          </Button>
-        </div>
-      )}
-      {booking.canChange && changing && v && (
-        <Change token={token} booking={booking} venue={v} onDone={() => setChanging(false)} />
-      )}
-      {!booking.canChange && booking.status === 'booked' && (
-        <p>{v?.phone ? t('guest.call', { phone: v.phone }) : t('errors.too_late_online')}</p>
-      )}
-      {cancel.error && (
-        <p role="alert" className="text-danger">
-          {errorText(cancel.error)}
+        <p>
+          <bdi>{booking.name}</bdi>
         </p>
-      )}
-      <ConfirmDialog
-        open={asking}
-        onClose={() => setAsking(false)}
-        onConfirm={() => cancel.mutate({ params: { token } })}
-        title={t('guest.cancel_title')}
-        body={t('guest.cancel_body')}
-        action={t('guest.cancel')}
-        busy={cancel.isPending}
-      />
+        {booking.status !== 'booked' && (
+          <p role="status" className="font-medium">
+            {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
+          </p>
+        )}
+        {booking.depositFils > 0 && (
+          <p className="font-medium" data-testid="deposit">
+            {booking.depositPaidFils >= booking.depositFils
+              ? t('guest.deposit_paid', { amount: format.money(booking.depositPaidFils) })
+              : booking.status === 'booked'
+                ? t('guest.deposit', { amount: format.money(booking.depositFils) })
+                : booking.depositPaidFils > 0
+                  ? t('guest.deposit_kept', { amount: format.money(booking.depositPaidFils) })
+                  : null}
+          </p>
+        )}
+        {booking.canPay && (
+          <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
+        )}
+        {booking.noShowFeeFils > 0 && booking.status === 'booked' && (
+          <p className="text-ink-soft">
+            {t('guest.terms_fee', {
+              amount: format.money(booking.noShowFeeFils),
+              hours: booking.lateCancelHours ?? 0,
+            })}
+          </p>
+        )}
+        {booking.canChange && !changing && (
+          <div className="grid gap-2">
+            {booking.canMove && (
+              <Button size="lg" onClick={() => setChanging(true)}>
+                {t('guest.change')}
+              </Button>
+            )}
+            <Button size="lg" variant="secondary" onClick={() => setAsking(true)}>
+              {t('guest.cancel')}
+            </Button>
+          </div>
+        )}
+        {booking.canChange && changing && v && (
+          <Change token={token} booking={booking} venue={v} onDone={() => setChanging(false)} />
+        )}
+        {!booking.canChange && booking.status === 'booked' && (
+          <p>{v?.phone ? t('guest.call', { phone: v.phone }) : t('errors.too_late_online')}</p>
+        )}
+        {cancel.error && (
+          <p role="alert" className="text-danger">
+            {errorText(cancel.error)}
+          </p>
+        )}
+        <ConfirmDialog
+          open={asking}
+          onClose={() => setAsking(false)}
+          onConfirm={() => cancel.mutate({ params: { token } })}
+          title={t('guest.cancel_title')}
+          body={t('guest.cancel_body')}
+          action={t('guest.cancel')}
+          busy={cancel.isPending}
+        />
+      </BrandArea>
     </div>
   )
 }

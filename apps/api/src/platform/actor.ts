@@ -16,6 +16,27 @@ export interface Actor {
   data: Record<string, unknown>
 }
 
+/**
+ * What a PIN never gives, however high the person who typed it: moving money, pay, who may sign in, and taking the
+ * company's data away. A PIN is four digits typed in front of guests. These need the email and password.
+ */
+export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
+  'identity.manage_company',
+  'identity.manage_users',
+  'payments.manage',
+  'sync.manage',
+  'guests.export',
+  'ledger.manage',
+  'ledger.pay_suppliers',
+  'people.view_pay',
+  'people.manage_pay',
+  'people.run_payroll',
+  'people.approve_payroll',
+  'tax.manage_settings',
+  'tax.file_returns',
+  'tax.manage_einvoicing',
+])
+
 const NONE: ReadonlySet<Permission> = new Set()
 
 export const SYSTEM_ACTOR: Actor = {
@@ -29,6 +50,37 @@ export const SYSTEM_ACTOR: Actor = {
   byBranch: new Map(),
   data: {},
 }
+
+/**
+ * Somebody of the seller's support looking into a company's account, with its permission. They only ever read, and what
+ * they read is written down for the company.
+ */
+export const isSupport = (actor: Actor): boolean =>
+  actor.kind === 'operator' && typeof actor.data.support === 'string'
+
+/** What support is never shown: health notes, pay, identity documents, and taking the data away. */
+export const HIDDEN_FROM_SUPPORT: readonly Permission[] = [
+  'guests.health',
+  'guests.export',
+  'people.view_pay',
+  'people.manage_pay',
+  'people.run_payroll',
+  'people.approve_payroll',
+  'people.manage_staff',
+  'operator.manage_subscription',
+  // The export of one guest carries their health notes, and the activity log names amounts of pay.
+  'guests.privacy',
+  'identity.view_audit',
+]
+
+/** Reads that hand out the codes guests order with, which would still work after support has left. */
+export const CLOSED_TO_SUPPORT: readonly string[] = [
+  '/floor/qr-cards',
+  '/ordering/guest-desk',
+  '/ordering/guest-settings',
+  // A guest's private link to their booking.
+  '/reservations/:id/link',
+]
 
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */
 export function can(actor: Actor, permission: Permission, branchId?: string | null): boolean {

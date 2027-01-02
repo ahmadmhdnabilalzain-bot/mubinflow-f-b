@@ -17,6 +17,8 @@ x-settings: &settings
   MF_NODE_KIND: ${MF_NODE_KIND:?Run install.sh first}
   MF_PUBLIC_URL: ${MF_PUBLIC_URL:?Run install.sh first}
   MF_SECRET_KEY: ${MF_SECRET_KEY:?Run install.sh first}
+  # The seller's public key: only licences signed with it are believed.
+  MF_LICENCE_PUBLIC_KEY: ${MF_LICENCE_PUBLIC_KEY:-}
   MF_DATABASE_URL: postgres://mubinflow_app:${MF_APP_PASSWORD:?Run install.sh first}@db:5432/mubinflow
 
 services:
@@ -53,7 +55,12 @@ services:
     environment:
       <<: *settings
       MF_CLOUD_URL: ${MF_CLOUD_URL:-}
-    volumes: [files:/data]
+      # What the backup container reports; the app shows it to the owner.
+      MF_STATUS_DIR: /status
+      MF_PROXIES: ${MF_PROXIES:-}
+    volumes:
+      - files:/data
+      - ${MF_BACKUP_DIR:-./backups}/status:/status:ro
     ports: ["${MF_LISTEN:-80}:4000"]
     depends_on:
       db: { condition: service_healthy }
@@ -65,6 +72,7 @@ services:
     restart: unless-stopped
     init: true
     command: [bash, /usr/local/bin/nightly]
+    security_opt: [no-new-privileges:true]
     environment:
       PGHOST: db
       PGUSER: mubinflow
@@ -73,14 +81,39 @@ services:
       MF_BACKUP_KEEP_DAYS: ${MF_BACKUP_KEEP_DAYS:-14}
       # Recognises the key that belongs to a backup, without giving it away.
       MF_KEY_MARK: ${MF_KEY_MARK:-}
+      # Encrypts the copy away from this computer.
+      MF_SECRET_KEY: ${MF_SECRET_KEY}
+      MF_COPY_ENABLED: ${MF_COPY_DIR:+yes}
       TZ: Asia/Dubai
     volumes:
       - ./nightly.sh:/usr/local/bin/nightly:ro
       - files:/data:ro
       - ${MF_BACKUP_DIR:-./backups}:/backups
+      - ${MF_COPY_DIR:-copy-unused}:/copy
     logging: *logging
     depends_on:
       db: { condition: service_healthy }
+
+  # In a venue, for phones: the certificate and https on the local network. See docs/INSTALL.md.
+  https-venue:
+    <<: *app
+    profiles: [https-venue]
+    # Writes beside the backup container, which is root, and keeps nothing else.
+    user: root
+    cap_add: [DAC_OVERRIDE]
+    restart: unless-stopped
+    command: [node, deploy/box/front-service.ts]
+    environment:
+      MF_HTTPS_NAME: ${MF_HTTPS_NAME:-}
+      MF_HTTPS_PROVIDER: ${MF_HTTPS_PROVIDER:-}
+      MF_HTTPS_TOKEN: ${MF_HTTPS_TOKEN:-}
+      MF_LAN_ADDRESS: ${MF_LAN_ADDRESS:-}
+    ports: ["${MF_HTTP_PORT:-80}:8080", "${MF_HTTPS_PORT:-443}:8443"]
+    volumes:
+      - certificates-venue:/state/certificates
+      - ${MF_BACKUP_DIR:-./backups}/status:/state/status
+    depends_on:
+      app: { condition: service_healthy }
 
   # Only for a server with its own internet address: fetches and renews the certificate for https.
   https:
@@ -98,3 +131,5 @@ volumes:
   db:
   files:
   certificates:
+  certificates-venue:
+  copy-unused:

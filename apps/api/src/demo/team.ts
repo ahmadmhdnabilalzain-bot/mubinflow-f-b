@@ -148,31 +148,50 @@ export interface DemoPerson {
   pin: string
 }
 
+/** Somebody who clocks in and out at their planned times. */
+export interface DemoClocker extends DemoPerson {
+  from: string
+  to: string
+  restDay: number
+}
+
 export interface DemoTeam {
   people: DemoPerson[]
   staffIds: string[]
+  clockers: DemoClocker[]
 }
 
 export async function hireTeam(venue: DemoVenue, today: string): Promise<DemoTeam> {
   const { owner, branchId } = venue
   const people: DemoPerson[] = []
   const staffIds: string[] = []
+  const clockers: DemoClocker[] = []
   for (const [i, person] of TEAM.entries()) {
     const id = newId()
     const startDate = addDays(today, -400 - i * 37)
-    let userId: string | null = null
-    if (person.role) {
-      const user = await owner.call(identityApi.createUser, {
-        body: {
-          name: person.name,
-          nameAr: person.nameAr,
-          ...(person.pin ? { pin: person.pin } : {}),
-          roles: [{ branchId, builtinRole: person.role, roleId: null }],
-        },
-      })
-      userId = user.id
-      if (person.pin) people.push({ userId, name: person.name, role: person.role, pin: person.pin })
-    }
+    // Those who do not serve or cook at a till still clock at the staff door.
+    const role = person.role ?? 'kitchen'
+    const pin = person.pin ?? String(8000 + i)
+    const user = await owner.call(identityApi.createUser, {
+      body: {
+        name: person.name,
+        nameAr: person.nameAr,
+        pin,
+        roles: [{ branchId, builtinRole: role, roleId: null }],
+      },
+    })
+    const userId = user.id
+    // Only these take orders in the story.
+    if (person.role) people.push({ userId, name: person.name, role, pin })
+    clockers.push({
+      userId,
+      name: person.name,
+      role,
+      pin,
+      from: person.from,
+      to: person.to,
+      restDay: person.restDay,
+    })
     await owner.call(peopleApi.saveStaff, {
       params: { id },
       body: {
@@ -224,19 +243,36 @@ export async function hireTeam(venue: DemoVenue, today: string): Promise<DemoTea
       ],
     },
   })
-  return { people, staffIds }
+  // The manager and the chef are certified, most of the team did the basic course.
+  const course = (kind: 'person_in_charge' | 'basic_food_safety', who: string[], months: number) =>
+    owner.call(peopleApi.recordTraining, {
+      body: {
+        course: kind,
+        provider: 'Emirates Food Safety Academy',
+        completedOn: addDays(today, -200),
+        expiresOn: addDays(today, months * 30 - 200),
+        staffIds: who,
+      },
+    })
+  await course('person_in_charge', [staffIds[0], staffIds[6]] as string[], 60)
+  await course('basic_food_safety', staffIds.slice(1, 10), 36)
+  return { people, staffIds, clockers }
 }
 
-/** This week and the next, as the manager has planned them. */
+/** How far back the story keeps attendance: enough for the reports, without weighing the demo down. */
+export const ATTENDANCE_DAYS = 14
+
+/** The three weeks before this one, this week and the next, as the manager has planned them. */
 export async function planRota(venue: DemoVenue, team: DemoTeam, today: string): Promise<void> {
   const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
   const monday = addDays(today, -((weekday(today) + 6) % 7))
+  const first = addDays(monday, -14)
   for (const [i, person] of TEAM.entries()) {
-    for (let d = 0; d < 14; d++) {
-      const day = addDays(monday, d)
+    for (let d = 0; d < 28; d++) {
+      const day = addDays(first, d)
       if (weekday(day) === person.restDay) continue
       // One shift next week still looks for somebody.
-      const open = d === 11 && person.job === 'waiter' && person.pin === '3333'
+      const open = d === 25 && person.job === 'waiter' && person.pin === '3333'
       await venue.owner.call(peopleApi.saveShift, {
         params: { id: newId() },
         body: {
@@ -249,7 +285,9 @@ export async function planRota(venue: DemoVenue, team: DemoTeam, today: string):
       })
     }
   }
-  await venue.owner.call(peopleApi.publishWeek, { body: { week: monday } })
+  for (const back of [-14, -7, 0]) {
+    await venue.owner.call(peopleApi.publishWeek, { body: { week: addDays(monday, back) } })
+  }
   await venue.owner.call(peopleApi.addLeave, {
     body: {
       staffId: team.staffIds[9] ?? '',
@@ -280,4 +318,31 @@ export async function setUpFloor({ owner }: DemoVenue): Promise<void> {
       body: { name, tableIds: part.map((t) => t.id) },
     })
   }
+}
+
+/** A message from the manager, read by some of the team. */
+export async function announce(
+  venue: DemoVenue,
+  team: DemoTeam,
+  reader: (person: DemoPerson, announcementId: string) => Promise<void>,
+): Promise<void> {
+  const id = newId()
+  await venue.owner.call(peopleApi.publishAnnouncement, {
+    params: { id },
+    body: {
+      texts: [
+        {
+          lang: 'en',
+          title: 'New winter menu from Sunday',
+          body: 'Tasting at 14:00 on Saturday. Please come if you are on the floor.',
+        },
+        {
+          lang: 'ar',
+          title: 'قائمة الشتاء الجديدة من يوم الأحد',
+          body: 'تذوّق الأطباق يوم السبت الساعة 14:00. نرجو حضور فريق الصالة.',
+        },
+      ],
+    },
+  })
+  for (const person of team.people.slice(0, 3)) await reader(person, id)
 }

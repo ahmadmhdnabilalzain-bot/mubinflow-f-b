@@ -23,7 +23,7 @@ create table identity.password_reset (
   user_id uuid not null,
   token_hash text not null,
   -- The password as it was when the link was asked for. Once it is changed any other way, the link is dead.
-  password_mark text not null,
+  password_mark_hash text not null,
   expires_at timestamptz not null,
   used_at timestamptz
 );

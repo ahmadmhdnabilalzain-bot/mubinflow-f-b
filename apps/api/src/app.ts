@@ -7,7 +7,7 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import websocket from '@fastify/websocket'
 import type { Endpoint } from '@mubinflow/contracts'
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { modules } from './modules.ts'
 import type { Config } from './platform/config.ts'
@@ -16,12 +16,15 @@ import { AppError } from './platform/errors.ts'
 import { FileStore } from './platform/files.ts'
 import { createImplement, openApi } from './platform/http.ts'
 import { LiveHub } from './platform/live.ts'
+import { safeUrl } from './platform/log-safe.ts'
 import { platformRoutes } from './platform/routes.ts'
 import type { Clock, Services } from './platform/services.ts'
 import { Worker } from './platform/worker.ts'
 
 export interface App {
   http: FastifyInstance
+  /** Every address the server answers under /api, for the test that tries each one. */
+  routes: { method: string; url: string }[]
   services: Services
   worker: Worker
   /** Starts live updates, the event worker and module services. Tests that only need requests skip this. */
@@ -36,12 +39,24 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     logger:
       config.logLevel === 'silent'
         ? false
-        : { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
+        : {
+            level: config.logLevel,
+            // A database error repeats the values it was given, which can be a guest's name or number.
+            redact: ['req.headers.authorization', 'req.headers.cookie', 'err.detail', 'err.where'],
+            serializers: {
+              req: (request: FastifyRequest) => ({
+                method: request.method,
+                url: safeUrl(request.url),
+                remoteAddress: request.ip,
+              }),
+            },
+          },
     trustProxy: (_address, hop) => hop < config.proxies,
     bodyLimit: 2 * 1024 * 1024,
     genReqId: () => crypto.randomUUID(),
   })
   const { db, pool } = createDatabase(config.databaseUrl)
+  const { db: side } = createDatabase(config.databaseUrl, 4)
   const handlers = modules.flatMap((m) => m.handlers ?? [])
   const schedules = modules.flatMap((m) => m.schedules ?? [])
   const { id: nodeId } = await withSystem(db, (tx) =>
@@ -51,12 +66,15 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     config,
     db,
     pool,
+    side,
     clock: options.clock ?? systemClock,
     log: http.log,
     files: new FileStore(config.dataDir),
     live: new LiveHub(config.databaseUrl),
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
     gate: null,
+    entitlement: null,
+    supportLog: null,
     guestUrl: () => config.publicUrl,
     nodeId,
   }
@@ -68,6 +86,8 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
         imgSrc: ["'self'", 'data:', 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: ["'self'", 'ws:', 'wss:'],
+        // A PDF attachment is shown beside its form from a blob the screen makes itself.
+        frameSrc: ["'self'", 'blob:'],
         // Venue servers are often opened by plain http on the local network.
         upgradeInsecureRequests: null,
       },
@@ -109,6 +129,13 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   })
 
   const registry: Endpoint[] = []
+  const routes: App['routes'] = []
+  http.addHook('onRoute', (route) => {
+    if (!route.url.startsWith('/api/')) return
+    for (const method of [route.method].flat()) {
+      if (method !== 'HEAD') routes.push({ method, url: route.url })
+    }
+  })
   await http.register(
     async (api) => {
       platformRoutes(api, services)
@@ -148,6 +175,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   const stops: (() => Promise<void>)[] = []
   return {
     http,
+    routes,
     services,
     worker,
     async startBackground() {
@@ -160,6 +188,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       await worker.stop()
       await services.live.stop()
       await http.close()
+      await side.destroy()
       await db.destroy()
     },
   }

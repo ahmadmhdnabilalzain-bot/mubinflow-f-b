@@ -1,10 +1,12 @@
 import { peopleApi, type Staff, type TeamOverview } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
-import { today } from '@/features/people/common'
+import { StaffFilesInCloud, today } from '@/features/people/common'
+import { StaffImport } from '@/features/people/staff-import'
 import { StaffPanel } from '@/features/people/staff-panel'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -28,12 +30,16 @@ export default function StaffPage() {
   const { me, can } = useSession()
   const staff = useApi(peopleApi.listStaff, { live: ['people'] })
   const overview = useApi(peopleApi.overview, { live: ['people', 'people.leave', 'people.attendance'] })
+  const [importing, setImporting] = useState(false)
   const [open, setOpen] = useState<{ id: string; isNew: boolean } | null>(null)
   const branchName = (id: string | null) => {
     const branch = me.branches.find((b) => b.id === id)
     return branch ? localName(branch) : t('staff.headOffice')
   }
-  const add = can('people.manage_staff') && (
+  // Staff files are kept in the cloud. A venue only reads them.
+  const atVenue = useVenueLink() !== null
+  const editable = can('people.manage_staff') && !atVenue
+  const add = editable && (
     <Button
       icon={<Plus className="size-4" aria-hidden />}
       onClick={() => setOpen({ id: newId(), isNew: true })}
@@ -71,10 +77,20 @@ export default function StaffPage() {
                 { header: t('staff.phone'), value: (s) => s.phone },
               ]}
             />
+            {editable && (
+              <Button
+                variant="secondary"
+                icon={<Upload className="size-4" aria-hidden />}
+                onClick={() => setImporting(true)}
+              >
+                {t('staff.import')}
+              </Button>
+            )}
             {add}
           </>
         }
       />
+      <StaffFilesInCloud path="team/staff" />
       {overview.data && overview.data.headcount > 0 && <Overview data={overview.data} />}
       <QueryView query={staff}>
         {(rows) =>
@@ -107,6 +123,7 @@ export default function StaffPage() {
           )
         }
       </QueryView>
+      {importing && <StaffImport onClose={() => setImporting(false)} />}
       {open && (
         <StaffPanel
           key={open.id}

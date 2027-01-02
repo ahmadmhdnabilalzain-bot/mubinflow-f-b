@@ -46,7 +46,7 @@ Screens looked at with demo data, English and Arabic: gift cards, till, gift car
 
 ## 5. Changes outside my modules, and new exports
 
-- **Ledger** (also worked on by `claude/accounts-rest`): handler `ledger.stored_value` on `guests.credit_changed` (`creditChangeDraft`, `onCreditChange`); account `given_away` (6410); account 2310 now "Gift cards and passes not yet used"; method `pass` maps to it; texts `memo.credit_given`, `memo.credit_written_off`.
+- **Ledger** (also worked on by `claude/accounts-rest`): handler `ledger.stored_value` on `guests.credit_changed` (`creditChangeDraft`, `onCreditChange`); account `given_away` (6410); passes are booked in account 2310 with the gift cards; method `pass` maps to it; texts `memo.credit_given`, `memo.credit_written_off`.
 - **Contracts**: optional `given` and `opening` on `guests.credit_changed` (`opening` is the same field `claude/setup` adds); payment method `pass`; guest visit can be blocked as `branch_paused`.
 - **Platform**: `session.ts` ends sessions by `app_user.session_epoch`.
 - **Ordering**: `discountFils` on the lines of `checkForPayment`; the blocked flag of an order is shown to everybody who sees it; selling is refused in a paused branch.

@@ -1,6 +1,16 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, IsoDateTime, Language, Name, Ok, PositiveFils } from '../shared/fields.ts'
+import {
+  GuestBrand,
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  Language,
+  Name,
+  Ok,
+  PositiveFils,
+} from '../shared/fields.ts'
 
 /** Public contract of the reservations module: endpoints, schemas and types. */
 
@@ -278,6 +288,7 @@ export const BookingVenue = z.object({
   lastDate: IsoDate,
   /** What a party of which size pays, shown before booking. */
   deposits: z.array(DepositRule),
+  brand: GuestBrand,
 })
 export type BookingVenue = z.infer<typeof BookingVenue>
 

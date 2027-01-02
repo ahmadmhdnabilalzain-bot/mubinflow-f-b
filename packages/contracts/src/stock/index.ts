@@ -139,6 +139,8 @@ export const MovementKind = z.enum([
   'production_out',
   'transfer_in',
   'transfer_out',
+  'join',
+  'move',
 ])
 export type MovementKind = z.infer<typeof MovementKind>
 
@@ -405,8 +407,60 @@ export const Transfer = z.object({
       receivedQty: z.int().nullable(),
     }),
   ),
+  /** What the receiving branch did not take, and why. */
+  refusal: z
+    .object({ reason: z.string(), photoFileIds: z.array(Id), byName: z.string().nullable() })
+    .nullable(),
 })
 export type Transfer = z.infer<typeof Transfer>
+
+/** A recipe as one side saved it. */
+export const RecipeSide = z.object({
+  versionId: Id,
+  savedAt: IsoDateTime,
+  lines: z.array(
+    z.object({
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: BaseUnitCode,
+      qty: z.int(),
+      mode: z.enum(['add', 'remove']),
+    }),
+  ),
+})
+
+/** The few things about an ingredient that two people can set differently. */
+export const IngredientSide = z.object({
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  category: IngredientCategory,
+  usableBp: z.int(),
+  allergens: z.array(Allergen),
+  storage: Storage,
+  status: z.enum(['active', 'archived']),
+})
+
+export const Decisions = z.object({
+  /** The same recipe saved on both servers while apart. */
+  recipes: z.array(
+    z.object({
+      kind: RecipeKind,
+      targetId: Id,
+      version: z.int(),
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      inUse: RecipeSide,
+      other: RecipeSide,
+    }),
+  ),
+  /** The same ingredient changed on both servers. One change is in use, the other was set aside. */
+  ingredients: z.array(z.object({ id: Id, ingredientId: Id, inUse: IngredientSide, other: IngredientSide })),
+  /** Ingredients with the same name, which are probably one thing. */
+  doubles: z.array(
+    z.object({ ingredients: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })) }),
+  ),
+})
+export type Decisions = z.infer<typeof Decisions>
 
 export const Period = z.object({ from: IsoDate, to: IsoDate })
 export const VarianceRow = z.object({
@@ -481,6 +535,7 @@ export const stockApi = {
     path: '/stock/ingredients/:id',
     summary: 'Add or change an ingredient',
     access: 'stock.manage',
+    wholeCompany: true,
     params: IdParams,
     body: IngredientInput,
     response: Ingredient,
@@ -543,6 +598,7 @@ export const stockApi = {
     path: '/stock/recipes/:kind/:id',
     summary: 'Save a recipe as a new version',
     access: 'stock.recipes',
+    wholeCompany: true,
     params: z.object({ kind: RecipeKind, id: Id }),
     body: RecipeInput,
     response: RecipeDetail,
@@ -568,6 +624,7 @@ export const stockApi = {
     path: '/stock/costing',
     summary: 'Change how ingredient cost is worked out',
     access: 'stock.recipes',
+    wholeCompany: true,
     only: 'cloud',
     body: CostingSettings,
     response: CostingSettings,
@@ -706,7 +763,56 @@ export const stockApi = {
     body: z.object({
       action: z.enum(['send', 'receive', 'cancel']),
       lines: z.array(z.object({ ingredientId: Id, qty: Qty })).default([]),
+      /** The receiving branch says why it refuses goods, or takes fewer. */
+      reason: OptionalText,
+      photoFileIds: z.array(Id).max(6).default([]),
     }),
+    response: Ok,
+  }),
+
+  decisions: endpoint({
+    method: 'GET',
+    path: '/stock/decisions',
+    summary: 'What was changed twice, or exists twice',
+    access: 'stock.manage',
+    only: 'cloud',
+    response: Decisions,
+  }),
+  decideRecipe: endpoint({
+    method: 'POST',
+    path: '/stock/decisions/recipe',
+    summary: 'Choose which of two recipes counts',
+    access: 'stock.recipes',
+    only: 'cloud',
+    body: z.object({ kind: RecipeKind, targetId: Id, version: z.int(), use: z.enum(['inUse', 'other']) }),
+    response: Ok,
+  }),
+  decideIngredient: endpoint({
+    method: 'POST',
+    path: '/stock/decisions/ingredient',
+    summary: 'Choose which of two changes to an ingredient counts',
+    access: 'stock.manage',
+    only: 'cloud',
+    body: z.object({ id: Id, use: z.enum(['inUse', 'other']) }),
+    response: Ok,
+  }),
+  joinIngredients: endpoint({
+    method: 'POST',
+    path: '/stock/ingredients/join',
+    summary: 'Join two ingredients that are the same thing',
+    access: 'stock.manage',
+    only: 'cloud',
+    body: z.object({ keepId: Id, otherId: Id }),
+    response: Ok,
+  }),
+
+  movePlace: endpoint({
+    method: 'POST',
+    path: '/stock/move',
+    summary: 'Move stock from one store room to another',
+    access: 'stock.count',
+    scope: 'branch',
+    body: z.object({ ingredientId: Id, fromPlaceId: Id, toPlaceId: Id, qty: Qty.min(1) }),
     response: Ok,
   }),
 

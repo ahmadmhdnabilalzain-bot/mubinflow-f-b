@@ -38,6 +38,9 @@ export function PersonDialog({
   }
   const create = useAction(identityApi.createUser, { refreshes: [identityApi.listUsers], onDone: done })
   const update = useAction(identityApi.updateUser, { refreshes: [identityApi.listUsers], onDone: done })
+  // Somebody who runs one branch can only give roles there, so that is where a new role starts.
+  const runsAll = me.permissions.includes('identity.manage_users')
+  const startsIn = runsAll && me.branches.length === 1 ? null : branch.id
   const form = useZodForm(UserInput, 'identity', {
     name: person?.name ?? '',
     nameAr: person?.nameAr ?? '',
@@ -45,9 +48,7 @@ export function PersonDialog({
     phone: person?.phone ?? '',
     language: person?.language ?? me.company.language,
     status: person?.status ?? 'active',
-    roles: person?.roles ?? [
-      { branchId: me.branches.length > 1 ? branch.id : null, builtinRole: 'waiter', roleId: null },
-    ],
+    roles: person?.roles ?? [{ branchId: startsIn, builtinRole: 'waiter', roleId: null }],
   })
   const held = useFieldArray({ control: form.control, name: 'roles' })
   const { errors } = form.formState
@@ -136,7 +137,9 @@ export function PersonDialog({
           size="sm"
           className="justify-self-start"
           icon={<Plus className="size-4" aria-hidden />}
-          onClick={() => held.append({ branchId: null, builtinRole: 'waiter', roleId: null })}
+          onClick={() =>
+            held.append({ branchId: runsAll ? null : branch.id, builtinRole: 'waiter', roleId: null })
+          }
         >
           {t('roles.add')}
         </Button>

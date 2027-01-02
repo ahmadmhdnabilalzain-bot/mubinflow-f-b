@@ -2,6 +2,7 @@ import type { PaymentMethod, RefundPreview, RefundResult, RefundView } from '@mu
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { openDrawer } from '../../devices/index.ts'
 import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
 import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
@@ -301,6 +302,7 @@ async function give(ctx: Ctx, parts: Part[], request: Request) {
       await holdRefund(ctx, part, request, refundId, answer.problem)
     }
   }
+  if (cashFils > 0) await openDrawer(ctx, { reason: 'refund', key: request.requestId })
   return { cashFils, code, inDoubt }
 }
 

@@ -3,7 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { assertSelling } from '../../identity/index.ts'
 import { sendLines } from './kitchen.ts'
-import { insertLines, linesById, logAllergyConfirmations, priceLines } from './lines.ts'
+import { insertLines, linesById, logAllergyConfirmations, priceLines, repeatRound } from './lines.ts'
 import { guestOf, markChanged, takeOn, touched } from './shared.ts'
 import { knownAllergies, lockOpenOrder, type OrderRow } from './state.ts'
 
@@ -71,6 +71,16 @@ export async function send(ctx: Ctx, orderId: string, input: BodyOf<typeof order
   if (ids.length === 0) throw conflict('nothing_to_send', 'Everything is already sent')
   await confirmAllergies(ctx, order, ids, input.confirmAllergy)
   await sendLines(ctx, order, await linesById(ctx, ids), input)
+  await touched(ctx, orderId)
+}
+
+/** The same again at today's prices, sent to the kitchen or bar at once. For a bar that repeats a round with one tap. */
+export async function repeatAndSend(ctx: Ctx, orderId: string): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  await repeatRound(ctx, order)
+  await takeOn(ctx, order)
+  const ids = (await unsentLines(ctx, order)).map((d) => d.id)
+  await sendLines(ctx, order, await linesById(ctx, ids))
   await touched(ctx, orderId)
 }
 

@@ -35,3 +35,23 @@ export async function itemIndex(ctx: Ctx): Promise<IndexedItem[]> {
     options: (optionsOf.get(item.id) ?? []).map(({ itemId: _, ...option }) => option),
   }))
 }
+
+/** The item on sale with this barcode, or with this number on the scale. */
+export async function itemByBarcode(ctx: Ctx, code: string): Promise<{ id: string; soldBy: string } | null> {
+  const found = await ctx.tx
+    .selectFrom('catalog.item')
+    .select(['id', 'soldBy'])
+    .where('barcode', '=', code)
+    .where('status', '=', 'active')
+    .executeTakeFirst()
+  return found ?? null
+}
+
+export async function barcodeOfItem(ctx: Ctx, itemId: string): Promise<string | null> {
+  const found = await ctx.tx
+    .selectFrom('catalog.item')
+    .select('barcode')
+    .where('id', '=', itemId)
+    .executeTakeFirst()
+  return found?.barcode ?? null
+}

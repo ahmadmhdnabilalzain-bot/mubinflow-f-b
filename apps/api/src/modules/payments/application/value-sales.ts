@@ -2,6 +2,7 @@ import type { PaymentMethod, SellValueInput, ValueSale } from '@mubinflow/contra
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { openDrawer } from '../../devices/index.ts'
 import { codeForSale, issue, listValue } from '../../guests/index.ts'
 import { assertSelling } from '../../identity/index.ts'
 import { bookMoney, findPayment } from './money.ts'
@@ -75,6 +76,7 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
     entityId: input.paymentId,
     details: { kind: input.kind, amountFils: input.amountFils, method: input.method },
   })
+  if (input.method === 'cash') await openDrawer(ctx, { reason: 'cash_sale', key: input.paymentId })
   return { paymentId: input.paymentId, accountId, code }
 }
 

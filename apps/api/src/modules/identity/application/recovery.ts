@@ -9,7 +9,8 @@ import { AppError, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { passwordResetSender } from '../infrastructure/reset-sender.ts'
-import { clearFailures, noteFailure, refuseIfGuessing } from './guard.ts'
+import { attempt, clearFailures, forgive } from './guard.ts'
+import { listUsers, requireWithin } from './users.ts'
 
 /** Getting back into an account: a forgotten password, a lost phone, or both. */
 
@@ -62,19 +63,18 @@ export async function endSessions(ctx: Ctx, userId: string): Promise<void> {
     .execute()
 }
 
-async function countRequest(services: Services, subject: string, now: Date): Promise<void> {
-  await refuseIfGuessing(services.db, subject, now)
-  await noteFailure(services.db, subject, now)
-}
-
 /**
  * Sends a link to whoever has an account with this address. The answer is the same for every address: it only says
  * whether this server can send email at all.
  */
 export async function requestPasswordReset(ctx: PublicCtx, email: string) {
   const { services } = ctx
-  await countRequest(services, `reset:${email.toLowerCase()}`, ctx.now)
-  await countRequest(services, `reset-ip:${ctx.request.ip}`, ctx.now)
+  // Every request counts, whether or not there is such an address: nothing is forgiven.
+  await attempt(
+    services.side,
+    [{ subject: `reset:${email.toLowerCase()}` }, { subject: `reset-ip:${ctx.request.ip}`, max: 20 }],
+    ctx.now,
+  )
   // Every answer takes at least this long, so that the writing done for a known address does not show.
   const floor = new Promise((resolve) => setTimeout(resolve, ANSWER_AFTER_MS))
   const sender = passwordResetSender(services)
@@ -96,7 +96,7 @@ export async function requestPasswordReset(ctx: PublicCtx, email: string) {
           companyId: account.companyId,
           userId: account.id,
           tokenHash: hashToken(token),
-          passwordMark: passwordMark(account.passwordHash),
+          passwordMarkHash: passwordMark(account.passwordHash),
           expiresAt: new Date(c.now.getTime() + RESET_MINUTES * 60_000).toISOString(),
         })
         .execute()
@@ -136,23 +136,19 @@ async function setPassword(ctx: Ctx, userId: string, password: string): Promise<
 
 export async function resetPassword(ctx: PublicCtx, input: BodyOf<typeof identityApi.resetPassword>) {
   const { services } = ctx
-  const subject = `reset-use:${ctx.request.ip}`
-  await refuseIfGuessing(services.db, subject, ctx.now)
+  const tries = await attempt(services.side, [{ subject: `reset-use:${ctx.request.ip}` }], ctx.now)
   const found = await withSystem(services.db, (tx) =>
     tx
       .selectFrom('identity.passwordReset as r')
       .innerJoin('identity.appUser as u', 'u.id', 'r.userId')
-      .select(['r.id', 'r.userId', 'r.companyId', 'r.passwordMark', 'u.name', 'u.passwordHash'])
+      .select(['r.id', 'r.userId', 'r.companyId', 'r.passwordMarkHash', 'u.name', 'u.passwordHash'])
       .where('r.tokenHash', '=', hashToken(input.token))
       .where('u.status', '=', 'active')
       .where('u.deletedAt', 'is', null)
       .executeTakeFirst(),
   )
   const expired = new AppError(410, 'link_expired', 'This link no longer works. Ask for a new one')
-  if (!found || found.passwordMark !== passwordMark(found.passwordHash)) {
-    await noteFailure(services.db, subject, ctx.now)
-    throw expired
-  }
+  if (!found || found.passwordMarkHash !== passwordMark(found.passwordHash)) throw expired
   await runAs(
     services,
     { companyId: found.companyId, actor: { ...SYSTEM_ACTOR, name: found.name } },
@@ -170,6 +166,7 @@ export async function resetPassword(ctx: PublicCtx, input: BodyOf<typeof identit
       await setPassword(c, found.userId, input.password)
     },
   )
+  await forgive(services.side, tries)
   return { ok: true as const }
 }
 
@@ -192,8 +189,16 @@ export async function useRecoveryCode(ctx: Ctx, userId: string, code: string): P
 /** A new password with a recovery code instead of an email: works where nothing can be sent. */
 export async function recover(ctx: PublicCtx, input: BodyOf<typeof identityApi.recover>) {
   const { services } = ctx
-  const subject = `recover:${input.email.toLowerCase()}`
-  await refuseIfGuessing(services.db, subject, ctx.now)
+  const email = input.email.toLowerCase()
+  // Counted before the code is looked at, as a sign-in is, so that guesses sent at once cannot slip under the limit.
+  const tries = await attempt(
+    services.side,
+    [
+      { subject: `recover:${email}`, day: 40 },
+      { subject: `recover-from:${ctx.request.ip}`, max: 30 },
+    ],
+    ctx.now,
+  )
   for (const account of await accountsOf(services, input.email)) {
     const done = await asAccount(services, account, async (c) => {
       if (!(await useRecoveryCode(c, account.id, input.recoveryCode))) return false
@@ -201,12 +206,13 @@ export async function recover(ctx: PublicCtx, input: BodyOf<typeof identityApi.r
       return true
     })
     if (done) {
-      await clearFailures(services.db, subject)
-      await clearFailures(services.db, `login:${input.email.toLowerCase()}`)
+      await forgive(services.side, tries)
+      await clearFailures(services.side, `recover:${email}`)
+      await clearFailures(services.side, `login:${email}`)
+      await clearFailures(services.side, `login:${email}:${ctx.request.ip}`)
       return { ok: true as const }
     }
   }
-  await noteFailure(services.db, subject, ctx.now)
   throw new AppError(401, 'wrong_recovery', 'The email or the recovery code is not right')
 }
 
@@ -238,6 +244,10 @@ export async function makeRecoveryCodes(ctx: Ctx, userId: string): Promise<strin
 
 const me = (ctx: Ctx) => {
   if (ctx.actor.kind !== 'user' || !ctx.actor.id) throw invalid('person_needed', 'Sign in as yourself')
+  // Keys to the account are not for a screen that anybody with a four digit PIN can walk up to.
+  if (ctx.actor.deviceId) {
+    throw new AppError(403, 'password_needed', 'Sign in with your email and password to do this')
+  }
   return ctx.actor.id
 }
 
@@ -249,12 +259,12 @@ export async function newRecoveryCodes(ctx: Ctx, password: string) {
     .select('passwordHash')
     .where('id', '=', userId)
     .executeTakeFirstOrThrow()
-  const subject = `codes:${userId}`
-  await refuseIfGuessing(ctx.services.db, subject, ctx.now)
+  // On the side connections: this request already holds a transaction.
+  const tries = await attempt(ctx.services.side, [{ subject: `codes:${userId}` }], ctx.now)
   if (!(await verifySecret(password, passwordHash))) {
-    await noteFailure(ctx.services.db, subject, ctx.now)
     throw new AppError(422, 'wrong_password', 'The password is not right')
   }
+  await forgive(ctx.services.side, tries)
   return { codes: await makeRecoveryCodes(ctx, userId) }
 }
 
@@ -289,15 +299,13 @@ export async function resetTwoStep(ctx: Ctx, userId: string) {
     .where('deletedAt', 'is', null)
     .executeTakeFirst()
   if (!user) throw notFound('Person')
-  const owner = await ctx.tx
-    .selectFrom('identity.userRole')
-    .select('id')
-    .where('userId', '=', userId)
-    .where('builtinRole', '=', 'owner')
-    .executeTakeFirst()
-  if (owner && !ctx.can('identity.manage_company')) {
+  const [person] = await listUsers(ctx, userId)
+  const roles = person?.roles ?? []
+  if (roles.some((r) => r.builtinRole === 'owner') && !ctx.can('identity.manage_company')) {
     throw invalid('owner_only', 'Only an owner can change an owner')
   }
+  // Nobody takes over an account that can do more than they can.
+  await requireWithin(ctx, roles)
   await forgetSecondFactor(ctx, userId)
   await ctx.audit('identity.two_step_reset', { entity: 'user', entityId: userId })
   await ctx.live('identity', { id: userId, branchId: null })
@@ -316,7 +324,7 @@ export async function recoverFromServer(services: Services, email: string) {
       await forgetSecondFactor(ctx, account.id)
       await setPassword(ctx, account.id, password)
     })
-    await clearFailures(services.db, `login:${email.toLowerCase()}`)
+    await clearFailures(services.side, `login:${email.toLowerCase()}`)
     results.push({ companyName: account.companyName, name: account.name, password })
   }
   return results

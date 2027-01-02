@@ -12,7 +12,7 @@ let menu: SeededMenu
 let cashier: Awaited<ReturnType<TestApp['person']>>
 let manager: Awaited<ReturnType<TestApp['person']>>
 
-const CARDS = 'Gift cards and passes not yet used'
+const CARDS = 'Gift cards not yet used'
 const CREDIT = 'Guest credit not yet used'
 
 beforeAll(async () => {

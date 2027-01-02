@@ -3,7 +3,6 @@ import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { ItemChoice } from '@/features/guests/item-choice'
 import { GuestSearch } from '@/features/guests/parts'
-import { openCashDrawer } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -89,12 +88,7 @@ function Sell() {
   const [uses, setUses] = useState('10')
   const [items, setItems] = useState<string[]>([])
   const [paymentId, setPaymentId] = useState(newId)
-  const sell = useAction(paymentsApi.sellValue, {
-    refreshes: REFRESH,
-    onDone: () => {
-      if (method === 'cash') openCashDrawer()
-    },
-  })
+  const sell = useAction(paymentsApi.sellValue, { refreshes: REFRESH })
   const next = () => {
     setAmount(null)
     setGuest(null)
@@ -214,10 +208,7 @@ function Return({ sale, onClose }: { sale: ValueSale; onClose: () => void }) {
   const [terminal, setTerminal] = useState(false)
   const back = useAction(paymentsApi.refundValue, {
     refreshes: REFRESH,
-    onDone: () => {
-      if (sale.method === 'cash') openCashDrawer()
-      onClose()
-    },
+    onDone: onClose,
   })
   return (
     <Dialog

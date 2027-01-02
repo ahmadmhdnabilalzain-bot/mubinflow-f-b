@@ -224,6 +224,7 @@ export const identityApi = {
     path: '/identity/sign-up',
     summary: 'Create a company with its first branch and owner',
     access: 'public',
+    limit: { max: 100, minutes: 60 },
     body: SignUpInput,
     response: SignedIn,
   }),
@@ -232,6 +233,7 @@ export const identityApi = {
     path: '/identity/login',
     summary: 'Sign in with email and password',
     access: 'public',
+    limit: { max: 300, minutes: 10 },
     body: z.object({
       email: z.email(),
       password: z.string().min(1).max(200),
@@ -285,7 +287,15 @@ export const identityApi = {
     summary: 'Turn on two-step sign-in',
     access: 'session',
     secret: true,
-    body: z.object({ secret: z.string(), code: z.string().regex(/^\d{6}$/) }),
+    body: z.object({
+      secret: z.string(),
+      code: z.string().regex(/^\d{6}$/),
+      /** From the phone in use now, when two-step sign-in is already on. */
+      currentCode: z
+        .string()
+        .regex(/^\d{6}$/)
+        .optional(),
+    }),
     response: Ok.extend({ recoveryCodes: z.array(z.string()) }),
   }),
   recoveryStatus: endpoint({
@@ -341,6 +351,7 @@ export const identityApi = {
     path: '/identity/devices/pair',
     summary: 'Connect this screen using a pairing code',
     access: 'public',
+    limit: { max: 60, minutes: 10 },
     body: z.object({ code: z.string().regex(/^\d{8}$/) }),
     response: z.object({ deviceToken: z.string(), device: Device }),
   }),
@@ -375,6 +386,7 @@ export const identityApi = {
     path: '/identity/company',
     summary: 'Change company details',
     access: 'identity.manage_company',
+    wholeCompany: true,
     body: CompanyInput,
     response: Company,
   }),
@@ -383,6 +395,7 @@ export const identityApi = {
     path: '/identity/branches',
     summary: 'Add a branch',
     access: 'identity.manage_company',
+    wholeCompany: true,
     only: 'cloud',
     body: BranchInput,
     response: Branch,
@@ -401,6 +414,7 @@ export const identityApi = {
     path: '/identity/brands/:id',
     summary: 'Add or change a brand',
     access: 'identity.manage_company',
+    wholeCompany: true,
     params: IdParams,
     body: BrandInput,
     response: Brand,

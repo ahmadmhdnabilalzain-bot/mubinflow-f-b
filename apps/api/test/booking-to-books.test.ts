@@ -113,7 +113,7 @@ describe('from a booking to the books', () => {
     expect(books['Online payments on the way to the bank']).toBe(2_000)
     expect(books['Cash in the tills']).toBe(10_000 + due)
     const left = await owner.call(guestsApi.checkValue, { body: { code: card.code } })
-    expect(books['Gift cards and passes not yet used'] ?? 0).toBe(0 - left.balance || 0)
+    expect(books['Gift cards not yet used'] ?? 0).toBe(0 - left.balance || 0)
     expect(left.balance).toBe(10_000 - fromCard)
     expect(Object.values(books).reduce((sum, fils) => sum + fils, 0)).toBe(0)
   })

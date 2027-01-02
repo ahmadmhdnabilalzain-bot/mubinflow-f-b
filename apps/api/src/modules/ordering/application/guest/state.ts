@@ -4,10 +4,12 @@ import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
-import { lineStatus } from '../../domain/guest.ts'
+import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
 import { CHANNEL_OF } from './menu.ts'
+import { guestTaste } from './past.ts'
+import { notRatedYet, visitOver } from './rating.ts'
 import { receiptToken } from './receipt.ts'
 import { shopSettings } from './shop.ts'
 import {
@@ -22,7 +24,12 @@ import {
 } from './visit.ts'
 
 /** The bill a guest sees: their table's, or their own. No staff names, no phone numbers, no reasons. */
-async function orderFor(ctx: Ctx, orderId: string, visit: Visit | undefined): Promise<GuestOrder> {
+async function orderFor(
+  ctx: Ctx,
+  orderId: string,
+  visit: Visit | undefined,
+  awaitingPayment: boolean,
+): Promise<GuestOrder> {
   const order = await orderView(ctx, orderId)
   const rows = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -49,7 +56,7 @@ async function orderFor(ctx: Ctx, orderId: string, visit: Visit | undefined): Pr
     note: mine.has(l.id) ? l.note : null,
     by: byGuest(l.id),
     mine: mine.has(l.id),
-    status: lineStatus(l.state, l.kitchen),
+    status: awaitingPayment && l.state === 'draft' ? ('unpaid' as const) : lineStatus(l.state, l.kitchen),
     amountFils: l.amountFils,
   }))
   // What staff refused is taken off the bill. Whoever asked for it is told.
@@ -127,6 +134,16 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   // A phone that has not passed the owner's check does not see what the table is having.
   const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
   const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)
+  const money = visit?.orderId
+    ? await ctx.tx
+        .selectFrom('ordering.guestOrder')
+        .select(['status', 'payBy'])
+        .where('id', '=', visit.orderId)
+        .where('branchId', '=', ctx.branch)
+        .executeTakeFirst()
+    : undefined
+  const payBy = money?.status === 'open' ? money.payBy : null
+  const notPaid = money?.status === 'cancelled' && money.payBy !== null
   return {
     visit: at.over ? 'over' : 'open',
     mode,
@@ -135,14 +152,15 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
       data.place === 'table'
-        ? mode === 'pay'
-        : data.place === 'shop' && (await shopSettings(ctx)).onlinePayment,
+        ? paysByPhone(mode)
+        : data.place === 'shop' && (payBy !== null || (await shopSettings(ctx)).onlinePayment),
     name: visit?.name ?? null,
     known: known
       ? {
           name: known.name,
           allergies: known.allergies.map((a) => a.allergen as Allergen),
           avoids: known.avoids,
+          ...(await guestTaste(ctx, known.id)),
         }
       : null,
     canKnow: (await guestCodeSender(ctx)) !== null,
@@ -151,8 +169,22 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       municipalityFeeBp: profile.municipalityFeeBp,
       vatBp: profile.vatBp,
       priceBasis: profile.priceBasis,
+      feeOnServiceCharge: profile.feeOnServiceCharge,
+      vatOnFee: profile.vatOnFee,
     },
-    order: mayShow ? await orderFor(ctx, orderId, visit) : null,
+    // Nothing of an order that was given up is on a bill any more.
+    order:
+      mayShow && !notPaid
+        ? await orderFor(ctx, orderId, visit, payBy !== null && orderId === visit?.orderId)
+        : null,
+    payBy,
+    notPaid,
+    // Asked once the bill is paid, which is when the visit is over.
+    canRate:
+      money?.status === 'closed' &&
+      visit?.orderId != null &&
+      (await visitOver(ctx, visit.orderId)) &&
+      (await notRatedYet(ctx, visit.id)),
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

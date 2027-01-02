@@ -1,0 +1,48 @@
+# Devices: printers, drawer, card terminal, scale, customer screen
+
+## What it does
+
+- The **bridge** (`apps/bridge`) is a small Node program, with no packages, on a computer in the venue. Connect it once: Settings, Printers and hardware, Connect a computer, then `node src/main.ts --server <address> --code <code>`. It finds printers, prints over the network (port 9100), USB, serial or the computer's own printer list, opens the drawer, reads the scale and talks to the card terminal.
+- Kitchen paper comes from `ordering.tickets_fired` and `ordering.line_voided`: new, change (with what is still to make) and cancelled. Routes are by station, area, order type, and till. A station's "printer" and "backup printer" in the kitchen settings work as a route and a spare when they name a printer here.
+- A page that fails goes to the spare printer. Without one it shows on every work screen within seconds, with print again, another printer, print from this screen, or dealt with.
+- Customer screen at `/display/<till>`: a second window on the till, or a screen paired as "customer screen".
+- Barcode scanner works as a keyboard on the order screen. Weight labels (`/pos/labels`) carry a barcode the till reads back: `21`, five digits of the item's barcode, five digits of grams, check digit.
+- A till opens without a connection and keeps its open order (`public/sw.js`). Only screens it has already opened while connected are there.
+
+## Decisions
+
+- The server draws every page as a picture and sends the bridge ready ESC/POS bytes. So Arabic is right on any printer, and the bridge never needs updating when a receipt changes. Text is drawn with sharp (already a dependency) and DejaVu, committed in `infrastructure/fonts`, so it does not depend on the server's fonts.
+- The words on paper are read from the screens' `locales` files. The Docker image copies them.
+- Jobs live on the branch's server (`'up'` tables), so a venue prints without internet. A bridge connects to the server in charge.
+- Printed once: the server queues by a source key, the bridge writes a journal before and after each job. Stopped in the middle means "check the paper", and only a person prints it again, marked COPY.
+- A drawer opens only with a reason that goes in the activity log. An old drawer job is never retried.
+
+## For other modules
+
+Payments is joined up. The drawer opens, on the server, when cash is taken (bill or deposit) or given back and on every drawer action (no sale, pay in, pay out, safe drop, banking), each written in the activity log. The receipt prints when a till payment completes a bill; "Print receipt" prints a copy. A card goes to the terminal with `startTerminalPayment` and comes back as the event `devices.terminal_answered`.
+
+From `modules/devices/index.ts`, all with `ctx`:
+
+| Call | Does |
+| --- | --- |
+| `printReceipt(ctx, { invoiceId \| creditNoteId, tillId?, openDrawer? })` | Queues the receipt. `jobIds: []` means no printer: offer `/print/tax-invoice` |
+| `printReport(ctx, { report, key?, tillId? })` | `report` is `PaperReport` from contracts. The same key prints once |
+| `openDrawer(ctx, { reason, tillId?, key? })` | The caller checks the permission first |
+| `startTerminalPayment(ctx, { attemptId, amountFils, tillId? })` | `null` means no terminal: key it in by hand |
+| `hasTerminal(ctx, tillId?)` | Whether an amount can be sent |
+| `cancelTerminalPayment`, `askTerminalPayment`, `terminalPayment` `(ctx, attemptId)` | `state`: waiting, approved, declined, cancelled, unsure |
+
+The answer also arrives as the event `devices.terminal_answered`. The bridge only sees a job after the transaction that queued it commits, so payments cannot wait for the answer inside the same use case: start, then react to the event. A late "approved" after "unsure" is announced again.
+
+## Open
+
+- Shift reports (X, Z) are printed from the browser, not yet on the receipt printer (`printReport` is ready for it).
+- The automatic receipt cannot be switched off where a receipt printer is set up.
+- An online payment a guest makes prints nothing at the till.
+- Nothing was tried on a real printer, drawer, scale or terminal. Tests use a fake network printer that records bytes. USB, serial, CUPS and the Windows spooler script were never run against hardware; the Windows script was never run at all.
+- N-Genius: only the mapping of payment states. The terminal's own protocol comes under contract from Network International. The driver refuses, sending nothing.
+- The test terminal and test scale need no hardware. Scales are read as text lines at 9600 baud: check the real one.
+- No QR code on receipts yet.
+- Browsers keep the app for offline use only over `https` or on the computer itself. A venue served over plain `http` to other computers has no offline reload until it has a certificate.
+- The bridge has no installer or auto-start. It needs Node 22.18 or newer.
+- The demo restaurant gets no printers: without a computer behind them every till would warn about unprinted tickets.
