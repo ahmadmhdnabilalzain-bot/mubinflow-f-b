@@ -11,15 +11,24 @@ import { EmptyState, LinkButton, Loading } from '@/shared/ui'
 const files = import.meta.glob<PageRoute>('../pages/**/route.ts', { eager: true, import: 'default' })
 export const pageRoutes: PageRoute[] = Object.values(files)
 
-function Allowed({
-  permission,
-  children,
-}: {
-  permission: NonNullable<PageRoute['permission']>
-  children: ReactNode
-}) {
+function Allowed({ route, children }: { route: PageRoute; children: ReactNode }) {
   const t = useT('common')
-  return useSession().can(permission) ? children : <EmptyState title={t('errors.forbidden')} />
+  const { can, canForAll } = useSession()
+  const { permission, wholeCompany, sharedEdit } = route
+  if (permission && !can(permission)) return <EmptyState title={t('errors.forbidden')} />
+  if (permission && wholeCompany && !canForAll(permission)) {
+    return <EmptyState title={t('errors.all_branches_needed')} />
+  }
+  return (
+    <>
+      {sharedEdit && can(sharedEdit) && !canForAll(sharedEdit) && (
+        <p role="note" className="mb-4 rounded-card border border-line bg-sunken p-4 text-ink-soft">
+          {t('shared_notice')}
+        </p>
+      )}
+      {children}
+    </>
+  )
 }
 
 /** A pack's page says so in a branch it is not made for. */
@@ -76,7 +85,7 @@ function toRoute(route: PageRoute): RouteObject {
     route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned
   return {
     path: `/${route.path}`,
-    element: route.permission ? <Allowed permission={route.permission}>{page}</Allowed> : page,
+    element: route.permission ? <Allowed route={route}>{page}</Allowed> : page,
   }
 }
 

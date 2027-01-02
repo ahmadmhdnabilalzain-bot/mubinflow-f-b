@@ -1,4 +1,5 @@
 import { identityApi, orderingApi } from '@mubinflow/contracts'
+import { totpCode } from '../apps/api/src/platform/crypto.ts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
 test('an owner signs up, adds a waiter and the waiter signs in on a connected till', async ({
@@ -170,3 +171,40 @@ for (const lang of ['en', 'ar'] as const) {
     expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr')
   })
 }
+
+test('a company that requires two-step sign-in leads a manager through setting it up', async ({
+  page,
+  browser,
+}) => {
+  await signUp(page)
+  const enrol = await api(page.request, identityApi.startTwoStep)
+  await api(page.request, identityApi.confirmTwoStep, {
+    body: { secret: enrol.secret, code: totpCode(enrol.secret, new Date()) },
+  })
+  await api(page.request, identityApi.saveSecurity, { body: { twoStepRequired: true } })
+  const email = `manager-${Date.now()}@example.com`
+  await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Mona',
+      email,
+      password: 'correct horse battery',
+      roles: [{ branchId: null, builtinRole: 'manager', roleId: null }],
+    },
+  })
+
+  const manager = await (await browser.newContext()).newPage()
+  await manager.request.post('/api/identity/login', { data: { email, password: 'correct horse battery' } })
+  // Wherever they go, office screens and the floor alike, they are taken to set it up.
+  for (const path of ['/', '/settings/people', '/pos']) {
+    await manager.goto(path)
+    await expect(manager.getByText('Your company requires two-step sign-in.')).toBeVisible()
+  }
+  await expectGoodPage(manager)
+  await manager.getByRole('button', { name: 'Turn on' }).click()
+  const secret = (await manager.locator('code').innerText()).trim()
+  await manager.getByLabel('Six-digit code').fill(totpCode(secret, new Date()))
+  await manager.getByRole('button', { name: 'Confirm' }).click()
+  await expect(manager.getByText('Your company requires two-step sign-in.')).toHaveCount(0)
+  await manager.goto('/settings/people')
+  await expect(manager.getByRole('heading', { name: 'People' })).toBeVisible()
+})

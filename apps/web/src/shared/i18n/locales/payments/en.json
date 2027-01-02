@@ -402,5 +402,6 @@
   "accounts.pays_oldest": "It pays the oldest invoices first.",
   "accounts.take": "{method}: {amount}",
   "accounts.taken": "Payment recorded",
-  "accounts.nothing_owed": "Owes nothing"
+  "accounts.nothing_owed": "Owes nothing",
+  "errors.tip_person": "Choose somebody who works in this branch for the tip."
 }

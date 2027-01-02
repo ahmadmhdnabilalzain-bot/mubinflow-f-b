@@ -8,7 +8,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { sellableMenu } from '../../catalog/index.ts'
 import { listBrands } from '../../identity/index.ts'
-import { checkForPayment } from '../../ordering/index.ts'
+import { checkForPayment, countAwaitingPayment } from '../../ordering/index.ts'
 import { onlinePaymentsOn, startOnlinePayment } from '../../payments/index.ts'
 import { bookSpot, counterPrices } from './beach.ts'
 import { HOTEL, requireVenue, tradingDay } from './venue.ts'
@@ -19,6 +19,8 @@ const DAYS_AHEAD = 30
 const PAY_MINUTES = 35
 /** Unpaid bookings one phone number can hold at a time, so that nobody empties the beach without paying. */
 const MAX_WAITING = 2
+/** And all guests of a branch together: numbers typed on a page cost nothing, so a limit per number is not enough. */
+const MAX_WAITING_ALL = 10
 
 const stored = (ctx: Ctx) =>
   ctx.tx
@@ -156,6 +158,23 @@ export function bookOnline(ctx: PublicCtx, branchId: string, input: z.output<typ
       .execute()
     if (waiting.length >= MAX_WAITING) {
       throw conflict('pay_the_others', 'Pay for your other booking first')
+    }
+    await c.lock(`segments.beach_online:${c.branch}`)
+    const recent = await c.tx
+      .selectFrom('segments.spotBooking')
+      .select('orderId')
+      .where('branchId', '=', c.branch)
+      .where('paid', '=', false)
+      .where('status', '=', 'booked')
+      .where('createdAt', '>', new Date(c.now.getTime() - PAY_MINUTES * 60_000).toISOString())
+      .where('id', '<>', input.requestId)
+      .execute()
+    const unpaid = await countAwaitingPayment(
+      c,
+      recent.map((r) => r.orderId),
+    )
+    if (unpaid >= MAX_WAITING_ALL) {
+      throw conflict('too_many_unpaid', 'Many bookings are waiting to be paid. Try again in a little while')
     }
     const { requestId, language, ...booking } = input
     const made = await bookSpot(

@@ -1,6 +1,7 @@
 import { identityApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { renderSVG } from 'uqr'
+import { useSession } from '@/entities/session'
 import { AlertsSettings } from '@/features/notices/alerts-settings'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -26,13 +27,14 @@ export default function AccountPage() {
 
 function TwoStep() {
   const t = useT('identity')
+  const { me } = useSession()
   const toast = useToast()
   const errorText = useErrorText('identity')
   const [code, setCode] = useState('')
   const [currentCode, setCurrentCode] = useState('')
   const start = useAction(identityApi.startTwoStep)
   const confirm = useAction(identityApi.confirmTwoStep, {
-    refreshes: [identityApi.recoveryStatus],
+    refreshes: [identityApi.recoveryStatus, identityApi.me],
     onDone: () => {
       toast('done', t('account.two_step_done'))
       start.reset()
@@ -44,6 +46,11 @@ function TwoStep() {
   if (!start.data) {
     return (
       <div className="grid justify-items-start gap-4">
+        {me.twoStep === 'required' && (
+          <p role="alert" className="font-semibold">
+            {t('account.two_step_required')}
+          </p>
+        )}
         <p>{t('account.two_step_body')}</p>
         <Button busy={start.isPending} onClick={() => start.mutate({})}>
           {t('account.two_step_start')}

@@ -19,7 +19,15 @@ export { attempt, clearFailures, forgive } from './application/guard.ts'
 export { recoverFromServer } from './application/recovery.ts'
 export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
-export { createUser, listNames, listUsers, ownerOf, setOwnerSignIn, updateUser } from './application/users.ts'
+export {
+  createUser,
+  listNames,
+  listUsers,
+  mayWorkAt,
+  ownerOf,
+  setOwnerSignIn,
+  updateUser,
+} from './application/users.ts'
 export {
   type PasswordResetMessage,
   type PasswordResetSender,

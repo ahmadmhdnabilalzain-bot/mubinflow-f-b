@@ -6,6 +6,7 @@ import { addIdCheck } from '../../compliance/index.ts'
 import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
+import { guestPhone } from './privacy.ts'
 import { type EventRow, eventRow, openBill, openCheckOf, tonight, tradingDay } from './shared.ts'
 
 type Admit = z.output<typeof AdmitInput>
@@ -47,7 +48,7 @@ export async function listEntries(ctx: Ctx, eventId: string): Promise<ListEntry[
     id: r.id,
     kind: r.kind as ListEntry['kind'],
     name: r.name,
-    phone: r.phone,
+    phone: guestPhone(ctx, r.phone),
     plusOnes: r.plusOnes,
     promoter: r.promoterName,
     cutoffAt: r.cutoffAt,

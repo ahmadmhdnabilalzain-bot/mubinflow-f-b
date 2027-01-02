@@ -13,7 +13,7 @@ import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { kioskVisitor, phoneAt, scanCode, shopVisitor, tableCode } from '../../../test/guest-fixture.ts'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import { applyPayment } from './index.ts'
@@ -878,6 +878,28 @@ describe('the online shop', () => {
       await t.drainEvents()
       expect((await tickets()).map((x) => x.state)).toEqual(['new'])
       expect((await state(guest)).payBy).toBeNull()
+    })
+
+    it('turns new numbers away once very many orders wait for their money', async () => {
+      const answers: string[] = []
+      for (let i = 0; i < 42; i++) {
+        // From many addresses, as somebody who means it would.
+        const started = await t.app.http.inject({
+          method: 'POST',
+          url: `/api/guest/shop/${company.branchId}/start`,
+          remoteAddress: `10.2.${i}.1`,
+        })
+        const guest = new Client(t.app, {
+          token: started.cookies.find((c) => c.name === 'mf_guest')?.value ?? '',
+        })
+        answers.push(
+          await send(guest, [latte()], { fulfilment: { ...pickup, phone: `05044000${10 + i}` } })
+            .then(() => 'ok')
+            .catch((e: { code: string }) => e.code),
+        )
+      }
+      expect(answers.filter((a) => a === 'ok')).toHaveLength(40)
+      expect(answers.at(-1)).toBe('shop_busy')
     })
 
     it('neither holds new numbers for staff nor counts them, as the money is the proof', async () => {

@@ -402,5 +402,6 @@
   "accounts.pays_oldest": "تُسدَّد أقدم الفواتير أولاً.",
   "accounts.take": "{method}: {amount}",
   "accounts.taken": "سُجّلت الدفعة",
-  "accounts.nothing_owed": "لا مستحقات"
+  "accounts.nothing_owed": "لا مستحقات",
+  "errors.tip_person": "اختر للإكرامية شخصًا يعمل في هذا الفرع."
 }

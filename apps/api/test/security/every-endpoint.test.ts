@@ -180,6 +180,14 @@ describe('every address', () => {
     ).toEqual([])
   })
 
+  it('tells the screens which rights reach what all branches share', async () => {
+    const other = await someone(['catalog.manage_menu'], secondBranch)
+    const me = await other.call(identityApi.me)
+    expect([me.wholeCompany, me.branchPermissions[secondBranch]]).toEqual([[], ['catalog.manage_menu']])
+    const both = await mine.owner.call(identityApi.me)
+    expect(both.wholeCompany).toContain('catalog.manage_menu')
+  })
+
   it('that is about the whole company is closed to somebody with rights in one branch', async () => {
     const other = await someone([...new Set(permitted.map((e) => e.access))], secondBranch)
     const whole = permitted.filter((e) => e.wholeCompany)
@@ -264,9 +272,10 @@ describe('every table', () => {
       'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
       'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
-      'nightlife.comp.token_code', // printed on a drink token, worth one drink, taken once by staff
+      'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
+      'segments.quote_send.link_key', // part of the link a quotation is sent with
     ])
   })
 })

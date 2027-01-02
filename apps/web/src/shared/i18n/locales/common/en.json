@@ -55,6 +55,8 @@
   "errors.title": "That did not work",
   "errors.unexpected": "Something went wrong on our side. Try again in a moment.",
   "errors.unauthenticated": "Please sign in again.",
+  "errors.all_branches_needed": "This is shared by all branches. Only somebody who looks after all branches can change it.",
+  "shared_notice": "Some of this page is shared by all branches. Only somebody who looks after all branches can change it.",
   "errors.forbidden": "You are not allowed to do this.",
   "errors.not_found": "This no longer exists.",
   "errors.invalid_input": "Some fields need attention.",

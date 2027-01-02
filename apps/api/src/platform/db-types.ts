@@ -621,7 +621,7 @@ export interface ComplianceIncident {
   number: number
   kind: 'food_poisoning' | 'allergic_reaction' | 'foreign_object' | 'injury' | 'complaint'
   happenedAt: string
-  summary: string
+  summary: string | null
   guestName: string | null
   guestPhone: string | null
   orderRef: string | null
@@ -633,6 +633,9 @@ export interface ComplianceIncident {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  summarySealed: string | null
+  guestPhoneSealed: string | null
+  factsSealed: string | null
 }
 
 export interface ComplianceIncidentNote {
@@ -640,7 +643,7 @@ export interface ComplianceIncidentNote {
   companyId: string
   branchId: string
   incidentId: string
-  text: string
+  text: string | null
   fileIds: Generated<string[]>
   byName: string
   at: string
@@ -648,6 +651,7 @@ export interface ComplianceIncidentNote {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  textSealed: string | null
 }
 
 export interface ComplianceItem {
@@ -1200,6 +1204,23 @@ export interface GuestsJoinLink {
   companyId: string
   branchId: string
   code: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsJoinRequest {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  channels: string[]
+  language: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5706,6 +5727,7 @@ export interface DB {
   'guests.health': GuestsHealth
   'guests.invoiceFact': GuestsInvoiceFact
   'guests.joinLink': GuestsJoinLink
+  'guests.joinRequest': GuestsJoinRequest
   'guests.loyaltyBalance': GuestsLoyaltyBalance
   'guests.loyaltyEntry': GuestsLoyaltyEntry
   'guests.phone': GuestsPhone

@@ -1,4 +1,5 @@
 import { ledgerApi } from '@mubinflow/contracts'
+import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
@@ -25,11 +26,17 @@ import { ledgerLines, profitNow, statements, today } from '../application/report
 
 const ok = { ok: true as const }
 
+const MONEY_WORK = ['ledger.view', 'ledger.record_expenses', 'ledger.pay_suppliers', 'ledger.manage'] as const
+
 export function ledgerRoutes(implement: Implement): void {
   implement(ledgerApi.profitNow, (ctx, { query }) => profitNow(ctx, query))
   implement(ledgerApi.lines, (ctx, { query }) => ledgerLines(ctx, query))
   implement(ledgerApi.statements, (ctx, { query }) => statements(ctx, query))
-  implement(ledgerApi.accounts, (ctx) => listAccounts(ctx))
+  implement(ledgerApi.accounts, (ctx) => {
+    // The books are shared by all branches, but only for those who work with money.
+    if (!MONEY_WORK.some((p) => ctx.can(p))) throw forbidden('ledger.view')
+    return listAccounts(ctx)
+  })
   implement(ledgerApi.addAccount, (ctx, { body }) => {
     within(ctx, 'ledger.manage', null)
     return addAccount(ctx, body)

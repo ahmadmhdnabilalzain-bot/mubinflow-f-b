@@ -58,14 +58,15 @@ const inMenu = (route: PageRoute): route is MenuPage => route.nav !== undefined
 /** The pages a person may open. One group is unfolded at a time, so the list stays short. */
 function Pages() {
   const t = useT('common')
-  const { can, branch, me } = useSession()
+  const { can, canForAll, branch, me } = useSession()
   const { pathname } = useLocation()
   const [search, setSearch] = useState('')
   const atVenue = useVenueLink() !== null
   const has = useHasFeature()
   const visible = pageRoutes
     .filter(inMenu)
-    .filter((r) => (!r.permission || can(r.permission)) && !(atVenue && r.only === 'cloud'))
+    .filter((r) => !r.permission || (r.wholeCompany ? canForAll : can)(r.permission))
+    .filter((r) => !(atVenue && r.only === 'cloud'))
     .filter((r) => fitsVenue(r, branch, me.branches.length))
     // What the plan does not include is not offered.
     .filter((r) => has(featureOfPage(r.path)))

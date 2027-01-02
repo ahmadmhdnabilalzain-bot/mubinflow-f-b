@@ -18,6 +18,7 @@ export {
   orderProgress,
   placeAppOrder,
 } from './application/app-orders.ts'
+export { countAwaitingPayment } from './application/awaiting.ts'
 export {
   applyPayment,
   type CheckForPayment,

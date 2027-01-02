@@ -10,7 +10,7 @@ import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
-import { judgeUnproven, vouchedFor } from './unproven.ts'
+import { judgeUnproven, openForNumber, refuseIfManyUnpaid, vouchedFor } from './unproven.ts'
 import {
   assertNotOver,
   blockedBy,
@@ -131,26 +131,15 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
     throw conflict('shop_closed', 'We cannot take payments right now. Please call us')
   }
   await ctx.lock(`ordering.shop_phone:${phone}`)
+  // For everybody: knowing a regular's number must not be a way round.
+  if ((await openForNumber(ctx, phone)) >= LIMITS.openPerNumber) {
+    throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
+  }
   // A proven number and a guest served before are taken at their word.
   const unproven = !(await vouchedFor(ctx, visit, phone))
-  let held = false
-  if (unproven) {
-    const { count } = await ctx.tx
-      .selectFrom('ordering.guestOrder')
-      .select((eb) => eb.fn.countAll<number>().as('count'))
-      .where('branchId', '=', ctx.branch)
-      .where('channel', '=', 'web')
-      .where('status', '=', 'open')
-      .where('phone', '=', phone)
-      // What staff accepted is a real order, however many there are.
-      .where('waiterId', 'is', null)
-      .executeTakeFirstOrThrow()
-    if (Number(count) >= LIMITS.openPerNumber) {
-      throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
-    }
-    // What is paid first cannot fill the kitchen with made-up orders. Money is the proof, so nothing is held or counted.
-    if (!payFirst) held = (await judgeUnproven(ctx, shop)).hold
-  }
+  // What is paid first cannot fill the kitchen with made-up orders. Money is the proof, so nothing is held or counted.
+  const held = unproven && !payFirst && (await judgeUnproven(ctx, shop)).hold
+  if (unproven && payFirst) await refuseIfManyUnpaid(ctx)
   const hold = shop.acceptFirst || held || (payFirst && unproven)
   const base = { name, phone, dueAt: at, settings: shop, payFirst, unproven: unproven && !payFirst, hold }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }

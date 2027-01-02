@@ -37,6 +37,13 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'tax.manage_einvoicing',
 ])
 
+/** Company setting: whoever holds an office right must sign in with two steps. */
+export const TWO_STEP_SETTING = 'identity.two_step_required'
+
+/** Whether somebody holds any right that a PIN would not give: these are the people who run the company. */
+export const runsTheOffice = (held: Pick<Actor, 'everywhere' | 'byBranch'>): boolean =>
+  [held.everywhere, ...held.byBranch.values()].some((set) => [...set].some((p) => PASSWORD_ONLY.has(p)))
+
 const NONE: ReadonlySet<Permission> = new Set()
 
 export const SYSTEM_ACTOR: Actor = {
@@ -80,6 +87,13 @@ export const CLOSED_TO_SUPPORT: readonly string[] = [
   '/ordering/guest-settings',
   // A guest's private link to their booking.
   '/reservations/:id/link',
+  // Incident reports tell who was ill and how.
+  '/compliance/incidents',
+  '/compliance/inspection',
+  // Whole books in one file are taking the data away.
+  '/ledger/export',
+  '/tax/audit-file',
+  '/devices/jobs/:id/picture',
 ]
 
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */
@@ -92,6 +106,6 @@ export function can(actor: Actor, permission: Permission, branchId?: string | nu
 
 /** Whether the person may see this branch at all. */
 export function reachesBranch(actor: Actor, branchId: string): boolean {
-  if (actor.kind === 'system' || actor.everywhere.size > 0) return true
+  if (actor.kind === 'system' || actor.everywhere.size > 0 || actor.data.reachesAll === true) return true
   return actor.homeBranchId === branchId || actor.byBranch.has(branchId)
 }

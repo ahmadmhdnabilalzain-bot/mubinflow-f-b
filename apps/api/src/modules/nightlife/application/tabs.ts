@@ -131,6 +131,15 @@ export async function holdCard(ctx: Ctx, id: string, input: z.output<typeof Hold
   await ctx.live('nightlife')
 }
 
+/** Given back by hand. With something still to pay, the held card is what stops a walk-out: a manager decides. */
+export async function releaseByHand(ctx: Ctx, id: string): Promise<void> {
+  const tab = await lockTab(ctx, id)
+  if (!ctx.can('nightlife.manage') && (await orderView(ctx, tab.orderId)).openFils > 0) {
+    throw conflict('tab_unpaid', 'The tab has not been paid: a manager gives the card back')
+  }
+  await releaseTabHold(ctx, id)
+}
+
 export async function releaseTabHold(ctx: Ctx, id: string): Promise<void> {
   const tab = await lockTab(ctx, id)
   if (tab.holdState !== 'held' || !tab.holdRef) return

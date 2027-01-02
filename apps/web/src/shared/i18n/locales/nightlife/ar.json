@@ -335,6 +335,7 @@
   "errors.minimum_reached": "تم بلوغ الحد الأدنى",
   "errors.no_shortfall_item": "اختر أولاً صنف فرق الحد الأدنى من إعدادات الليالي",
   "errors.tab_closed": "هذا الحساب مغلق",
+  "errors.tab_unpaid": "لم تُدفع الفاتورة بعد: المدير هو من يُعيد حجز البطاقة",
   "errors.approval_code_required": "أدخل رمز الموافقة من جهاز البطاقة",
   "errors.card_declined": "رُفضت البطاقة",
   "errors.tab_not_walked_out": "هذا الحساب ليس لمغادر دون دفع",
