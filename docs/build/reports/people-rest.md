@@ -131,3 +131,14 @@ Not done: a missed upsell brings no lesson by itself (nothing records what was o
 | E11: briefing before service (insights did not have it) | Bookings, guest profiles, feedback | "Who is coming today": table, occasion, allergies, regulars, VIP, do-not-serve, last unhappy visit; printable | `reservations.test.ts` "who is coming today", `e2e/people.spec.ts` |
 
 Not done: no post is placed on job sites; the procedure search works in the language the procedures are written in; the printer check reports the venue computer, not each printer's own state; staff-language texts are machine-made; no call has reached a real provider.
+
+| Run | Code | Result |
+| --- | --- | --- |
+| `pnpm test` | `0215876f` | 3686 passed, 1 failed (`statement-budget`: sending dishes 91 statements, 87 allowed), 1 skipped |
+| `pnpm build` | `0215876f` | passed |
+| `pnpm e2e` (all) | `0215876f` | 409 passed, 1 failed (`phone-orders.spec.ts:11`) |
+| `deploy/test.sh` | `0215876f` | "All good" |
+| web, people, reservations, security, plan-list and statement-budget tests | `9e4f23f2` (newest stage-5 merged) | 83 files, 511 tests passed |
+| phone-orders, people, AI and every-page journeys | `9e4f23f2` | 29 passed |
+
+The full suite and the deploy test were not run again on `9e4f23f2`.
