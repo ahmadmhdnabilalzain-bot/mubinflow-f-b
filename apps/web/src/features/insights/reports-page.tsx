@@ -1,18 +1,26 @@
 import { REPORT_KINDS, type ReportKind } from '@mubinflow/contracts'
 import { useNavigate, useParams } from 'react-router'
+import { useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { PageHeader, SelectField } from '@/shared/ui'
+import { BranchCausesView } from './branch-causes-view.tsx'
+import { DemandView } from './demand-view.tsx'
 import { ForecastView } from './forecast-view.tsx'
+import { PrepView } from './prep-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
+import { WhatIfView } from './what-if-view.tsx'
 
 const GROUPS = {
-  sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches'],
+  sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
   money: ['methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['forecast', 'summaries'],
+  ahead: ['forecast', 'dishes', 'prep', 'what_if', 'summaries'],
 } as const
+
+/** Pages of their own beside the table reports. */
+const OWN_VIEWS = [...GROUPS.ahead, 'why_branches'] as const
 
 const PROFIT = ['profit_dishes', 'profit_channels']
 
@@ -24,12 +32,15 @@ export function ReportsPage() {
   const navigate = useNavigate()
   const { can, me } = useSession()
   const hidden = (key: string) =>
-    (PROFIT.includes(key) && !can('stock.view_cost')) || (key === 'branches' && me.branches.length < 2)
-  const known = report === 'forecast' || report === 'summaries' || isReport(report)
+    ([...PROFIT, 'what_if'].includes(key) && !can('stock.view_cost')) ||
+    (['branches', 'why_branches'].includes(key) && me.branches.length < 2)
+  const known = (OWN_VIEWS as readonly string[]).includes(report) || isReport(report)
   const current = known && !hidden(report) ? report : 'days'
+  const { several } = useLegalEntities()
   return (
     <>
       <PageHeader title={t('reports.title')} intro={t(`about.${current}`)} />
+      {several && <p className="mb-3 text-sm text-ink-soft">{t('common:business.summed')}</p>}
       <div className="mb-5 max-w-sm" data-no-print>
         <SelectField
           label={t('reports.choose')}
@@ -44,6 +55,14 @@ export function ReportsPage() {
       </div>
       {current === 'forecast' ? (
         <ForecastView />
+      ) : current === 'dishes' ? (
+        <DemandView />
+      ) : current === 'prep' ? (
+        <PrepView />
+      ) : current === 'what_if' ? (
+        <WhatIfView />
+      ) : current === 'why_branches' ? (
+        <BranchCausesView />
       ) : current === 'summaries' ? (
         <SummariesView />
       ) : (

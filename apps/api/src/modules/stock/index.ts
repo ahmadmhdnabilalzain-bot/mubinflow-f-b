@@ -16,6 +16,7 @@ import { onTransfersArrived } from './application/transfers.ts'
 import { stockRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from stock. */
+export { type DishRecipe, recipeAsOrdered } from './application/cards.ts'
 export { type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
 export {
   dailyUse,
@@ -34,6 +35,7 @@ export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.
 export { allergensOf, costOf, expectedCost, getRecipe, saveRecipe } from './application/recipes.ts'
 export { createTransfer, moveTransfer } from './application/transfers.ts'
 export { recordUsage } from './application/usage.ts'
+export { type CostChanges, type CostIf, costsIf } from './application/what-if.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',

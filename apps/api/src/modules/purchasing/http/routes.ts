@@ -8,6 +8,7 @@ import * as orders from '../application/orders.ts'
 import * as rebates from '../application/rebates.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import * as requests from '../application/requests.ts'
+import * as returnables from '../application/returnables.ts'
 import * as sending from '../application/sending.ts'
 import * as standing from '../application/standing.ts'
 import * as suppliers from '../application/suppliers.ts'
@@ -62,6 +63,28 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.moveDraft, (ctx, { params, body }) => drafts.moveDraft(ctx, params.id, body.action))
   implement(api.settings, (ctx) => orders.buyingSettings(ctx))
   implement(api.saveSettings, (ctx, { body }) => orders.saveBuyingSettings(ctx, body))
+
+  implement(api.returnables, (ctx) => returnables.returnableBoard(ctx))
+  implement(api.saveReturnable, async (ctx, { params, body }) => {
+    await returnables.saveReturnable(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(api.receiveReturnables, async (ctx, { body }) => {
+    await returnables.receiveContainers(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.returnReturnables, async (ctx, { body }) => {
+    await returnables.returnContainers(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.countReturnables, async (ctx, { body }) => {
+    await returnables.countContainers(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.settleReturnables, async (ctx, { body }) => {
+    await returnables.settleContainers(ctx, body)
+    return { ok: true as const }
+  })
 
   implement(api.receipts, (ctx) => listReceipts(ctx))
   implement(api.receive, (ctx, { body }) => receive(ctx, body))

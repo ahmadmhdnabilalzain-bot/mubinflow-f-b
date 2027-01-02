@@ -9,6 +9,8 @@ import { type PublicCtx, runAs } from '../../../../platform/http.ts'
 import { getBranch, getCompany } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
+import { kitchenFull } from '../pace.ts'
+import { appInfo } from './app.ts'
 import { guestBrand, lookOf } from './brand.ts'
 import { readGuestPass } from './links.ts'
 import { startVisit } from './visit.ts'
@@ -122,10 +124,12 @@ async function atShop<T>(ctx: PublicCtx, branchId: string, work: (inside: Ctx) =
 export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInfo> {
   return atShop(ctx, branchId, async (c) => {
     const shop = await shopSettings(c)
+    const busy = shop.busy || (await kitchenFull(c))
     const branch = await getBranch(c)
     const company = await getCompany(c)
     const brand = await guestBrand(c, { channel: 'web' })
     return {
+      app: await appInfo(c),
       name: brand?.name ?? company.name,
       nameAr: brand?.nameAr ?? null,
       branchName: branch.name,
@@ -145,8 +149,8 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       delivery: shop.delivery,
       zones: shop.delivery ? shop.zones : [],
       location: shop.delivery ? shop.location : null,
-      leadMinutes: pace(shop, shop.busy).leadMinutes,
-      busy: shop.busy,
+      leadMinutes: pace(shop, busy).leadMinutes,
+      busy,
       openFrom: shop.openFrom,
       openTo: shop.openTo,
       payFirst: { pickup: shop.payFirstPickup, delivery: shop.payFirstDelivery },

@@ -116,4 +116,14 @@ export const purchasingEvents = {
     /** Goods that went back to the supplier, in milli base units. Leave the store room. */
     returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
   }),
+  /** Container deposits that moved: gone back or lost, or given back by the supplier. */
+  'purchasing.returnable_moved': z.object({
+    moveId: Id,
+    supplierId: Id,
+    type: z.enum(['returned', 'missing', 'settled']),
+    fils: z.int(),
+    date: IsoDate,
+    how: z.enum(['bill', 'bank', 'cash']).optional(),
+    billId: Id.nullish(),
+  }),
 } satisfies EventDefs

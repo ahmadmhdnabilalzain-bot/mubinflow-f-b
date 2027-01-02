@@ -379,6 +379,7 @@ describe('for the inbox, and between companies', () => {
         ...party(),
         source: 'whatsapp',
         highChairs: 0,
+        allergies: [],
         seating: 'any',
         smoking: false,
         language: 'ar',

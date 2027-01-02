@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useNow, useQtyText } from '@/entities/order'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
+import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { RecipeDialog } from '@/features/ordering/recipe-dialog.tsx'
 import { TicketCard } from '@/features/ordering/ticket-card.tsx'
 import { SubstituteBanner } from '@/features/stock/substitute-banner'
 import { useAction, useApi } from '@/shared/api'
@@ -23,6 +25,8 @@ export default function KitchenPage() {
   const [station, setStation] = useState(() => localStorage.getItem(STATION_KEY) ?? '')
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === 'on')
   const [view, setView] = useState<'done' | 'all_day' | null>(null)
+  const [recipe, setRecipe] = useState<{ ticketId: string; lineId: string } | null>(null)
+  const [packing, setPacking] = useState<string | null>(null)
   const board = useApi(orderingApi.kitchen, {
     query: station ? { stationId: station } : {},
     live: ['ordering'],
@@ -86,6 +90,7 @@ export default function KitchenPage() {
     localStorage.setItem(SOUND_KEY, sound ? 'off' : 'on')
   }
   const stations = board.data?.stations ?? []
+  const cardFor = recipe ? tickets.find((ticket) => ticket.id === recipe.ticketId) : undefined
 
   return (
     <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
@@ -129,7 +134,10 @@ export default function KitchenPage() {
         </fieldset>
       )}
       {!station && (board.data?.toHandOut.length ?? 0) > 0 && (
-        <HandOut tickets={board.data?.toHandOut ?? []} onDone={(ticket) => bumpTicket(ticket)} />
+        <HandOut
+          tickets={board.data?.toHandOut ?? []}
+          onDone={(ticket) => (ticket.toPack ? setPacking(ticket.orderId) : bumpTicket(ticket))}
+        />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <QueryView query={board}>
@@ -147,6 +155,11 @@ export default function KitchenPage() {
                     showStation={!station}
                     onBump={() => bumpTicket(ticket)}
                     onLine={(id, ready) => line.mutate({ params: { id }, body: { ready } }, { onError })}
+                    onRecipe={
+                      board.data?.recipeCards
+                        ? (lineId) => setRecipe({ ticketId: ticket.id, lineId })
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -154,6 +167,10 @@ export default function KitchenPage() {
           }
         </QueryView>
       </div>
+      {cardFor && recipe && (
+        <RecipeDialog ticket={cardFor} lineId={recipe.lineId} onClose={() => setRecipe(null)} />
+      )}
+      {packing && <PackDialog orderId={packing} onClose={() => setPacking(null)} />}
       {view === 'done' && <DoneDialog done={done} onRecall={recallTicket} onClose={() => setView(null)} />}
       {view === 'all_day' && <AllDayDialog rows={board.data?.allDay ?? []} onClose={() => setView(null)} />}
     </div>
@@ -174,6 +191,7 @@ function HandOut({ tickets, onDone }: { tickets: readonly Ticket[]; onDone: (tic
             <li key={ticket.id} className="shrink-0">
               <Button size="lg" variant="secondary" onClick={() => onDone(ticket)}>
                 <span className="text-xl font-semibold">{where}</span>
+                {ticket.toPack && <span className="font-semibold">{t('pack.check')}</span>}
                 <span className="text-sm text-ink-soft">
                   {ticket.lines.map((l) => `${qtyText(l)} ${localName(l)}`).join(t('list_comma'))}
                 </span>

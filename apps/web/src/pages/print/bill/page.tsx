@@ -1,9 +1,9 @@
 import { type Bill, orderingApi } from '@mubinflow/contracts'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
-import { useOptionsText, useQtyText } from '@/entities/order'
+import { useOptionsText, useOtherOptionsText, useQtyText } from '@/entities/order'
 import { useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, PrintButton, QueryView } from '@/shared/ui'
 
@@ -40,6 +40,8 @@ function Sheet({ bill }: { bill: Bill }) {
   const format = useFormat()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
+  const otherName = useOtherName()
+  const otherOptions = useOtherOptionsText()
   const { seller, totals } = bill
   const row = (label: string, fils: number, strong = false) => (
     <div className={strong ? 'flex justify-between text-lg font-bold' : 'flex justify-between'}>
@@ -89,7 +91,17 @@ function Sheet({ bill }: { bill: Bill }) {
           <li key={line.lineId} className="flex justify-between gap-3 py-1">
             <span>
               <span className="num">{qtyText(line)}</span> {localName(line)}
+              {otherName(line) && (
+                <span className="block" dir="auto">
+                  {otherName(line)}
+                </span>
+              )}
               {line.options.length > 0 && <span className="block text-xs">{optionsText(line.options)}</span>}
+              {otherOptions(line.options) && (
+                <span className="block text-xs" dir="auto">
+                  {otherOptions(line.options)}
+                </span>
+              )}
             </span>
             <span className="num">{format.amount(line.amountFils)}</span>
           </li>

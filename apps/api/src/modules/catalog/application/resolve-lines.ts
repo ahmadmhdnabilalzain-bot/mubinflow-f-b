@@ -46,7 +46,13 @@ export interface ResolvedLine extends ResolvedPart {
  */
 export async function resolveLines(
   ctx: Ctx,
-  input: { channel: Channel; brandId?: string; lines: readonly LineRequest[] },
+  input: {
+    channel: Channel
+    brandId?: string
+    areaId?: string | undefined
+    guestTags?: readonly string[] | undefined
+    lines: readonly LineRequest[]
+  },
 ): Promise<ResolvedLine[]> {
   const { items } = await sellableMenu(ctx, input)
   const byId = new Map(items.map((i) => [i.id, i]))

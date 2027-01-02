@@ -5,6 +5,8 @@
 export type ChatStep = 'day' | 'party' | 'time' | 'confirm' | 'reorder'
 
 export interface ChatData {
+  /** What the guest wrote about an allergy while booking. */
+  notes?: string | undefined
   language: 'en' | 'ar'
   date?: string
   party?: number

@@ -58,11 +58,14 @@ export default function GiftCardsPage() {
                           {t('cards.left', { amount: format.money(sale.leftFils) })}
                         </p>
                       </div>
-                      {sale.leftFils > 0 && (
-                        <Button size="lg" variant="secondary" onClick={() => setBack(sale)}>
-                          {t('cards.give_back')}
-                        </Button>
-                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <PrintReceipt paymentId={sale.paymentId} />
+                        {sale.leftFils > 0 && (
+                          <Button size="lg" variant="secondary" onClick={() => setBack(sale)}>
+                            {t('cards.give_back')}
+                          </Button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -73,6 +76,34 @@ export default function GiftCardsPage() {
       </div>
       {back && <Return sale={back} onClose={() => setBack(null)} />}
     </div>
+  )
+}
+
+/** On the receipt printer. Where none is set up, the browser prints what is on the screen. */
+function PrintReceipt({ paymentId }: { paymentId: string }) {
+  const t = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const print = useAction(paymentsApi.printValueSale)
+  return (
+    <Button
+      size="lg"
+      variant="secondary"
+      busy={print.isPending}
+      onClick={() =>
+        print.mutate(
+          { params: { id: paymentId }, body: {} },
+          {
+            onSuccess: (r) => {
+              if (r.jobIds.length === 0) window.print()
+            },
+            onError: (e) => toast('error', errorText(e)),
+          },
+        )
+      }
+    >
+      {t('cards.print')}
+    </Button>
   )
 }
 
@@ -191,9 +222,12 @@ function Sell() {
         title={t('cards.code_title')}
         description={t('cards.code_once')}
         footer={
-          <Button size="lg" onClick={next}>
-            {t('cards.code_done')}
-          </Button>
+          <>
+            <PrintReceipt paymentId={paymentId} />
+            <Button size="lg" onClick={next}>
+              {t('cards.code_done')}
+            </Button>
+          </>
         }
       >
         <p className="text-center text-3xl font-semibold tracking-wider num" data-testid="code">

@@ -1,6 +1,6 @@
 import type { Allergen } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
-import { useI18n, useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 
 /** Names of allergens and food tags in the person's language. */
@@ -37,6 +37,21 @@ export function useOptionsText() {
         return o.onSide ? `${words} (${t('line.on_side')})` : words
       })
       .join(t('list_comma'))
+}
+
+/** The options in the other language. Empty when none of them has another word. */
+export function useOtherOptionsText() {
+  const otherName = useOtherName()
+  const t = useT('ordering')
+  return (options: readonly { name: string; nameAr: string | null; qty: number }[]) =>
+    options.some((o) => otherName(o))
+      ? options
+          .map((o) => {
+            const word = otherName(o) ?? o.name
+            return o.qty > 1 ? `${o.qty}× ${word}` : word
+          })
+          .join(t('list_comma'))
+      : ''
 }
 
 /** The time now, ticking, for timers on screens that stay open. */

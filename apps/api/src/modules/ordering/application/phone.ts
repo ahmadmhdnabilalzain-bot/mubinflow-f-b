@@ -12,6 +12,7 @@ import { guestTaste } from './guest/past.ts'
 import { addFee, DELIVERY_FEE_ITEM } from './guest/send.ts'
 import { shopSettings } from './guest/shop.ts'
 import { attachGuest } from './orders.ts'
+import { kitchenFull } from './pace.ts'
 import { touched } from './shared.ts'
 import { assertUnpaid, loadState, lockOpenOrder, type OrderRow, resetSplit, sumTotals } from './state.ts'
 
@@ -59,12 +60,13 @@ export async function phoneFacts(ctx: Ctx, orderId: string): Promise<PhoneOrderF
   assertAway(order)
   const shop = await shopSettings(ctx)
   const current = order.address ? areaOf(order.address, shop.zones) : null
+  const busy = shop.busy || (await kitchenFull(ctx))
   return {
     pickup: true,
     delivery: shop.zones.length > 0,
     zones: shop.zones,
-    leadMinutes: pace(shop, shop.busy).leadMinutes,
-    busy: shop.busy,
+    leadMinutes: pace(shop, busy).leadMinutes,
+    busy,
     kind: order.address ? 'delivery' : 'pickup',
     zone: current?.zone ?? null,
     address: current?.address ?? null,

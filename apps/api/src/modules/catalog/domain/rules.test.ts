@@ -53,6 +53,15 @@ describe('publishing checks', () => {
     ])
   })
 
+  it('refuses to call a dish halal when it has pork or alcohol in it', () => {
+    for (const claim of [{ containsPork: true }, { containsAlcohol: true }]) {
+      expect(codes(menu([{ ...item, ...claim, diets: ['halal'] }]))).toContain(
+        'error:diet_contradicts_allergens',
+      )
+    }
+    expect(codes(menu([{ ...item, diets: ['halal'] }]))).toEqual([])
+  })
+
   it.each([
     ['gluten_free', 'gluten'],
     ['dairy_free', 'milk'],

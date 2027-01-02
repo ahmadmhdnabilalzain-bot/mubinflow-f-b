@@ -51,3 +51,16 @@ Gaps, term by term:
 | IBT-130 unit | C62 and GRM only |
 | Used equipment | Its sale has a printed tax invoice but is not sent as an e-invoice |
 | Self-billing | Not supported |
+
+## Several companies (7.17.5)
+
+One company of the product may sell through several companies, each with a TRN. The first is the company itself (its id, its details); the others are `identity.legal_entity`. A branch belongs to one from a day on (`identity.branch_entity`), never a day in the past. `entityAt(ctx, branchId, day)` answers which.
+
+- Every document keeps the company it was written under (`seller.entityId` on invoices, `legal_entity_id` elsewhere, null for the company itself), so a move changes nothing issued. A credit note and a reissue stay with the original's.
+- Each company has its own number series in a branch. The cloud reserves it when the branch is moved, so a venue's own server never chooses one.
+- The VAT return, filed periods and audit file are per company, or one for a tax group. VAT is never added over two TRNs otherwise.
+- Stock sent between branches of two companies is noted in `tax.intercompany` at cost. It enters the returns only once the business answers that VAT is charged on it; `print/intercompany/:id` is the invoice.
+- Profit and loss and the audit journal can be told apart by company. Balance sheet, trial balance and cash flow are for the business as a whole.
+
+Open: the ledger does not post the VAT or the debt of a transfer between companies (the accountant does); a transfer is valued at cost, not a transfer price; payroll and wage files, purchase orders, house-account statements and e-invoicing settings are still of the company as a whole.
+

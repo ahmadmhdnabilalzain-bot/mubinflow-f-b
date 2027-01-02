@@ -3,7 +3,7 @@ import type { FeeProfile } from '@mubinflow/core'
 import { businessDay } from '@mubinflow/core'
 import { VAT_RATE_BP } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { entityAt, getBranch } from '../../identity/index.ts'
 
 const EATING_IN: readonly Channel[] = ['waiter', 'table_qr']
 
@@ -12,7 +12,8 @@ const EATING_IN: readonly Channel[] = ['waiter', 'table_qr']
  * so a change at midnight never alters a table that is already eating.
  */
 export async function feeProfile(ctx: Ctx, input: { channel: Channel }): Promise<FeeProfile> {
-  const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
+  const branch = await getBranch(ctx, ctx.branch)
+  const entity = await entityAt(ctx, branch.id)
   const today = businessDay(ctx.now, branch.closingHour)
   const row = await ctx.tx
     .selectFrom('tax.feeProfile')
@@ -25,7 +26,7 @@ export async function feeProfile(ctx: Ctx, input: { channel: Channel }): Promise
   const channels = row?.serviceChargeChannels.length ? row.serviceChargeChannels : EATING_IN
   return {
     // Only a registered business may charge VAT.
-    vatBp: company.trn ? VAT_RATE_BP : 0,
+    vatBp: entity.trn ? VAT_RATE_BP : 0,
     serviceChargeBp: row && channels.includes(input.channel) ? row.serviceChargeBp : 0,
     municipalityFeeBp: row?.municipalityFeeBp ?? 0,
     feeOnServiceCharge: row?.feeOnServiceCharge ?? false,
