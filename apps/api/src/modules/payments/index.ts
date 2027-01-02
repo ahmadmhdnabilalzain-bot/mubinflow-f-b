@@ -7,7 +7,6 @@ import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
 export { takeDeposit } from './application/deposits.ts'
-
 export {
   type AccountPayment,
   payFromAccount,
@@ -22,6 +21,7 @@ export {
   onlinePayment,
   startOnlinePayment,
 } from './application/online.ts'
+export { guardTillMethod } from './application/pay.ts'
 export { type CardTerminal, setCardTerminal, type TerminalAnswer } from './infrastructure/terminal.ts'
 
 async function checkOnPayments(ctx: Ctx) {

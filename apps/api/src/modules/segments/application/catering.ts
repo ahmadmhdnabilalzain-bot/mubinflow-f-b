@@ -26,7 +26,7 @@ import {
   quoteTotal,
   standing,
 } from '../domain/catering.ts'
-import { CATERING, requireVenue } from './venue.ts'
+import { CATERING, requireVenue, tradingDay } from './venue.ts'
 
 type EventRow = Selectable<DB['segments.event']>
 
@@ -240,7 +240,11 @@ export async function addQuote(ctx: Ctx, eventId: string, input: z.output<typeof
   return eventDetail(ctx, eventId)
 }
 
-export async function acceptQuote(ctx: Ctx, eventId: string, input: { version: number }) {
+export async function acceptQuote(
+  ctx: Ctx,
+  eventId: string,
+  input: { version: number; confirmExpired: boolean },
+) {
   await requireVenue(ctx, CATERING)
   const event = await lockEvent(ctx, eventId)
   if (event.acceptedVersion === input.version) return eventDetail(ctx, eventId)
@@ -252,6 +256,9 @@ export async function acceptQuote(ctx: Ctx, eventId: string, input: { version: n
     .where('version', '=', input.version)
     .executeTakeFirst()
   if (!quote) throw notFound('Quotation')
+  if (quote.validUntil && quote.validUntil < (await tradingDay(ctx)) && !input.confirmExpired) {
+    throw conflict('quote_expired', 'This quotation is no longer valid', { validUntil: quote.validUntil })
+  }
   await ctx.tx
     .updateTable('segments.event')
     .set({ status: 'accepted', acceptedVersion: input.version, guests: quote.guests })
@@ -260,7 +267,7 @@ export async function acceptQuote(ctx: Ctx, eventId: string, input: { version: n
   await ctx.audit('segments.quote_accepted', {
     entity: 'catering_event',
     entityId: eventId,
-    details: { version: input.version },
+    details: { version: input.version, confirmExpired: input.confirmExpired },
   })
   await ctx.live('segments', { id: eventId })
   return eventDetail(ctx, eventId)

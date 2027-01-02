@@ -11,6 +11,7 @@ import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { getBranch } from '../../identity/index.ts'
 import { checkForPayment } from '../../ordering/index.ts'
 import { payFromAccount } from '../../payments/index.ts'
 import { packageUse } from '../domain/hotel.ts'
@@ -24,12 +25,23 @@ const testAllowed = (ctx: Ctx) => ctx.services.config.env !== 'production'
 const provider = async (ctx: Ctx) => (await ctx.setting(SETTING, Stored, { provider: 'none' })).provider
 const systemOf = async (ctx: Ctx) => hotelSystem(await provider(ctx), testAllowed(ctx))
 
+/** With a hotel system connected, a room is charged through it: the till's free-text button reaches no hotel. */
+export async function assertTillRoomCharge(ctx: Ctx, method: string): Promise<void> {
+  if (method !== 'room_charge') return
+  const branch = await getBranch(ctx)
+  if (!branch.venueTypes.some((t) => (HOTEL as readonly string[]).includes(t))) return
+  if (await systemOf(ctx)) {
+    throw conflict('use_room_charge', 'Use "Charge to a room", so that the hotel gets the charge')
+  }
+}
+
 export async function hotelSettings(ctx: Ctx): Promise<HotelSettings> {
   await requireVenue(ctx, HOTEL)
   const chosen = await provider(ctx)
   const works = hotelSystem(chosen, testAllowed(ctx)) !== null
   return {
     provider: chosen,
+    connected: works,
     missing: chosen === 'none' || works ? [] : NEEDED_BY_PROVIDER[chosen],
     testAvailable: testAllowed(ctx),
   }

@@ -51,6 +51,9 @@ test('a hotel outlet signs a bill to a room, with the package first', async ({ p
 
   const checkId = await bill(page, company.branchId, menu.items.margherita)
   await page.goto(`/pos/pay/${checkId}`)
+  await expect(page.getByRole('link', { name: 'Charge to a room' })).toBeVisible()
+  // The till's own free-text button would reach no hotel.
+  await expect(button(page, 'Charge to room')).toHaveCount(0)
   await page.getByRole('link', { name: 'Charge to a room' }).click()
   await page.getByLabel('Room', { exact: true }).fill('104')
   await button(page, 'Find').click()
@@ -104,11 +107,13 @@ test('a caterer quotes an inquiry, takes a deposit and gets its invoice', async 
 
   await button(page, 'Make quotation').click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Valid until (optional)').fill('2026-12-31')
   await dialog.getByLabel('Description').fill('Buffet dinner')
   await dialog.getByLabel('Price per person').fill('120')
   await expect(dialog.getByText('Total AED\u00a09,600.00')).toBeVisible()
   await button(page, 'Save quotation').click()
   await button(page, 'Client accepted').click()
+  await button(page, 'Accept at these prices').click()
   await button(page, 'Take money').click()
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('4800.00')
   await button(page, 'Take AED\u00a04,800.00 and issue invoice').click()

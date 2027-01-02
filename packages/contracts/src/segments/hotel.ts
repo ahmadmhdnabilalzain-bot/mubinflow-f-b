@@ -10,6 +10,8 @@ export type HotelProvider = z.infer<typeof HotelProvider>
 
 export const HotelSettings = z.object({
   provider: HotelProvider,
+  /** A hotel system answers, so rooms are charged through it. */
+  connected: z.boolean(),
   /** What is still needed before the chosen hotel system works. */
   missing: z.array(z.string()),
   testAvailable: z.boolean(),
@@ -143,7 +145,7 @@ export const hotelApi = {
     method: 'GET',
     path: '/segments/hotel/settings',
     summary: 'Which hotel system is connected',
-    access: 'segments.hotel',
+    access: 'session',
     scope: 'branch',
     response: HotelSettings,
   }),

@@ -19,6 +19,7 @@ import {
   Button,
   Card,
   CheckboxField,
+  ConfirmDialog,
   Dialog,
   LinkButton,
   MoneyField,
@@ -54,6 +55,15 @@ function Event({ event }: { event: CateringDetail }) {
   const [paying, setPaying] = useState(false)
   const status = useAction(cateringApi.setStatus, { refreshes: REFRESH })
   const accept = useAction(cateringApi.accept, { refreshes: REFRESH })
+  const [expired, setExpired] = useState<number | null>(null)
+  const acceptVersion = (version: number, confirmExpired = false) =>
+    accept.mutate(
+      { params: { id: event.id }, body: { version, confirmExpired } },
+      {
+        onSuccess: () => setExpired(null),
+        onError: (e) => (e.code === 'quote_expired' ? setExpired(version) : onError(e)),
+      },
+    )
   const open = event.status !== 'done' && event.status !== 'cancelled'
   const canQuote = event.status === 'inquiry' || event.status === 'quoted'
   const due = (event.totalFils ?? 0) - event.paidFils
@@ -121,16 +131,7 @@ function Event({ event }: { event: CateringDetail }) {
                       {t('catering.print')}
                     </LinkButton>
                     {event.status === 'quoted' && (
-                      <Button
-                        size="sm"
-                        busy={accept.isPending}
-                        onClick={() =>
-                          accept.mutate(
-                            { params: { id: event.id }, body: { version: q.version } },
-                            { onError },
-                          )
-                        }
-                      >
+                      <Button size="sm" busy={accept.isPending} onClick={() => acceptVersion(q.version)}>
                         {t('catering.accept')}
                       </Button>
                     )}
@@ -209,6 +210,15 @@ function Event({ event }: { event: CateringDetail }) {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={expired !== null}
+        onClose={() => setExpired(null)}
+        onConfirm={() => expired !== null && acceptVersion(expired, true)}
+        title={t('catering.expired_title')}
+        body={t('catering.expired_body')}
+        action={t('catering.expired_accept')}
+        busy={accept.isPending}
+      />
       {editing && (
         <EventForm start={event} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       )}
@@ -264,6 +274,7 @@ function QuoteForm({ event, onClose }: { event: CateringDetail; onClose: () => v
   const [lines, setLines] = useState<Draft[]>(() => (last ? last.lines.map(toDraft) : [blank('per_head')]))
   const [deposit, setDeposit] = useState<number | null>(last ? last.depositBp / 100 : 50)
   const [note, setNote] = useState(last?.note ?? '')
+  const [validUntil, setValidUntil] = useState(last?.validUntil ?? '')
   const add = useAction(cateringApi.addQuote, { refreshes: REFRESH, onDone: onClose })
   const change = (lineId: string, patch: Partial<Draft>) =>
     setLines((all) => all.map((l) => (l.id === lineId ? { ...l, ...patch } : l)))
@@ -282,6 +293,7 @@ function QuoteForm({ event, onClose }: { event: CateringDetail; onClose: () => v
           guests: guests ?? 0,
           depositBp: Math.min(100, deposit ?? 0) * 100,
           note,
+          validUntil: validUntil || null,
           lines: lines.map((l) => ({
             id: l.id,
             kind: l.kind,
@@ -363,6 +375,12 @@ function QuoteForm({ event, onClose }: { event: CateringDetail; onClose: () => v
           {t('catering.add_line')}
         </Button>
         <CountField label={t('catering.deposit_percent')} value={deposit} onChange={setDeposit} />
+        <TextField
+          label={t('catering.valid_until')}
+          type="date"
+          value={validUntil}
+          onChange={(e) => setValidUntil(e.target.value)}
+        />
         <TextArea label={t('catering.terms')} value={note} onChange={(e) => setNote(e.target.value)} />
         <p className="text-xl font-semibold" role="status">
           {t('catering.total_is', { amount: format.money(total) })}

@@ -89,6 +89,19 @@ describe('charging to a room', () => {
     expect((await postings()).find((p) => p.id === failed?.id)?.state).toBe('by_hand')
   })
 
+  it('closes the till’s free-text room charge while a hotel system is connected', async () => {
+    const bill = await order()
+    const pay = () =>
+      hotel.owner.call(paymentsApi.pay, {
+        params: { id: bill.checkId },
+        body: { paymentId: id(), method: 'room_charge', amountFils: bill.totalFils, detail: '104' },
+      })
+    await expect(pay()).rejects.toMatchObject({ code: 'use_room_charge' })
+    await hotel.owner.call(hotelApi.saveSettings, { body: { provider: 'none' } })
+    expect((await pay()).openFils).toBe(0)
+    await hotel.owner.call(hotelApi.saveSettings, { body: { provider: 'test' } })
+  })
+
   it('needs the permission for money the till never sees, or a manager', async () => {
     const waiter = await t.person(hotel, 'waiter')
     const bill = await order()

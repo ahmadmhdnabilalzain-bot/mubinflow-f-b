@@ -464,5 +464,12 @@
   "buffet.grown_one": "{count} adult",
   "buffet.grown_other": "{count} adults",
   "buffet.young_one": "{count} child",
-  "buffet.young_other": "{count} children"
+  "buffet.young_other": "{count} children",
+  "errors.quote_expired": "This quotation is no longer valid.",
+  "errors.use_room_charge": "Use \"Charge to a room\", so that the hotel gets the charge.",
+  "catering.valid_until": "Valid until (optional)",
+  "catering.expired_title": "This quotation has expired",
+  "catering.expired_body": "Its \"valid until\" day has passed. Check that the prices still hold before accepting it.",
+  "catering.expired_accept": "Accept at these prices",
+  "quote.valid_until": "This quotation is valid until {date}."
 }

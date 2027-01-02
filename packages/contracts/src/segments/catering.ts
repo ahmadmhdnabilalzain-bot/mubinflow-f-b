@@ -185,7 +185,8 @@ export const cateringApi = {
     access: 'segments.catering',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ version: z.int().min(1) }),
+    /** confirmExpired: somebody agreed to hold to a quotation whose "valid until" day has passed. */
+    body: z.object({ version: z.int().min(1), confirmExpired: z.boolean().default(false) }),
     response: CateringDetail,
   }),
   setStatus: endpoint({

@@ -70,6 +70,9 @@ export default function QuoteSheet() {
               {q.depositFils > 0 && (
                 <p className="mt-4">{t('quote.deposit', { amount: format.money(q.depositFils) })}</p>
               )}
+              {q.validUntil && (
+                <p className="mt-2">{t('quote.valid_until', { date: format.date(q.validUntil) })}</p>
+              )}
               {q.note && <p className="mt-2 whitespace-pre-line">{q.note}</p>}
               <p className="mt-6 text-sm text-ink-soft">{t('quote.not_invoice')}</p>
             </>

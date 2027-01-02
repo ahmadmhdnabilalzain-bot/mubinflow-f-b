@@ -464,5 +464,12 @@
   "buffet.grown_one": "{count} بالغ",
   "buffet.grown_other": "{count} بالغين",
   "buffet.young_one": "{count} طفل",
-  "buffet.young_other": "{count} أطفال"
+  "buffet.young_other": "{count} أطفال",
+  "errors.quote_expired": "انتهت صلاحية عرض السعر.",
+  "errors.use_room_charge": "استخدم «التحميل على الغرفة» ليصل القيد إلى الفندق.",
+  "catering.valid_until": "صالح حتى (اختياري)",
+  "catering.expired_title": "انتهت صلاحية عرض السعر",
+  "catering.expired_body": "انقضى تاريخ صلاحيته. تأكد من أن الأسعار ما زالت سارية قبل قبوله.",
+  "catering.expired_accept": "القبول بهذه الأسعار",
+  "quote.valid_until": "هذا العرض صالح حتى {date}."
 }

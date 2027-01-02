@@ -116,6 +116,26 @@ describe('a catering event from inquiry to books', () => {
     expect(off.status).toBe('cancelled')
   })
 
+  it('asks before holding to a quotation that has expired', async () => {
+    const eventId = await newEvent('Late answer')
+    await co.owner.call(cateringApi.addQuote, {
+      params: { id: eventId },
+      body: {
+        id: id(),
+        guests: 10,
+        validUntil: '2027-01-05',
+        lines: [{ id: id(), kind: 'per_head', name: 'Lunch', unitFils: 5_000 }],
+      },
+    })
+    t.clock.set('2027-01-06T08:00:00Z')
+    const accept = (confirmExpired?: boolean) =>
+      co.owner.call(cateringApi.accept, { params: { id: eventId }, body: { version: 1, confirmExpired } })
+    await expect(accept()).rejects.toMatchObject({ code: 'quote_expired' })
+    expect((await co.owner.call(cateringApi.event, { params: { id: eventId } })).status).toBe('quoted')
+    expect((await accept(true)).status).toBe('accepted')
+    t.clock.set('2027-01-01T08:00:00Z')
+  })
+
   it('is closed to waiters and to other venues', async () => {
     const waiter = await t.person(co, 'waiter')
     await expect(waiter.call(cateringApi.events, { query: {} })).rejects.toMatchObject({ code: 'forbidden' })

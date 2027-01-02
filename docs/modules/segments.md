@@ -10,6 +10,7 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 | --- | --- |
 | Hotel | A room charge is saved first and sent to the hotel system after, so the hotel is never charged for something this system forgot. A refund sends a reversal. |
 | Package | Per person per business day. The invoice keeps its full value with fees and VAT; the package part is owed by the hotel (`house_account`). |
+| Till's room charge | Closed, on screen and server, while a hotel system is connected (`guardTillMethod`). |
 | Sunbeds, day passes | Booking opens a bill. A paid booking is cancelled only after a refund. |
 | Catering | Quotations are versions that are only added. Money received gets its own tax invoice, which carries its share of every quoted line, so the parts add up to the quote. |
 | Bakery | Deposit through payments. The end-of-day price is a catalog offer, so every till and phone charges it. |
@@ -34,7 +35,7 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 ## Open
 
 - No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.
-- The till's own "Room charge" button records a note and does not reach the hotel system. Use "Charge to a room".
+- Without a hotel system, the till's own "Room charge" button still records a free-text note that the rooms page does not list.
 - Catering takes no ingredients out of stock, and its pick list holds dishes and hired things, not ingredients.
 - Internal orders do not move stock; use a stock transfer.
 - Nothing is printed on a label printer: cup labels are a browser print page.
