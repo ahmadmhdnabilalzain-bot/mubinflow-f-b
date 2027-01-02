@@ -77,6 +77,7 @@ export async function buildApp(
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
     gate: null,
     entitlement: null,
+    newOrder: null,
     supportLog: null,
     guestUrl: () => config.publicUrl,
     nodeId,

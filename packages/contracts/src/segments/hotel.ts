@@ -140,7 +140,111 @@ export const SpotBookingInput = z.object({
   persons: z.int().min(1).max(50),
 })
 
+export const BeachPage = z.object({
+  online: z.boolean(),
+  /** Day passes sold online. Sunbeds are sold at the price of their own item. */
+  passItemIds: z.array(Id).max(20),
+  /** Where guests book. */
+  url: z.string(),
+  /** False until a payment company is connected: guests pay first. */
+  payable: z.boolean(),
+})
+export type BeachPage = z.infer<typeof BeachPage>
+
+export const OnlineBeach = z.object({
+  venueName: z.string(),
+  venueNameAr: z.string().nullable(),
+  branchName: z.string(),
+  branchNameAr: z.string().nullable(),
+  brand: z.object({ logoFileId: Id.nullable(), color: z.string().nullable() }),
+  firstDate: IsoDate,
+  lastDate: IsoDate,
+  day: IsoDate,
+  /** Free on that day. */
+  spots: z.array(
+    z.object({ id: Id, name: z.string(), kind: SpotKind, zone: z.string().nullable(), priceFils: z.int() }),
+  ),
+  passes: z.array(
+    z.object({ menuItemId: Id, name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() }),
+  ),
+})
+export type OnlineBeach = z.infer<typeof OnlineBeach>
+
+export const OnlineSpotInput = z.object({
+  /** Made by the page, so a double tap books once. */
+  requestId: Id,
+  day: IsoDate,
+  spotId: Id.nullable(),
+  menuItemId: Id.nullish(),
+  name: Name,
+  phone: z.string().trim().min(6).max(20),
+  persons: z.int().min(1).max(12),
+  language: z.enum(['en', 'ar']),
+})
+
+export const OnlineSpotStatus = z.object({
+  day: IsoDate,
+  name: z.string(),
+  /** The sunbed, or null for a day pass. */
+  spot: z.string().nullable(),
+  persons: z.int(),
+  status: z.enum(['waiting', 'paid', 'cancelled']),
+})
+export type OnlineSpotStatus = z.infer<typeof OnlineSpotStatus>
+
+const BranchParams = z.object({ branchId: Id })
+
+export const beachPublicApi = {
+  page: endpoint({
+    method: 'GET',
+    path: '/public/segments/beach/:branchId',
+    summary: 'What can be booked online on one day',
+    access: 'public',
+    limit: { max: 120, minutes: 10 },
+    params: BranchParams,
+    query: z.object({ day: IsoDate.optional() }),
+    response: OnlineBeach,
+  }),
+  book: endpoint({
+    method: 'POST',
+    path: '/public/segments/beach/:branchId/bookings',
+    summary: 'Book and go to pay',
+    access: 'public',
+    limit: { max: 20, minutes: 10 },
+    secret: true,
+    params: BranchParams,
+    body: OnlineSpotInput,
+    response: z.object({ payUrl: z.string() }),
+  }),
+  status: endpoint({
+    method: 'GET',
+    path: '/public/segments/beach/:branchId/bookings/:id',
+    summary: 'Whether my booking is paid',
+    access: 'public',
+    limit: { max: 240, minutes: 10 },
+    params: z.object({ branchId: Id, id: Id }),
+    response: OnlineSpotStatus,
+  }),
+}
+
 export const hotelApi = {
+  beachPage: endpoint({
+    method: 'GET',
+    path: '/segments/beach-page',
+    summary: 'Online booking of sunbeds',
+    access: 'segments.hotel',
+    scope: 'branch',
+    response: BeachPage,
+  }),
+  saveBeachPage: endpoint({
+    method: 'PUT',
+    path: '/segments/beach-page',
+    summary: 'Switch online booking of sunbeds and passes',
+    access: 'segments.setup',
+    scope: 'branch',
+    body: BeachPage.pick({ online: true, passItemIds: true }),
+    response: Ok,
+  }),
   settings: endpoint({
     method: 'GET',
     path: '/segments/hotel/settings',

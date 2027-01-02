@@ -1,5 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import * as h from './application/handlers.ts'
+import { sendScheduledReports } from './application/schedules.ts'
 import * as signals from './application/signals.ts'
 import { summariseAtClosing } from './application/summary.ts'
 import { watchKitchen, watchScreens, watchServers } from './application/watch.ts'
@@ -32,6 +33,13 @@ export const insightsModule: AppModule = {
     { name: 'insights.screens', every: { minutes: 5 }, each: 'branch', run: watchScreens },
     // A venue's own server is only seen to be silent from the cloud.
     { name: 'insights.servers', every: { minutes: 5 }, each: 'company', run: watchServers },
+    // The whole company's work: in the cloud, each morning.
+    {
+      name: 'insights.scheduled_reports',
+      every: { day: '07:00' },
+      each: 'company',
+      run: sendScheduledReports,
+    },
     { name: 'insights.summary', every: { hour: true }, each: 'branch', run: summariseAtClosing },
   ],
 }

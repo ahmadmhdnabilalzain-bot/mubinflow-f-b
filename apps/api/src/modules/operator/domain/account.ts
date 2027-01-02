@@ -47,6 +47,7 @@ export type WarningCode =
   | 'pause_starts'
   | 'payment_due'
   | 'licence_old'
+  | 'no_licence'
 export interface Warning {
   code: WarningCode
   /** The first day the change applies. */
@@ -123,17 +124,13 @@ const LIMITED_PATHS = [
   '/identity/branches',
 ]
 
-/** What opens a new order. Adding to one that is open, serving and paying stay possible. */
-const OPENS_ORDER = ['POST /ordering/orders', 'POST /guest/orders', 'POST /guest/shop/:branchId/start']
+/** Whether new orders may be opened. Open ones are added to, served and paid at every level. */
+export const mayOpenOrders = (level: AccountLevel): boolean => level === 'full' || level === 'limited'
 
-export const opensOrder = (operation: { method: string; path: string }): boolean =>
-  OPENS_ORDER.includes(`${operation.method} ${operation.path}`)
-
-export type Refusal = 'account_limited' | 'selling_stopped'
+export type Refusal = 'account_limited'
 
 export function refusalFor(level: AccountLevel, operation: { method: string; path: string }): Refusal | null {
   if (level === 'full' || operation.method === 'GET') return null
-  if (level !== 'limited' && opensOrder(operation)) return 'selling_stopped'
   const office = LIMITED_PATHS.some(
     (start) => operation.path === start || operation.path.startsWith(`${start}/`),
   )

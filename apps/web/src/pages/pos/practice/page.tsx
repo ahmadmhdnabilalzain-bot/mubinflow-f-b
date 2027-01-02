@@ -31,6 +31,7 @@ export default function PracticePage() {
                 <li>{t('practice.no_sale')}</li>
                 <li>{t('practice.kitchen')}</li>
                 <li>{t('practice.ends')}</li>
+                <li>{t('practice.owner_told')}</li>
               </ul>
               {data.on ? (
                 <div className="grid gap-3">

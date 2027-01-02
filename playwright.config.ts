@@ -24,6 +24,8 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
       // The cloud of the tests looks after itself, as one installed with deploy/ does.
       MF_STATUS_DIR: kind === 'cloud' ? `.data/e2e-status-${port}` : '',
       MF_SCRYPT_COST: '1024',
+      // The tests say which address they come from, as the one proxy of a real installation would.
+      MF_PROXIES: '1',
       MF_LOG_LEVEL: 'error',
       NODE_ENV: 'test',
     },

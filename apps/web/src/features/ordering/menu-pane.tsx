@@ -114,6 +114,11 @@ export function MenuPane({
                       : format.amount(item.priceFils)}
                   {item.soldBy === 'weight' && ` / ${t('menu.kg')}`}
                 </span>
+                {!item.soldOut && item.remaining !== null && (
+                  <span className="text-sm font-semibold text-warn">
+                    {t('menu.left', { count: Math.max(0, item.remaining - (count ?? 0)) })}
+                  </span>
+                )}
               </button>
             </li>
           )

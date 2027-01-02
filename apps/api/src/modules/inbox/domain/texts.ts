@@ -52,6 +52,15 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn: '{code} is your code for {venue}. Do not share it.',
     bodyAr: '{code} هو رمزكم لدى {venue}. لا تشاركوه مع أحد.',
   },
+  // To a colleague: only what may show on a locked screen.
+  staff_alert: {
+    bodyEn: '{title}. Open {venue} in MubinFlow: {link}',
+    bodyAr: '{title}. افتح {venue} في MubinFlow: {link}',
+  },
+  quotation: {
+    bodyEn: 'Dear {name}, here is our quotation from {venue}. You can read and accept it here: {link}',
+    bodyAr: 'عزيزنا {name}، إليكم عرض السعر من {venue}. يمكنكم الاطلاع عليه وقبوله من هنا: {link}',
+  },
   // Only the WhatsApp template name matters here: the words are the campaign's own.
   campaign: { bodyEn: '{text}', bodyAr: '{text}' },
 }
@@ -72,6 +81,8 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   missed_call: 'missed_call',
   sign_in_code: '',
   campaign: '',
+  staff_alert: 'staff_alert',
+  quotation: 'quotation',
 }
 
 /** The places each text can use, for the editing screen and for checking what was typed. */
@@ -86,7 +97,9 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   receipt: ['venue', 'link'],
   missed_call: ['venue'],
   sign_in_code: ['code', 'venue'],
+  staff_alert: ['title', 'venue', 'link'],
   campaign: ['text'],
+  quotation: ['name', 'venue', 'link'],
 }
 
 const local = (iso: string) => new Date(Date.parse(iso) + UAE_OFFSET_MINUTES * 60_000)

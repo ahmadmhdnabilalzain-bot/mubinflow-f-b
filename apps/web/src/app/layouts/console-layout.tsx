@@ -54,7 +54,7 @@ function Shell() {
       <div className="min-w-0">
         <ConnectionBanner />
         <ServerStatus />
-        <AppOrdersAlert />
+        {has('delivery') && <AppOrdersAlert />}
         <AccountBanner />
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           <Outlet />

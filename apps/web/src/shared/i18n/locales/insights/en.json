@@ -283,5 +283,22 @@
   "rebuild.done_few": "Done: {count} documents",
   "rebuild.done_many": "Done: {count} documents",
   "rebuild.done_other": "Done: {count} documents",
-  "errors.period_too_long": "Choose at most three months at a time."
+  "errors.period_too_long": "Choose at most three months at a time.",
+  "notice.report_ready": "{name} for {from} to {to} is ready.",
+  "errors.recipient_not_allowed": "Choose people who may see reports.",
+  "audit.schedule_saved": "Scheduled report saved",
+  "audit.schedule_removed": "Scheduled report stopped",
+  "schedules.title": "Reports sent by themselves",
+  "schedules.intro": "Each morning, Monday or first of the month: an Excel file by email and a link that needs signing in. Everyone gets only what they may see.",
+  "schedules.none": "No report is sent by itself yet.",
+  "schedules.day": "Every day",
+  "schedules.week": "Every week",
+  "schedules.month": "Every month",
+  "schedules.how_often": "How often",
+  "schedules.to": "Send to",
+  "schedules.add": "Send this report",
+  "schedules.stop": "Stop",
+  "schedules.saved": "The report will be sent",
+  "compare.holiday": "The same holiday last year",
+  "report.no_holiday": "Choose days that include a public holiday. Holidays are listed under Team, Leave."
 }

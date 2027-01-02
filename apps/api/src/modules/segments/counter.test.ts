@@ -211,6 +211,82 @@ describe('canteen', () => {
   })
 })
 
+describe('unused meal money and the staff list', () => {
+  it('goes back the way it came, never more than is left, and once', async () => {
+    const { co, menu } = await venue('canteen')
+    const account = id()
+    await co.owner.call(canteenApi.saveAccount, {
+      params: { id: account },
+      body: { name: 'Lina', code: 'L1', kind: 'prepaid' },
+    })
+    const topUp = (amountFils: number) =>
+      co.owner.call(canteenApi.topUp, {
+        params: { id: account },
+        body: { paymentId: id(), method: 'cash', amountFils },
+      })
+    await topUp(2_000)
+    await topUp(5_000)
+    const bill = await counterOrder(co.owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    await co.owner.call(canteenApi.payMeal, {
+      params: { id: bill.checkId },
+      body: { paymentId: id(), accountId: account },
+    })
+    const back = (amountFils: number, refundId = id()) =>
+      co.owner.call(canteenApi.giveBack, {
+        params: { id: account },
+        body: { refundId, amountFils, reason: 'Leaving' },
+      })
+    await expect(back(2_501)).rejects.toMatchObject({ code: 'more_than_left' })
+    const refundId = id()
+    await back(2_500, refundId)
+    await back(2_500, refundId)
+    const [after] = await co.owner.call(canteenApi.accounts, { query: {} })
+    expect(after?.balanceFils).toBe(0)
+    await t.drainEvents()
+    const b = await books(co, '2027-01-01')
+    // 70.00 taken in cash, 45.00 eaten, 25.00 given back: nothing is owed to the holder and the drawer has the meal.
+    expect(Object.entries(b).filter(([name]) => /credit/i.test(name))).toEqual([])
+    expect(b['Cash in the tills']).toBe(4_500)
+    const cashier = await t.person(co, 'cashier')
+    await expect(
+      cashier.call(canteenApi.giveBack, {
+        params: { id: account },
+        body: { refundId: id(), amountFils: 1, reason: 'No' },
+      }),
+    ).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('imports a staff list, all of it or none', async () => {
+    const { co } = await venue('canteen')
+    const row = (name: string, code: string, payer = '', dailyLimit = '') => ({
+      name,
+      code,
+      payer,
+      dailyLimit,
+    })
+    const send = (rows: ReturnType<typeof row>[]) =>
+      co.owner.call(canteenApi.importAccounts, { body: { rows } })
+    const bad = await send([
+      row('Ali', 'A1'),
+      row('', 'A2'),
+      row('Sam', 'A1'),
+      row('Bo', 'B1', 'Acme', 'ten'),
+    ])
+    expect(bad.problems.map((p) => [p.row, p.code])).toEqual([
+      [2, 'name_needed'],
+      [3, 'code_twice'],
+      [4, 'bad_amount'],
+    ])
+    expect(await co.owner.call(canteenApi.accounts, { query: {} })).toEqual([])
+    expect(await send([row('Ali', 'A1'), row('Bo', 'B1', 'Acme', '30')])).toMatchObject({
+      added: 2,
+      changed: 0,
+    })
+    expect(await send([row('Ali Hassan', 'A1')])).toMatchObject({ added: 0, changed: 1 })
+    expect((await send([row('Bo', 'B1')])).problems).toEqual([{ row: 1, code: 'kind_differs' }])
+  })
+})
+
 describe('food truck', () => {
   it('opens a branch for a day and closes it again', async () => {
     const { co } = await venue('food_truck')

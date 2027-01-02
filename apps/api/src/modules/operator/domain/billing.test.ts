@@ -28,6 +28,15 @@ describe('what a period costs', () => {
     ])
   })
 
+  it('charges an extra once when no branch is of its kind', () => {
+    const catering = [{ code: 'catering', fils: 19_900 }]
+    expect(chargeLines(catering, [branch(['restaurant']), branch(['restaurant'])])).toHaveLength(1)
+    expect(
+      chargeLines(catering, [branch(['catering']), branch(['food_truck']), branch(['bar'])]),
+    ).toHaveLength(2)
+    expect(chargeLines(catering, [])).toEqual([])
+  })
+
   it('gives back the share of paused days, rounded to the fil, and never more than the period', () => {
     // Ten of thirty days at a quarter of the price.
     expect(pauseCredit(44_900, 10, 30, 25)).toBe(11_225)

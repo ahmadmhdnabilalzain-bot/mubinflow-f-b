@@ -14,6 +14,7 @@ import {
   Dialog,
   EmptyState,
   ExportButton,
+  ImportDialog,
   MoneyField,
   PageHeader,
   PrintButton,
@@ -35,7 +36,12 @@ function useFail() {
   return (e: unknown) => toast('error', errorText(e))
 }
 
-type Open = { edit: MealAccount | null } | { topUp: MealAccount } | { payer: string; due: number }
+type Open =
+  | { edit: MealAccount | null }
+  | { topUp: MealAccount }
+  | { payer: string; due: number }
+  | { back: MealAccount }
+  | 'import'
 
 export default function CanteenPage() {
   const t = useT('segments')
@@ -47,7 +53,16 @@ export default function CanteenPage() {
       <PageHeader
         title={t('canteen.title')}
         intro={t('canteen.intro')}
-        actions={may && <Button onClick={() => setOpen({ edit: null })}>{t('canteen.add')}</Button>}
+        actions={
+          may && (
+            <>
+              <Button onClick={() => setOpen({ edit: null })}>{t('canteen.add')}</Button>
+              <Button variant="secondary" onClick={() => setOpen('import')}>
+                {t('canteen.import')}
+              </Button>
+            </>
+          )
+        }
       />
       <Tabs
         value={tab}
@@ -57,8 +72,15 @@ export default function CanteenPage() {
           ...(may ? [{ key: 'bills', label: t('canteen.bills'), content: <Bills onOpen={setOpen} /> }] : []),
         ]}
       />
-      {open && 'edit' in open && <AccountForm start={open.edit} onClose={() => setOpen(null)} />}
-      {open && !('edit' in open) && <MoneyForm target={open} onClose={() => setOpen(null)} />}
+      {open === 'import' ? (
+        <ImportAccounts onClose={() => setOpen(null)} />
+      ) : open && 'edit' in open ? (
+        <AccountForm start={open.edit} onClose={() => setOpen(null)} />
+      ) : open && 'back' in open ? (
+        <GiveBackForm account={open.back} onClose={() => setOpen(null)} />
+      ) : (
+        open && <MoneyForm target={open} onClose={() => setOpen(null)} />
+      )}
     </>
   )
 }
@@ -123,6 +145,11 @@ function Accounts({ may, onOpen }: { may: boolean; onOpen: (o: Open) => void }) 
                             {t('canteen.top_up')}
                           </Button>
                         )}
+                        {a.kind === 'prepaid' && a.balanceFils > 0 && (
+                          <Button size="sm" variant="quiet" onClick={() => onOpen({ back: a })}>
+                            {t('canteen.give_back')}
+                          </Button>
+                        )}
                         <Button size="sm" variant="secondary" onClick={() => onOpen({ edit: a })}>
                           {t('edit')}
                         </Button>
@@ -134,6 +161,21 @@ function Accounts({ may, onOpen }: { may: boolean; onOpen: (o: Open) => void }) 
           )
         }
       </QueryView>
+      {accounts.data && accounts.data.length > 0 && (
+        <div>
+          <ExportButton
+            fileName="meal-accounts"
+            rows={accounts.data}
+            columns={[
+              { header: t('name'), value: (a) => a.name },
+              { header: t('canteen.code'), value: (a) => a.code },
+              { header: t('canteen.payer'), value: (a) => a.payer },
+              { header: t('canteen.limit'), value: (a) => a.dailyLimitFils, kind: 'money' },
+              { header: t('canteen.balance'), value: (a) => a.balanceFils, kind: 'money' },
+            ]}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -299,6 +341,96 @@ function MoneyForm({
         />
         <Button type="submit" busy={topUp.isPending || paid.isPending} disabled={!amount}>
           {t('common:save')}
+        </Button>
+      </form>
+    </Dialog>
+  )
+}
+
+function ImportAccounts({ onClose }: { onClose: () => void }) {
+  const t = useT('segments')
+  const save = useAction(canteenApi.importAccounts, { refreshes: REFRESH })
+  const toast = useToast()
+  return (
+    <ImportDialog
+      title={t('canteen.import')}
+      hint={t('canteen.import_hint')}
+      onClose={onClose}
+      fields={[
+        { key: 'name', label: t('name'), required: true, guesses: ['name', 'الاسم'] },
+        {
+          key: 'code',
+          label: t('canteen.code'),
+          required: true,
+          guesses: ['code', 'number', 'staff number', 'الرقم'],
+        },
+        { key: 'payer', label: t('canteen.payer'), guesses: ['payer', 'company', 'paid by', 'يدفع عنه'] },
+        { key: 'dailyLimit', label: t('canteen.limit'), guesses: ['limit', 'daily limit', 'الحد اليومي'] },
+      ]}
+      onImport={async (rows) => {
+        const result = await save.mutateAsync({
+          body: {
+            rows: rows.map((r) => ({
+              name: r.name ?? '',
+              code: r.code ?? '',
+              payer: r.payer ?? '',
+              dailyLimit: r.dailyLimit ?? '',
+            })),
+          },
+        })
+        if (result.problems.length > 0) {
+          throw new Error(
+            result.problems
+              .slice(0, 5)
+              .map((p) => t(`canteen.problem.${p.code}`, { row: p.row }))
+              .join(' '),
+          )
+        }
+        toast('done', t('canteen.imported', { added: result.added, changed: result.changed }))
+      }}
+    />
+  )
+}
+
+function GiveBackForm({ account, onClose }: { account: MealAccount; onClose: () => void }) {
+  const t = useT('segments')
+  const format = useFormat()
+  const fail = useFail()
+  const [refundId] = useState(newId)
+  const [amount, setAmount] = useState<Fils | null>(account.balanceFils)
+  const [reason, setReason] = useState('')
+  const [cardDone, setCardDone] = useState(false)
+  const back = useAction(canteenApi.giveBack, { refreshes: REFRESH, onDone: onClose })
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    back.mutate(
+      { params: { id: account.id }, body: { refundId, amountFils: amount ?? 0, reason, cardDone } },
+      { onError: fail },
+    )
+  }
+  return (
+    <Dialog open onClose={onClose} title={`${t('canteen.give_back')} · ${account.name}`}>
+      <form onSubmit={submit} className="grid gap-3">
+        <MoneyField
+          label={t('amount')}
+          hint={t('canteen.has', { amount: format.money(account.balanceFils) })}
+          value={amount}
+          onChange={setAmount}
+        />
+        <TextField
+          label={t('canteen.reason')}
+          required
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <CheckboxField label={t('canteen.card_done')} checked={cardDone} onChange={setCardDone} />
+        <p className="text-sm text-ink-soft">{t('canteen.give_back_hint')}</p>
+        <Button
+          type="submit"
+          busy={back.isPending}
+          disabled={!amount || amount > account.balanceFils || reason.trim().length < 2}
+        >
+          {t('canteen.give_back')}
         </Button>
       </form>
     </Dialog>

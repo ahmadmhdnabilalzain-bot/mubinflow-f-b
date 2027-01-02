@@ -23,11 +23,12 @@ create table purchasing.order_send (
   channel text not null check (channel in ('email', 'whatsapp')),
   recipient text not null,
   subject text not null default '',
-  body text not null,
+  -- The email to send, encrypted: it holds the link. Emptied once it was sent or given up. WhatsApp has none here.
+  sealed_body text,
   status text not null check (status in ('queued', 'sending', 'sent', 'failed')),
   problem text,
-  -- The secret in the link the supplier opens to confirm.
-  link_key text not null,
+  -- A fingerprint of the secret in the link the supplier opens to confirm. The secret itself is not kept.
+  link_hash text not null,
   -- WhatsApp: the message in the inbox, which carries the delivery state.
   message_id uuid,
   claimed_at timestamptz,

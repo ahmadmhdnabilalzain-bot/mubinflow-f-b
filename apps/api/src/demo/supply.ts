@@ -1,11 +1,11 @@
 import { purchasingApi } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { deliverOrderEmails, readWaitingBills } from '../modules/purchasing/index.ts'
-import { testMail } from '../modules/purchasing/infrastructure/email.ts'
 import { SYSTEM_ACTOR } from '../platform/actor.ts'
 import { saveFile } from '../platform/files.ts'
 import { runAs } from '../platform/http.ts'
 import { Client } from '../platform/local-client.ts'
+import { testMail } from '../platform/mail/sender.ts'
 import type { DemoVenue } from './venue.ts'
 
 /**
@@ -18,16 +18,7 @@ export async function buyingToday(venue: DemoVenue, today: string): Promise<void
     body: { provider: 'test', fromAddress: 'orders@palmkitchen.example.com', fromName: 'Palm Kitchen' },
   })
   await owner.call(purchasingApi.saveReader, { body: { provider: 'test' } })
-  const suppliers = await owner.call(purchasingApi.suppliers)
-  // Somebody with a price list, so that there is something to order.
-  let supplier: (typeof suppliers)[number] | undefined
-  for (const each of suppliers) {
-    if ((await owner.call(purchasingApi.prices, { params: { id: each.id } })).length > 0) {
-      supplier = each
-      break
-    }
-  }
-  if (!supplier) return
+  const { supplier, price } = await somebodyWithPrices(venue)
   const { nameAr, trn, licenceNo, licenceExpiresOn, termsDays, deliveryDays, leadDays, phone } = supplier
   await owner.call(purchasingApi.saveSupplier, {
     params: { id: supplier.id },
@@ -45,8 +36,6 @@ export async function buyingToday(venue: DemoVenue, today: string): Promise<void
       email: 'sales@supplier.example.com',
     },
   })
-  const [price] = await owner.call(purchasingApi.prices, { params: { id: supplier.id } })
-  if (!price) return
   const order = await owner.call(purchasingApi.createOrder, {
     body: {
       supplierId: supplier.id,
@@ -86,4 +75,12 @@ export async function buyingToday(venue: DemoVenue, today: string): Promise<void
   )
   await owner.call(purchasingApi.readBill, { body: { fileId: file.id } })
   await readWaitingBills(app.services)
+}
+
+async function somebodyWithPrices({ owner }: DemoVenue) {
+  for (const supplier of await owner.call(purchasingApi.suppliers)) {
+    const [price] = await owner.call(purchasingApi.prices, { params: { id: supplier.id } })
+    if (price) return { supplier, price }
+  }
+  throw new Error('No supplier of the demo has a price')
 }

@@ -2,10 +2,10 @@ import { purchasingApi as api, identityApi, inboxApi, stockApi } from '@mubinflo
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { failNextTestEmail, testMail } from '../../platform/mail/sender.ts'
 import { deliverOutbox } from '../inbox/index.ts'
 import { testOutbox } from '../inbox/infrastructure/providers.ts'
 import { deliverOrderEmails } from './index.ts'
-import { failNextTestEmail, testMail } from './infrastructure/email.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -125,6 +125,48 @@ describe('sending an order by email', () => {
     await expect(
       company.owner.call(api.saveSending, { body: { provider: 'http', url: 'http://10.0.0.1/send' } }),
     ).rejects.toMatchObject({ code: 'address_refused' })
+  })
+})
+
+/** Everything the database holds about the sends and the messages, as text. */
+const stored = () =>
+  t.as(company, async (ctx) =>
+    JSON.stringify([
+      await ctx.tx.selectFrom('purchasing.orderSend').selectAll().execute(),
+      await ctx.tx.selectFrom('inbox.message').selectAll().execute(),
+    ]),
+  )
+const keyIn = (text: string) => tokenIn(text).split('.')[1] ?? expect.fail('no key')
+
+describe('the secret in the link', () => {
+  it('is nowhere readable in the database, before or after an email leaves', async () => {
+    await useEmail()
+    await send('email')
+    const before = await stored()
+    await deliverOrderEmails(t.app.services)
+    const key = keyIn(testMail[0]?.text ?? '')
+    expect(before).not.toContain(key)
+    expect(await stored()).not.toContain(key)
+    await t.anonymous().call(api.supplierOrder, { params: { token: tokenIn(testMail[0]?.text ?? '') } })
+  })
+
+  it('is not in the inbox either, and still reaches the supplier by WhatsApp', async () => {
+    await company.owner.call(inboxApi.saveAccount, {
+      params: { branchId: company.branchId },
+      body: { channel: 'whatsapp', provider: 'test' },
+    })
+    await company.owner.call(api.saveSending, {
+      body: { provider: 'test', whatsappTemplate: 'supplier_order' },
+    })
+    await send('whatsapp')
+    await deliverOutbox(t.app.services)
+    const link = testOutbox[0]?.template?.values[3] ?? ''
+    expect(await stored()).not.toContain(keyIn(link))
+    await t.anonymous().call(api.supplierOrder, { params: { token: tokenIn(link) } })
+    // A message that holds a secret is not sent again from the inbox: sending the order again makes a new one.
+    const [thread] = (await company.owner.call(inboxApi.threads, { query: { show: 'all' } })).items
+    const conversation = await company.owner.call(inboxApi.thread, { params: { id: thread?.id ?? '' } })
+    expect(conversation.messages[0]?.body).toContain('/supplier-order/…')
   })
 })
 

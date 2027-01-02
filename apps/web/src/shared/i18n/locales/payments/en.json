@@ -1,4 +1,5 @@
 {
+  "errors.not_that_much_here": "This branch did not take that much for this account. Give it back where it was paid in.",
   "errors.use_room_charge": "Use \"Charge to a room\", so that the hotel gets the charge.",
   "errors.online_payments_off": "Online payment is not set up yet.",
   "errors.test_gateway_off": "The practice gateway is not available on a live system.",
@@ -107,6 +108,8 @@
   "till.bill_asked": "Asked for the bill",
   "till.bill_number": "Bill {number}",
   "till.which_bill": "Which bill?",
+  "counter.held": "Held as order {number}",
+  "counter.hold": "Hold for later",
   "counter.basket": "This sale",
   "counter.empty": "Tap an item to start.",
   "counter.total": "Total",
