@@ -1454,6 +1454,18 @@ export interface IdentityBranch {
   rowNode: string | null
 }
 
+export interface IdentityBranchEntity {
+  id: string
+  companyId: string
+  ofBranchId: string
+  entityId: string
+  fromDate: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityBrand {
   id: string
   companyId: string
@@ -1486,6 +1498,10 @@ export interface IdentityCompany {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  vatRegisteredOn: string | null
+  registeredAddress: string | null
+  registeredAddressAr: string | null
+  registeredEmirate: string | null
 }
 
 export interface IdentityDevice {
@@ -1500,6 +1516,23 @@ export interface IdentityDevice {
   pairedAt: string | null
   lastSeenAt: string | null
   revokedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityLegalEntity {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  trn: string | null
+  vatRegisteredOn: string | null
+  tradeLicenceNo: string | null
+  address: string | null
+  addressAr: string | null
+  emirate: 'AUH' | 'DXB' | 'SHJ' | 'AJM' | 'UAQ' | 'RAK' | 'FUJ'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5855,9 +5888,11 @@ export interface DB {
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
   'identity.branch': IdentityBranch
+  'identity.branchEntity': IdentityBranchEntity
   'identity.brand': IdentityBrand
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
+  'identity.legalEntity': IdentityLegalEntity
   'identity.loginAttempt': IdentityLoginAttempt
   'identity.passwordReset': IdentityPasswordReset
   'identity.recoveryCode': IdentityRecoveryCode
