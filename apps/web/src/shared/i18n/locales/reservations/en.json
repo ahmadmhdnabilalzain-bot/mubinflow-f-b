@@ -568,5 +568,7 @@
   "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
   "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
   "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed.",
-  "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm."
+  "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm.",
+  "guest.deposit_used": "Taken off your bill: {amount}",
+  "guest.deposit_back": "To be given back to you: {amount}"
 }

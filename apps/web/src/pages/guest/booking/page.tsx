@@ -192,6 +192,14 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
                   : null}
           </p>
         )}
+        {booking.depositUsedFils > 0 && (
+          <p>{t('guest.deposit_used', { amount: format.money(booking.depositUsedFils) })}</p>
+        )}
+        {booking.depositBackFils > 0 && (
+          <p className="font-semibold">
+            {t('guest.deposit_back', { amount: format.money(booking.depositBackFils) })}
+          </p>
+        )}
         {booking.canPay && (
           <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
         )}

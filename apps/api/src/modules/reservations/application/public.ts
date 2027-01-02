@@ -22,6 +22,7 @@ import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { aheadMenu, aheadOrder } from '../../ordering/index.ts'
 import {
+  bookingDepositUse,
   bookingMoney,
   checkBookingPayments,
   payBookingDeposit,
@@ -290,6 +291,10 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
       row.status === 'booked' && Date.parse(row.startsAt) - rules.noticeMinutes * MINUTE > ctx.now.getTime(),
     depositFils: row.depositFils,
     depositPaidFils: paid,
+    ...(await bookingDepositUse(ctx, row.id).then((use) => ({
+      depositUsedFils: use.usedFils,
+      depositBackFils: use.backFils,
+    }))),
     canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
     waitAhead: row.status === 'waiting' ? await waitingBefore(ctx, row) : null,

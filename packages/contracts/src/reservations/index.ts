@@ -493,6 +493,9 @@ export const GuestBooking = z.object({
   canMove: z.boolean(),
   depositFils: z.int(),
   depositPaidFils: z.int(),
+  /** Of the deposit: what paid the bill, and what is left of it and still to be given back. */
+  depositUsedFils: z.int().default(0),
+  depositBackFils: z.int().default(0),
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),

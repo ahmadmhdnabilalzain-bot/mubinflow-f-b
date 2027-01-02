@@ -17,6 +17,7 @@ import { paymentWebhooks } from './http/webhooks.ts'
 export { gatewaySettings, otherWays, saveGateway } from './application/account.ts'
 export { QR_REFERENCE } from './application/attempts.ts'
 export {
+  bookingDepositUse,
   bookingMoney,
   checkBookingPayments,
   payBookingDeposit,
@@ -32,7 +33,13 @@ export {
   noteUnconfirmed,
   startCard,
 } from './application/card.ts'
-export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
+export {
+  depositLeftFor,
+  describeDeposits,
+  openDeposits,
+  referToDeposits,
+  takeDeposit,
+} from './application/deposits.ts'
 export { billsInDoubt } from './application/doubts.ts'
 export {
   type AddedTip,

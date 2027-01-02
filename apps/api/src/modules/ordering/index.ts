@@ -57,6 +57,7 @@ export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  closedBills,
   guardSplit,
   type PaymentOptions,
   type PaymentResult,
