@@ -15,7 +15,7 @@ import {
   ShoppingBag,
   Users,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ComponentType, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useVenueLink } from '@/entities/server'
 import { signInPath, useSession } from '@/entities/session'
@@ -26,6 +26,15 @@ import { NAV_GROUPS, type NavGroup, type PageRoute } from '@/shared/lib/route'
 import { IconButton } from '@/shared/ui'
 import { NotificationBell } from '@/widgets/notifications'
 import { pageRoutes } from '../routes.tsx'
+
+/** A badge may still be on its way. Nothing waits for it. */
+function Badge({ of: Shown }: { of: ComponentType }) {
+  return (
+    <Suspense fallback={null}>
+      <Shown />
+    </Suspense>
+  )
+}
 
 /** With this few pages, as waiters and cooks have, everything is simply shown. */
 const FEW_PAGES = 12
@@ -87,7 +96,7 @@ function Pages() {
       >
         {icon && <r.nav.icon className="size-5 shrink-0" aria-hidden />}
         {t(r.nav.label)}
-        {r.nav.badge && <r.nav.badge />}
+        {r.nav.badge && <Badge of={r.nav.badge} />}
       </NavLink>
     </li>
   )
@@ -147,7 +156,7 @@ function Pages() {
                       <Icon className="size-5 shrink-0" aria-hidden />
                       <span className="flex-1">{t(`nav.${group}`)}</span>
                       {/* What is unread must not hide inside a folded group. */}
-                      {!unfolded && pages.map((r) => r.nav.badge && <r.nav.badge key={r.path} />)}
+                      {!unfolded && pages.map((r) => r.nav.badge && <Badge key={r.path} of={r.nav.badge} />)}
                       <ChevronDown
                         className={cx('size-4 shrink-0 transition-transform', unfolded && 'rotate-180')}
                         aria-hidden
