@@ -74,6 +74,7 @@ test('building a dish changes its price, calories and allergens at once', async 
   const arabic = await phone(browser, true)
   await arabic.page.goto(address(tables.T2))
   await dish(arabic.page, 'مارغريتا').click()
+  await expect(contains(arabic.page)).toContainText('800')
   await expectGoodPage(arabic.page)
   expect([...guest.errors, ...arabic.errors]).toEqual([])
 })
