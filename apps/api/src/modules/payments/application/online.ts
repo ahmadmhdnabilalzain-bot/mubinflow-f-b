@@ -14,7 +14,7 @@ import {
 } from '../infrastructure/gateway.ts'
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
-import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
+import { type AttemptRow, attemptRow, finish, QR_REFERENCE, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
 
@@ -22,6 +22,8 @@ import { assertInvoiceable } from './pay.ts'
 const MINIMUM_ONLINE_FILS = 200
 /** How long a payment page stays open. Stripe asks for at least 30 minutes. */
 const PAGE_MINUTES = 31
+/** More payment pages than this open on one bill is somebody trying to block it. */
+const MOST_OPEN_PAGES = 10
 /** When a gateway cannot be asked for this long, a person is told. */
 const UNREACHABLE_AFTER_MINUTES = 10
 /** How often the gateway is asked while somebody waits on a screen. */
@@ -144,6 +146,20 @@ export async function startOnlinePayment(
     // The same person pressing Pay again.
     const open = await samePage(ctx, reference, amountFils, tipFils, input.checkId, account.provider)
     if (open) return open
+
+    if (reference?.startsWith(QR_REFERENCE)) {
+      const pages = await ctx.tx
+        .selectFrom('payments.attempt')
+        .select('id')
+        .where('checkId', '=', input.checkId)
+        .where('method', '=', 'online')
+        .where('state', '=', 'waiting')
+        .where('expiresAt', '>', ctx.now.toISOString())
+        .execute()
+      if (pages.length >= MOST_OPEN_PAGES) {
+        throw conflict('payment_in_progress', 'Somebody else is paying this bill right now', { openFils: 0 })
+      }
+    }
 
     const free = check.openFils - (await reservedFils(ctx, input.checkId))
     if (amountFils > free) {

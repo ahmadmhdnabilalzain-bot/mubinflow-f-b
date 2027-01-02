@@ -45,15 +45,11 @@ export const takenBy = (ctx: Ctx) =>
 /** One thing happens to a check's money at a time: two tills, a double tap and a webhook all queue here. */
 export const lockCheckMoney = (ctx: Ctx, checkId: string) => ctx.lock(`payments.check:${checkId}`)
 
-/** How long an online page that nobody finished keeps others from paying the same money. */
-export const ONLINE_HOLD_MINUTES = 15
-
 /**
  * What is already being paid on a check and not yet known: a card the terminal has, a page a guest has open, money
  * that arrived and somebody must still look at. Nobody else may take that part.
  */
 export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string): Promise<number> {
-  const fresh = new Date(ctx.now.getTime() - ONLINE_HOLD_MINUTES * 60_000).toISOString()
   let query = ctx.tx
     .selectFrom('payments.attempt')
     .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
@@ -63,7 +59,12 @@ export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string)
     // A sale the card machine says never happened holds nothing of the bill, though a manager still has to see it.
     .where((eb) => eb.or([eb('problem', 'is', null), eb('problem', '<>', 'machine_declined')]))
     .where((eb) =>
-      eb.or([eb('method', '<>', 'online'), eb('state', '=', 'in_doubt'), eb('startedAt', '>', fresh)]),
+      // An online page holds its money for as long as it can still be paid, not a minute less.
+      eb.or([
+        eb('method', '<>', 'online'),
+        eb('state', '=', 'in_doubt'),
+        eb('expiresAt', '>', ctx.now.toISOString()),
+      ]),
     )
   if (exceptId) query = query.where('id', '<>', exceptId)
   return (await query.executeTakeFirstOrThrow()).fils
