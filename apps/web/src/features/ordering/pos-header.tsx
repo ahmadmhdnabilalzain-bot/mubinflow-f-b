@@ -9,6 +9,8 @@ import {
   LogOut,
   Martini,
   Settings,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
@@ -20,6 +22,7 @@ import { cx } from '@/shared/lib/cx'
 import { hasTables } from '@/shared/lib/route'
 import { HelpButton, IconButton } from '@/shared/ui'
 import { CallBell } from './call-bell.tsx'
+import { useSoundSwitch } from './sound.ts'
 import { useIdleLock } from './use-idle-lock.ts'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
@@ -51,6 +54,7 @@ export function PosHeader({
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
   useIdleLock()
+  const sound = useSoundSwitch()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
   const switchLanguage = () => {
     const next = lang === 'ar' ? 'en' : 'ar'
@@ -133,6 +137,15 @@ export function PosHeader({
           >
             <Settings className="size-5" aria-hidden />
           </Link>
+        )}
+        {can('ordering.take_orders') && (
+          <IconButton size="lg" label={t(sound.on ? 'nav.sound_off' : 'nav.sound_on')} onClick={sound.toggle}>
+            {sound.on ? (
+              <Volume2 className="size-5" aria-hidden />
+            ) : (
+              <VolumeX className="size-5" aria-hidden />
+            )}
+          </IconButton>
         )}
         <IconButton size="lg" label={common('language')} onClick={switchLanguage}>
           <Languages className="size-5" aria-hidden />

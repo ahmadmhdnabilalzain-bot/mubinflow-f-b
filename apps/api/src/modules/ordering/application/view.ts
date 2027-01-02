@@ -5,7 +5,7 @@ import { depositLeftFor } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { billLines } from './lines-of-check.ts'
-import { areaOf, guestOf, tableNames } from './shared.ts'
+import { areaOf, guestOf, tableNames, unseenNews } from './shared.ts'
 import {
   billable,
   discountRules,
@@ -159,6 +159,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     idCheckedAge: row.idCheckedAge,
     depositFils,
     leaveBy: row.leaveBy,
+    guestNewsAt: unseenNews(row),
     lines,
     discounts: state.discounts.map((d) => ({
       id: d.id,

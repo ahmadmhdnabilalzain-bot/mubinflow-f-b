@@ -290,3 +290,41 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByLabel('Rice', { exact: true })).toHaveValue('4')
   })
 }
+
+test('a substitute is agreed, put in use, and the kitchen is warned of its allergen', async ({ page }) => {
+  const { companyId, branchId } = await signUp(page)
+  const dishId = addDish(companyId, 'Latte', 'لاتيه', 2_000)
+  const ingredient = async (name: string, allergens: ('milk' | 'tree_nuts')[]) => {
+    const id = crypto.randomUUID()
+    await api(page.request, stockApi.saveIngredient, {
+      branchId,
+      params: { id },
+      body: { name, category: 'drinks', baseUnit: 'ml', allergens },
+    })
+    return id
+  }
+  const milk = await ingredient('Milk', ['milk'])
+  await ingredient('Almond drink', ['tree_nuts'])
+  await api(page.request, stockApi.saveRecipe, {
+    branchId,
+    params: { kind: 'item', id: dishId },
+    body: { outputQty: 1_000, lines: [{ ingredientId: milk, qty: 200_000 }] },
+  })
+
+  await page.goto('/stock/substitutes')
+  await page.getByRole('button', { name: 'Add a substitute' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Instead of').selectOption({ label: 'Milk' })
+  await panel.getByLabel('Use', { exact: true }).selectOption({ label: 'Almond drink' })
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/Latte: adds .*nuts/i)).toBeVisible()
+  await page.getByRole('button', { name: 'Use it now' }).click()
+  await expect(panel.getByText(/Latte: adds/)).toBeVisible()
+  await panel.getByRole('button', { name: 'Use it now' }).click()
+  await expect(page.getByText(/In use since/)).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/pos/kitchen')
+  await expect(page.getByRole('note').filter({ hasText: 'Almond drink instead of Milk' })).toBeVisible()
+  await expectGoodPage(page)
+})

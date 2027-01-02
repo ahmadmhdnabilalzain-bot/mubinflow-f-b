@@ -66,6 +66,16 @@ async function venue() {
 
 const heard = { allergies: ['tree_nuts'], note: 'Carries an EpiPen' }
 
+describe('what else the booking says', () => {
+  it('reaches the waiter: the occasion beside the note', async () => {
+    const v = await venue()
+    const booked = await v.book({ occasion: 'birthday' })
+    const here = await v.act(booked.id, 'arrive')
+    const order = await v.orderAt(here.tableIds[0] as string)
+    expect(order?.note).toBe('Birthday · عيد ميلاد\nCarries an EpiPen')
+  })
+})
+
 describe('an allergy noted on a booking', () => {
   it('is on the order when the party arrives, stops the dish, and is on the ticket and the paper', async () => {
     const v = await venue()

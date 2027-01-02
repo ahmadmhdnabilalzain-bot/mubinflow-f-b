@@ -1,9 +1,11 @@
 import type { IndexedItem, ItemType } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { stockAllergens } from './stock-allergens.ts'
 
 /** Every menu item with its sections and options, also those no longer sold, so old records keep their names. */
 export async function itemIndex(ctx: Ctx): Promise<IndexedItem[]> {
   const { tx } = ctx
+  const swapped = await stockAllergens(ctx)
   const items = await tx
     .selectFrom('catalog.item')
     .select(['id', 'brandId', 'name', 'nameAr', 'type', 'soldBy', 'priceFils', 'status', 'allergens'])
@@ -30,7 +32,7 @@ export async function itemIndex(ctx: Ctx): Promise<IndexedItem[]> {
     type: item.type as ItemType,
     soldBy: item.soldBy as IndexedItem['soldBy'],
     status: item.status as IndexedItem['status'],
-    allergens: item.allergens as IndexedItem['allergens'],
+    allergens: [...new Set([...item.allergens, ...(swapped.get(item.id) ?? [])])] as IndexedItem['allergens'],
     sectionNames: [...new Set((namesOf.get(item.id) ?? []).map((s) => s.name))],
     options: (optionsOf.get(item.id) ?? []).map(({ itemId: _, ...option }) => option),
   }))

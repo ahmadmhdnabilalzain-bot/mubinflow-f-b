@@ -398,6 +398,23 @@ export const Popup = z.object({
 export type Popup = z.infer<typeof Popup>
 
 export const popupApi = {
+  cashless: endpoint({
+    method: 'GET',
+    path: '/segments/popups/cashless',
+    summary: 'Whether the till of this branch takes cash',
+    access: 'payments.take',
+    scope: 'branch',
+    response: z.object({ on: z.boolean() }),
+  }),
+  saveCashless: endpoint({
+    method: 'PUT',
+    path: '/segments/popups/cashless',
+    summary: 'Cards only at this branch',
+    access: 'segments.setup',
+    scope: 'branch',
+    body: z.object({ on: z.boolean() }),
+    response: Ok,
+  }),
   list: endpoint({
     method: 'GET',
     path: '/segments/popups',

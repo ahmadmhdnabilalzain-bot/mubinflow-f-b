@@ -17,6 +17,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { allIngredients, type Book, price, unitCosts, usableQuantities } from '../domain/recipes.ts'
 import { priceForTarget, withoutVat } from '../domain/stock.ts'
 import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY, standing } from './book.ts'
+import { bookInUse, refreshAllSubstituteAllergens } from './substitutes.ts'
 
 type SoldItem = EventPayload<'ordering.lines_sent'>['lines'][number]
 
@@ -110,7 +111,7 @@ export async function expectedCost(
   ctx: Ctx,
   lines: readonly SoldItem[],
 ): Promise<{ lines: { lineId: string; costFils: number; incomplete: boolean }[]; costFils: number }> {
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   const weight = new Set((await itemIndex(ctx)).filter((i) => i.soldBy === 'weight').map((i) => i.id))
   const costed = lines.map((line) => {
     const usable = usableQuantities(book, {
@@ -295,6 +296,7 @@ export async function saveRecipe(
       effectiveFrom,
     })
     .execute()
+  await refreshAllSubstituteAllergens(ctx)
   await ctx.audit('stock.recipe_saved', {
     entity: 'recipe',
     entityId: id,
