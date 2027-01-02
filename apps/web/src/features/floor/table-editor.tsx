@@ -12,7 +12,7 @@ import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
-import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
+import { useSending } from '@/shared/lib/sending-key.ts'
 import {
   Button,
   Card,
@@ -61,11 +61,11 @@ export function TableEditor({
   const save = useAction(floorApi.saveTable, { refreshes, onDone: () => toast('done', t('common:saved')) })
   const remove = useAction(floorApi.removeTable, { refreshes, onDone: onRemoved })
   // Asked again after no answer came, it is the same request: one new code and not a second.
-  const sending = `code:${table.id}`
+  const sending = useSending()
   const replace = useAction(floorApi.replaceCode, {
     refreshes: [floorApi.qrCards],
     onDone: () => {
-      sendingDone(sending)
+      sending.done()
       setAsk(null)
       toast('done', t('code.replaced'))
     },
@@ -186,11 +186,16 @@ export function TableEditor({
         open={ask === 'code'}
         onClose={() => {
           replace.reset()
+          sending.done()
           setAsk(null)
         }}
         onConfirm={() =>
           replace.mutate(
-            { params: { id: table.id }, body: { endVisits }, requestKey: sendingKey(sending, { endVisits }) },
+            {
+              params: { id: table.id },
+              body: { endVisits },
+              requestKey: sending.key({ id: table.id, endVisits }),
+            },
             { onError: (e) => e.status !== 0 && toast('error', errorText(e)) },
           )
         }

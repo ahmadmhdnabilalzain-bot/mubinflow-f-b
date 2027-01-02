@@ -601,5 +601,6 @@
   "receive.price_differs": "السعر غير السعر المطلوب",
   "receive.price_differs_body": "راجع إشعار التسليم. إذا كان هذا سعر المورّد فاحفظ التوريد وسيُبلَّغ المدير.",
   "receive.price_confirm": "احفظ بهذا السعر",
-  "notice.price_differs": "وصل الطلب {number} من {supplier} بسعر آخر: {prices}"
+  "notice.price_differs": "وصل الطلب {number} من {supplier} بسعر آخر: {prices}",
+  "errors.saved_lately": "يبدو أنه محفوظ من قبل."
 }

@@ -5650,6 +5650,7 @@ export interface PurchasingOrder {
   rowVersion: Generated<number>
   rowNode: string | null
   sendingKey: string | null
+  sentByName: string | null
 }
 
 export interface PurchasingOrderLine {
