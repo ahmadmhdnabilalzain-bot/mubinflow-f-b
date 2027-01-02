@@ -3,6 +3,7 @@ import { identityRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from identity. */
 export { getBranch, getCompany, listBranches, listBrands } from './application/branches.ts'
+export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
 export { listNames } from './application/users.ts'
 

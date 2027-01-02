@@ -16,6 +16,7 @@ import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { Button, Dialog, useErrorText, useToast } from '@/shared/ui'
+import { OrderSpendMeter } from '../nightlife/order-meter.tsx'
 import {
   type BasketLine,
   conflictsOf,
@@ -237,6 +238,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           <span className="hidden sm:inline">{t('more.title')}</span>
         </Button>
       </PosHeader>
+      <OrderSpendMeter orderId={order.id} />
 
       {allergies.length > 0 && (
         <p className="flex items-center gap-2 bg-danger-soft px-4 py-2 font-semibold text-danger">

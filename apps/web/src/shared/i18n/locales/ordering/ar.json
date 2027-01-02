@@ -501,6 +501,8 @@
   "desk.resume_online": "استأنف الطلبات الإلكترونية",
   "errors.mobile_needed": "أدخل رقم جوال.",
   "notice.guest_codes_limit": "طلبت الهواتف {count} رمزاً عبر الرسائل خلال ساعة. لن تُرسل رموز أخرى حتى تنقضي الساعة.",
+  "errors.nothing_to_write_off": "لا يوجد ما يُشطب",
+  "errors.discount_in_the_way": "أزل خصم الطلب كاملاً أولاً",
   "guests.cover": "صورة أعلى المتجر",
   "guests.mode.pay_only": "عرض الفاتورة ودفعها والطلب من النادل",
   "tables.awaiting_payment": "بانتظار الدفع",
