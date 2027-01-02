@@ -18,7 +18,7 @@ import { ApiError, call, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
-import { Button, Dialog, useErrorText, useToast } from '@/shared/ui'
+import { Button, Dialog, LinkButton, useErrorText, useToast } from '@/shared/ui'
 import { OrderSpendMeter } from '../nightlife/order-meter.tsx'
 import { type AllergyHit, useAllergyQuestion } from './allergy-question.tsx'
 import {
@@ -363,6 +363,18 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           >
             {t('guest.refuse')}
           </Button>
+        </div>
+      )}
+      {order.checks.some((c) => c.reopened) && (
+        <div role="status" className="flex flex-wrap items-center gap-2 bg-warn-soft px-4 py-2">
+          <p className="me-auto font-semibold">{t('reopened.banner')}</p>
+          {order.checks
+            .filter((c) => c.reopened)
+            .map((c) => (
+              <LinkButton key={c.id} to={`/pos/pay/${c.id}`} size="lg">
+                {t('payments:pay.now')}
+              </LinkButton>
+            ))}
         </div>
       )}
       {order.changedAfterBill && <p className="bg-warn-soft px-4 py-1 text-sm">{t('bill.changed')}</p>}

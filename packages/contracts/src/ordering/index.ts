@@ -177,6 +177,8 @@ export const Check = z.object({
   status: z.enum(['open', 'paid']),
   /** True for the check that holds everything not split off. */
   rest: z.boolean(),
+  /** Opened again after it was closed, to be corrected. */
+  reopened: z.boolean(),
   lines: z.array(
     z.object({
       lineId: Id,

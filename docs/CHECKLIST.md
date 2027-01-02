@@ -100,7 +100,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.2 | M | Multiple tenders, part payments | done | web:pages/pos/pay; till.test 159; e2e/payments.spec.ts 73 | |
 | 7.3.3 | M | Cash, card, wallets, integrated terminal | being built (claude/devices) | pos/pay; till.test 159-200; wt-devices devices.test.ts 456 | Payments not yet wired to the devices terminal; N-Genius driver refuses. Wallets only via a stand-alone terminal or hosted page, untested |
 | 7.3.4 | M | Refunds full, partial, by item, same method | done | web:pages/pos/refund; till.test 288-360; e2e payments 73 | Online refunds never run against a live gateway |
-| 7.3.5 | M | Re-open closed bill with audit | missing | docs/modules/ordering.md says it cannot | Only refund or credit note |
+| 7.3.5 | M | Re-open closed bill with audit | done | payments/reopen.test.ts; e2e/payments.spec.ts: a manager's right or PIN and a reason; credit note, then a new invoice | Not for delivery app bills, or a bill money was already given back from. Till only |
 | 7.3.6 | M | Pro-forma bill; reprints marked copy | done | web:pages/print/bill; o.test 575; api:tax/tax.test.ts 112-132; e2e ordering (split test) | Bill is single-language |
 | 7.3.7 | M | Tips on card and cash; adjust after authorisation | partly | pos/pay tip buttons; api:people/people.test.ts ~554 | No tip adjustment after the card is taken |
 | 7.3.8 | M | Full tax invoice with TRN, also after payment | done | bill-dialog "Invoice for a company"; web:features/tax/invoice-panel.tsx; tax.test.ts 112; e2e/tax.spec.ts 66 | After payment only from the back office, not the till. Over AED 10,000 the till takes the company address before any money (payments/company-bill.test.ts; e2e/payments.spec.ts) |

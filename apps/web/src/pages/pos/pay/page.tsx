@@ -13,6 +13,7 @@ import { useSession } from '@/entities/session'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
+import { ReopenedBalance } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { PackPayActions, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -54,6 +55,8 @@ export default function PayPage() {
           {(data) =>
             data.status === 'paid' ? (
               <Paid view={data} done={done} />
+            ) : data.reopened && data.openFils <= 0 && data.lines.length > 0 ? (
+              <ReopenedBalance view={data} />
             ) : data.totalFils === 0 && data.lines.length > 0 ? (
               <NothingToPay view={data} />
             ) : data.buyerAddressMissing ? (

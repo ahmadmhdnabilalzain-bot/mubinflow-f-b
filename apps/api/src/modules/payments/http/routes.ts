@@ -10,6 +10,7 @@ import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
 import { printed, receipt, sales } from '../application/receipts.ts'
 import { refund, refundDeposit, refundPreview, refundView } from '../application/refunds.ts'
+import { giveBackExcess, reopen, settle } from '../application/reopen.ts'
 import { dayReport, listShifts, shiftReport } from '../application/reports.ts'
 import { addReward, removeReward } from '../application/rewards.ts'
 import { saveTillSettings, tillSettings } from '../application/settings.ts'
@@ -44,6 +45,9 @@ export function paymentsRoutes(implement: Implement): void {
 
   implement(api.check, (ctx, { params }) => payView(ctx, params.id))
   implement(api.pay, (ctx, { params, body }) => takePayment(ctx, params.id, body))
+  implement(api.reopen, (ctx, { params, body }) => reopen(ctx, params.id, body.reason))
+  implement(api.giveBackExcess, (ctx, { params, body }) => giveBackExcess(ctx, params.id, body))
+  implement(api.settleReopened, async (ctx, { params }) => ({ invoiceId: await settle(ctx, params.id) }))
   implement(api.startCard, (ctx, { params, body }) => startCard(ctx, params.id, body))
   implement(api.sendToTerminal, (ctx, { params }) => sendToTerminal(ctx, params.id))
   implement(api.cardResult, (ctx, { params, body }) =>

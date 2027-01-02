@@ -412,3 +412,10 @@ describe('posting rules', () => {
     expect(book(fromPayment)).toEqual(book(fromInvoice))
   })
 })
+
+describe('a replacement invoice', () => {
+  it('books the sale and no money: each payment was booked when it was taken', () => {
+    const drafts = invoiceDrafts({ ...sale, replacesInvoiceId: id(9) }, noBrand)
+    expect(drafts.map((d) => d.sourceType)).toEqual(['invoice'])
+  })
+})

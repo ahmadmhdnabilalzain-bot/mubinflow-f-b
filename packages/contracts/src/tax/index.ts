@@ -81,6 +81,10 @@ export const SalePayment = z.object({
   /** Towards the bill, without the tip. */
   amountFils: z.int(),
   tipFils: z.int(),
+  /** On an invoice that replaces another: this money was not on the replaced one. */
+  fresh: z.boolean().optional(),
+  /** What was given back out of it before this invoice was made. amountFils is what is left. */
+  returnedFils: z.int().optional(),
 })
 export type SalePayment = z.infer<typeof SalePayment>
 

@@ -17,6 +17,13 @@
 - A refund goes back the way the money came, with a credit note from tax. Online money is asked for last, and an unclear answer is kept as a doubt.
 - Deposits are money held before a sale, used later as a payment method.
 
+## Opening a closed bill again
+
+- `payments.reopen` (manager, or their PIN) and a reason. The invoice gets a credit note for all of it at once. The check goes back to open with its payments still on it, and the order with it; its tables stay free.
+- While open it can be changed like any unpaid bill. More to pay is paid as usual. Paid too much: `give-back` returns it the way it came, newest payment first, and writes a row of less than nothing on the check. Nothing owed either way: `settle`.
+- Closing issues an invoice with `replacesInvoiceId`. It moves no money: the ledger books none from it, reports and tips count only payments marked `fresh`.
+- Refused for delivery app bills, after a refund, and while another part of the table's bill is unpaid.
+
 ## For other modules
 
 - `startOnlinePayment(ctx, { purpose, checkId?, reference?, amountFils, tipFils, returnPath, language })` gives `{ paymentId, payUrl }`.

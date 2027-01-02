@@ -6,15 +6,22 @@ import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { taxDocument } from '../domain/totals.ts'
-import type { Seller } from '../infrastructure/rows.ts'
+import { loadInvoice, type Seller } from '../infrastructure/rows.ts'
 import { nextDocumentNumber } from './number-series.ts'
 
 /**
  * Turns a settled check into its legal document, in the same transaction that closes the check.
  * Payments must cover the total exactly: change is given before, tips are kept apart.
  */
-export function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceDocument> {
-  return writeInvoice(ctx, input, null)
+export async function issueInvoice(
+  ctx: Ctx,
+  input: SaleInput,
+  /** The credited invoice of the same sale that this one takes the place of. */
+  replacesInvoiceId?: string,
+): Promise<InvoiceDocument> {
+  if (!replacesInvoiceId) return writeInvoice(ctx, input, null)
+  const { supplyDate } = await loadInvoice(ctx, replacesInvoiceId)
+  return writeInvoice(ctx, input, { invoiceId: replacesInvoiceId, supplyDate })
 }
 
 /** replaces: the invoice this one corrects, which has just been credited in full. */

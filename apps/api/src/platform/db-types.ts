@@ -2698,6 +2698,7 @@ export interface OrderingCheckPayment {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  returnsPaymentId: string | null
 }
 
 export interface OrderingDiscount {
@@ -2757,6 +2758,7 @@ export interface OrderingGuestCheck {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reopenedInvoiceId: string | null
 }
 
 export interface OrderingGuestOrder {
@@ -3184,6 +3186,17 @@ export interface PaymentsRefund {
   staffName: string | null
   approvedBy: string | null
   businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsReopenedInvoice {
+  id: string
+  companyId: string
+  branchId: string
   at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -5610,6 +5623,7 @@ export interface DB {
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
+  'payments.reopenedInvoice': PaymentsReopenedInvoice
   'payments.rewardUse': PaymentsRewardUse
   'payments.settlement': PaymentsSettlement
   'payments.settlementItem': PaymentsSettlementItem

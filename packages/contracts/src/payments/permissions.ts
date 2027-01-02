@@ -8,6 +8,11 @@ export const paymentsPermissions = {
     roles: ['manager', 'cashier', 'waiter'],
   },
   'payments.refund': { en: 'Give money back', ar: 'إرجاع المبالغ', roles: ['manager'] },
+  'payments.reopen': {
+    en: 'Open a closed bill again to correct it',
+    ar: 'إعادة فتح فاتورة مغلقة لتصحيحها',
+    roles: ['manager'],
+  },
   'payments.drawer': {
     en: 'Open the drawer without a sale, pay money in or out',
     ar: 'فتح الدرج دون بيع وإدخال أو إخراج المال',

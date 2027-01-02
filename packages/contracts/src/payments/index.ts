@@ -208,6 +208,8 @@ export const PayView = z.object({
   checkNumber: z.int(),
   tableNames: z.array(z.string()),
   status: z.enum(['open', 'paid']),
+  /** Opened again after it was closed: openFils below nothing is money to give back. */
+  reopened: z.boolean(),
   /** What is on this bill. */
   lines: Check.shape.lines,
   /** The company the invoice is for. */
@@ -717,6 +719,38 @@ export const paymentsApi = {
     params: IdParams,
     body: RefundInput,
     response: RefundResult,
+  }),
+  reopen: endpoint({
+    method: 'POST',
+    path: '/payments/invoices/:id/reopen',
+    summary: 'Open a closed bill again to correct it: a credit note now, a new invoice when it is closed',
+    access: 'payments.reopen',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: z.object({ reason: Reason }),
+    response: z.object({ checkId: Id, orderId: Id }),
+  }),
+  giveBackExcess: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/give-back',
+    summary: 'Give back what a corrected bill no longer needs, the way it was paid',
+    access: 'payments.refund',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    params: IdParams,
+    body: z.object({ refundId: Id, cardDone: z.boolean().default(false) }),
+    response: RefundResult.extend({ invoiceId: Id.nullable() }),
+  }),
+  settleReopened: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/settle',
+    summary: 'Close a corrected bill on which nothing is owed either way',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ invoiceId: Id.nullable() }),
   }),
   settlements: endpoint({
     method: 'GET',

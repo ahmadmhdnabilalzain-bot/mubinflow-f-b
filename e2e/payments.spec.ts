@@ -385,3 +385,86 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page).toHaveURL(/\/pos\/till$/)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a closed bill is opened again, corrected and closed with a new invoice (${lang})`, async ({
+    page,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    const first = await api(page.request, paymentsApi.pay, {
+      params: { id: checkId },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: 4_500 },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            latte: 'Latte',
+            open: 'Open the bill again',
+            why: 'Why is it being opened again?',
+            confirm: 'Open the bill',
+            banner: 'This bill was opened again.',
+            send: 'Send',
+            pay: 'Take payment',
+            exact: 'Exact amount',
+            paid: 'Paid',
+            back: /^Give back/,
+          }
+        : {
+            latte: 'لاتيه',
+            open: 'إعادة فتح الفاتورة',
+            why: 'لماذا يُعاد فتحها؟',
+            confirm: 'افتح الفاتورة',
+            banner: 'أُعيد فتح هذه الفاتورة.',
+            send: 'إرسال',
+            pay: 'استلام الدفع',
+            exact: 'المبلغ بالضبط',
+            paid: 'تم الدفع',
+            back: /^أعِد/,
+          }
+    if (lang === 'ar') await useArabic(page)
+
+    await page.goto(`/pos/refund/${first.invoiceId}`)
+    await button(page, words.open).click()
+    await expectGoodPage(page)
+    await page.getByRole('dialog').getByRole('textbox', { name: words.why }).fill('A coffee was forgotten')
+    await page.getByRole('dialog').getByRole('button', { name: words.confirm, exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: words.banner })).toBeVisible()
+    await expectGoodPage(page)
+
+    await page.getByRole('searchbox').fill(words.latte)
+    await menuItem(page, words.latte).click()
+    await button(page, words.send).click()
+    await page.getByRole('link', { name: words.pay, exact: true }).click()
+    await expect(page.getByTestId('open')).toContainText('20.00')
+    await button(page, words.exact).click()
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+
+    // Opened once more, the coffee taken off: the money goes back out of the drawer.
+    const { items } = await api(page.request, paymentsApi.sales, { branchId })
+    await api(page.request, paymentsApi.reopen, {
+      params: { id: items[0]?.invoiceId ?? '' },
+      body: { reason: 'The coffee was for another table' },
+      branchId,
+    })
+    const again = await api(page.request, orderingApi.order, { params: { id: order.id }, branchId })
+    const latte = again.lines.find((l) => l.menuItemId === menu.items.latte)
+    await api(page.request, orderingApi.cancelLine, {
+      params: { id: latte?.id ?? '' },
+      body: { reason: 'Wrong table', made: false },
+      branchId,
+    })
+    await page.goto(`/pos/pay/${checkId}`)
+    await expect(page.getByRole('button', { name: words.back })).toBeVisible()
+    await expectGoodPage(page)
+    await page.getByRole('button', { name: words.back }).click()
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+  })
+}

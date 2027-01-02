@@ -87,6 +87,9 @@ const localHour = (at: string | undefined): number | null =>
 
 /** Keeps what each person sold. A second delivery of the same event adds nothing. */
 export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void> {
+  // A replacement repeats a sale: its guests and the tips already on the old invoice are counted there.
+  const replacement = !!invoice.replacesInvoiceId
+  const tipped = replacement ? invoice.payments.filter((p) => p.fresh) : invoice.payments
   await ctx.tx
     .insertInto('people.sale')
     .values({
@@ -98,11 +101,11 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
       userId: invoice.staffId,
       businessDay: invoice.businessDay,
       localHour: localHour(invoice.issuedAt),
-      covers: invoice.covers ?? null,
+      covers: replacement ? null : (invoice.covers ?? null),
       netFils: invoice.totals.netFils,
       serviceChargeFils: invoice.totals.serviceChargeFils,
       // Cash tips stay with whoever received them. Card and other tips reach the company first.
-      tipFils: invoice.payments.filter((p) => p.method !== 'cash').reduce((sum, p) => sum + p.tipFils, 0),
+      tipFils: tipped.filter((p) => p.method !== 'cash').reduce((sum, p) => sum + p.tipFils, 0),
     })
     .onConflict((c) => c.columns(['companyId', 'branchId', 'sourceId']).doNothing())
     .execute()
