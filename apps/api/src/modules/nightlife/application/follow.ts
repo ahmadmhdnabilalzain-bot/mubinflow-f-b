@@ -14,7 +14,9 @@ export const creditReason = (wristband: string) => `Entry credit ${wristband}`
 const isCredit = (reason: string) => reason.startsWith('Entry credit ')
 
 const live = (view: Order) => view.lines.filter((l) => l.state === 'sent' || l.state === 'draft')
-const moneyTaken = (view: Order) => view.checks.some((c) => c.paidFils > 0 || c.status === 'paid')
+/** Money fixes what is on a check, except on one that was opened again to be corrected. */
+const fixes = (c: Order['checks'][number]) => !c.reopened && (c.paidFils > 0 || c.status === 'paid')
+const moneyTaken = (view: Order) => view.checks.some(fixes)
 
 /** What entry credit may still pay for: drinks, less what was already taken off each of them. */
 export const drinksFils = (view: Order): number =>
@@ -111,7 +113,8 @@ async function followMinimum(ctx: Ctx, orderId: string): Promise<void> {
     .select(['id', 'eventId', 'minSpendFils'])
     .where('orderId', '=', orderId)
     .where('branchId', '=', ctx.branch)
-    .where('status', '=', 'seated')
+    // Closed too: a paid bill that is opened again is corrected, and the top-up with it.
+    .where('status', 'in', ['seated', 'closed'])
     .where('shortfall', '=', 'charged')
     .forUpdate()
     .executeTakeFirst()
@@ -142,9 +145,7 @@ async function followMinimum(ctx: Ctx, orderId: string): Promise<void> {
     const over = view.totals.totalFils - target
     const close = price === line.unitPriceFils || (over >= 0 && over <= 1)
     if (close && extra.length === 0) return
-    const taken = view.checks
-      .filter((c) => c.paidFils > 0 || c.status === 'paid')
-      .flatMap((c) => c.lines.map((l) => l.lineId))
+    const taken = view.checks.filter(fixes).flatMap((c) => c.lines.map((l) => l.lineId))
     if ([line, ...extra].some((l) => taken.includes(l.id))) return
     const reason = 'Minimum spend: follows what was ordered'
     for (const other of extra) await setPrice(ctx, other.id, { unitPriceFils: 0, reason })

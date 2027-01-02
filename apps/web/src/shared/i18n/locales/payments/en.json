@@ -145,6 +145,7 @@
   "audit.chargeback_lost": "Chargeback lost",
   "errors.not_card_money": "Only card and online payments can be taken back by a card company.",
   "errors.too_much": "That is more than is left of this payment.",
+  "errors.walked_out_bill": "This guest left without paying. Settle the debt instead of opening the bill again.",
   "errors.already_closed": "This case is already closed.",
   "audit.refunded": "Money given back",
   "audit.report_seen": "Shift report opened",

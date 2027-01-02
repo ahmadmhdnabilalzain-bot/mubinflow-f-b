@@ -36,6 +36,7 @@ export {
 } from './application/online.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
+export { guardReopen } from './application/reopen.ts'
 export { cashRounding } from './application/settings.ts'
 
 async function checkOnPayments(ctx: Ctx) {

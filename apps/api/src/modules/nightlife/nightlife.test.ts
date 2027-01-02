@@ -432,6 +432,24 @@ describe('VIP tables', () => {
     )
     expect(notices.map((n) => n.kind)).toContain('nightlife.shortfall')
   })
+
+  it('keeps the top-up right when the closed bill is opened again', async () => {
+    const v = await chargedTable()
+    const checkId = (await v.order()).checks[0]?.id as string
+    await payByCard(v.c.owner, v.orderId, checkId)
+    await t.drainEvents()
+    const [paid] = (await v.c.owner.call(paymentsApi.sales, { query: {} })).items
+    await v.c.owner.call(paymentsApi.reopen, {
+      params: { id: paid?.invoiceId as string },
+      body: { reason: 'A bottle was left off' },
+    })
+    // The bottle counts towards the minimum: the guest owes it, not it and the top-up.
+    await v.bottle()
+    await t.drainEvents()
+    const order = await v.order()
+    expect(order.totals.totalFils).toBe(160_000)
+    expect(order.openFils).toBe(40_000)
+  })
 })
 
 describe('bottle service', () => {
@@ -668,6 +686,19 @@ describe('bar tabs', () => {
     expect(acc('Owed by account customers')).toBe(0)
     expect(acc('Card payments on the way to the bank')).toBe(80_000)
     expect((await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })).walkoutFils).toBe(0)
+  })
+
+  it('does not open a walked-out bill again: the debt follows its invoice', async () => {
+    const c = await walkedOut(30_000)
+    await c.walkOut()
+    await t.drainEvents()
+    const [paid] = (await c.owner.call(paymentsApi.sales, { query: {} })).items
+    await expect(
+      c.owner.call(paymentsApi.reopen, {
+        params: { id: paid?.invoiceId as string },
+        body: { reason: 'Wrong bottle' },
+      }),
+    ).rejects.toMatchObject({ code: 'walked_out_bill' })
   })
 
   it('does not charge for what was typed in and never served', async () => {
