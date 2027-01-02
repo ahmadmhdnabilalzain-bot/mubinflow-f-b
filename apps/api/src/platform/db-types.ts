@@ -3825,8 +3825,8 @@ export interface OrderingGuestCheck {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
-  reopenedInvoiceId: string | null
   replacedBill: Generated<boolean>
+  reopenedInvoiceId: string | null
 }
 
 export interface OrderingGuestOrder {
@@ -3865,14 +3865,14 @@ export interface OrderingGuestOrder {
   handover: 'curbside' | 'drive_thru' | null
   car: string | null
   carHereAt: string | null
-  payBy: string | null
-  unproven: Generated<boolean>
-  practice: Generated<boolean>
-  trainingId: string | null
   leaveBy: string | null
   guestNewsAt: string | null
   guestSeenAt: string | null
   statedAllergies: Generated<string[]>
+  payBy: string | null
+  unproven: Generated<boolean>
+  practice: Generated<boolean>
+  trainingId: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -3965,9 +3965,9 @@ export interface OrderingOrderLine {
   rowVersion: Generated<number>
   rowNode: string | null
   clientKey: string | null
+  priceSet: Generated<boolean>
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
-  priceSet: Generated<boolean>
 }
 
 export interface OrderingOrderTable {
@@ -6792,9 +6792,9 @@ export interface StockIngredient {
   rowVersion: Generated<number>
   rowNode: string | null
   mergedInto: string | null
-  containsPork: Generated<boolean>
   bottleFullG: number | null
   bottleTareG: number | null
+  containsPork: Generated<boolean>
 }
 
 export interface StockLevel {
