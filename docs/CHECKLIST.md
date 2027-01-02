@@ -36,18 +36,18 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
-| 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
+| 7.20 Compliance and food safety hooks | 11 | 7 | 3 | 1 | 0 |
 | 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 209 | 82 | 5 | 2 |
+| **Total** | 298 | 210 | 82 | 5 | 1 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 90 | 31 | 0 | 1 |
-| Should | 148 | 100 | 44 | 3 | 1 |
+| Should | 148 | 101 | 44 | 3 | 0 |
 | Differentiator | 28 | 19 | 7 | 2 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -397,7 +397,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.20.6 | S | Document vault with renewals | done | packages/uae-rules/src/licences.ts; compliance.test.ts:38, 83, 105; e2e:6; /compliance/licences | - |
 | 7.20.7 | S | Inspection mode | done | application/inspection.ts; compliance.test.ts:509; e2e:77 | - |
 | 7.20.8 | S | Incident log: illness, injury, allergen, complaint | done | compliance.test.ts:487; e2e:104; /compliance/incidents | - |
-| 7.20.9 | S | Alcohol controls: areas, hours, age check, pork and alcohol separation | being built | api:compliance/application/serving.ts; compliance.test.ts:545-590; ordering.test.ts:686 | ID prompt is on claude/ordering-faults; no licensed-area flag on tables; pork separation only warns |
+| 7.20.9 | S | Alcohol controls: areas, hours, age check, pork and alcohol separation | done | Floor: areas marked as licensed; /compliance/alcohol "only in the marked areas" (ordering/licensed-area.test); hours and dry days (compliance.test); ID question (ordering id-check); pork and alcohol store rooms (stock/apart.test); a menu mixing pork with other dishes cannot be published (catalog rules.test); e2e/kept-apart.spec.ts | A bill with no table is taken as served at the bar. Alcohol has a room of its own once one is marked |
 | 7.20.10 | S | Calorie and allergen display | done | catalog/domain/rules.test.ts:42, 68; web:pages/guest/order/item-sheet.tsx; pages/print/menu; e2e/catalog.spec.ts:265 | Calories are typed, not from recipes |
 | 7.20.11 | D | Food-safety submission to municipal platforms | missing | docs/modules/compliance.md "Open" | No official route (as the item expects) |
 
