@@ -82,6 +82,7 @@ export function GroupDialog({
     max: group?.max ?? 1,
     allergensChecked: group?.allergensChecked ?? false,
     onMenu: group?.onMenu ?? false,
+    spice: group?.spice ?? false,
     options: group?.options.map((o) => ({ ...o, name: englishName(o) })) ?? [blankOption()],
   })
   const rows = useFieldArray({ control: form.control, name: 'options', keyName: 'key' })
@@ -180,6 +181,18 @@ export function GroupDialog({
                   onChange={field.onChange}
                 />
                 <p className="text-sm text-ink-soft">{t('groups.on_menu_hint')}</p>
+              </div>
+            )}
+          />
+        )}
+        {kind === 'choice' && (
+          <Controller
+            control={form.control}
+            name="spice"
+            render={({ field }) => (
+              <div className="grid gap-1">
+                <Toggle label={t('groups.spice')} checked={field.value ?? false} onChange={field.onChange} />
+                <p className="text-sm text-ink-soft">{t('groups.spice_hint')}</p>
               </div>
             )}
           />

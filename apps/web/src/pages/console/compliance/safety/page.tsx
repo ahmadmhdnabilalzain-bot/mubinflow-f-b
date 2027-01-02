@@ -33,6 +33,7 @@ import {
   Dialog,
   EmptyState,
   ExportButton,
+  MoneyField,
   PageHeader,
   PrintButton,
   QueryView,
@@ -332,6 +333,11 @@ function EquipmentTab() {
               onOpen={(e) => setOpenId(e.id)}
               columns={[
                 { key: 'name', header: t('equipment.name'), cell: (e) => e.name },
+                {
+                  key: 'advice',
+                  header: t('equipment.advice'),
+                  cell: (e) => <AdviceBadge advice={e.advice} />,
+                },
                 { key: 'kind', header: t('equipment.kind'), cell: (e) => t(`equipment.kinds.${e.kind}`) },
                 {
                   key: 'last',
@@ -366,6 +372,43 @@ function EquipmentTab() {
   )
 }
 
+/** Red is for losses: money going into a machine that should be replaced. */
+function AdviceBadge({ advice }: { advice: Equipment['advice'] }) {
+  const t = useT('compliance')
+  const tone = { keep: 'good', watch: 'warn', replace: 'danger' } as const
+  return <Badge tone={tone[advice]}>{t(`equipment.advise.${advice}`)}</Badge>
+}
+
+/** Keep, watch or replace, and the figures it rests on. */
+function RepairOrReplace({ equipment }: { equipment: Equipment }) {
+  const t = useT('compliance')
+  const format = useFormat()
+  return (
+    <section aria-label={t('equipment.advice')} className="grid gap-1 rounded-card border border-line p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('equipment.advice')}</h3>
+        <AdviceBadge advice={equipment.advice} />
+      </div>
+      <p>
+        {t('equipment.year_figures', {
+          repairs: equipment.repairs,
+          cost: format.money(equipment.repairCostFils),
+          days: equipment.daysOut,
+        })}
+      </p>
+      {equipment.reasons.map((r) => (
+        <p key={r} className="text-sm">
+          {t(`equipment.reason.${r}`)}
+        </p>
+      ))}
+      {(!equipment.boughtOn || !equipment.newPriceFils || !equipment.lifeYears) && (
+        <p className="text-sm text-ink-soft">{t('equipment.add_facts')}</p>
+      )}
+      <p className="text-sm text-ink-soft">{t('equipment.rule')}</p>
+    </section>
+  )
+}
+
 function EquipmentDialog({ equipment, onClose }: { equipment: Equipment | null; onClose: () => void }) {
   const t = useT('compliance')
   const errorText = useErrorText('compliance')
@@ -377,6 +420,9 @@ function EquipmentDialog({ equipment, onClose }: { equipment: Equipment | null; 
     serial: equipment?.serial ?? '',
     serviceEveryMonths: equipment?.serviceEveryMonths ?? null,
     active: equipment?.active ?? true,
+    boughtOn: equipment?.boughtOn ?? null,
+    newPriceFils: equipment?.newPriceFils ?? null,
+    lifeYears: equipment?.lifeYears ?? null,
   })
   const save = useAction(complianceApi.saveEquipment, {
     refreshes: [complianceApi.equipment, complianceApi.today, complianceApi.plans],
@@ -418,6 +464,24 @@ function EquipmentDialog({ equipment, onClose }: { equipment: Equipment | null; 
           label={t('equipment.service_every')}
           {...form.register('serviceEveryMonths', { setValueAs: (v) => (v ? Number(v) : null) })}
         />
+        <TextField
+          type="date"
+          label={t('equipment.bought_on')}
+          max={dubaiToday()}
+          {...form.register('boughtOn', { setValueAs: (v) => v || null })}
+        />
+        <MoneyField
+          label={t('equipment.new_price')}
+          value={form.watch('newPriceFils') ?? null}
+          onChange={(v) => form.setValue('newPriceFils', v)}
+        />
+        <TextField
+          type="number"
+          min={1}
+          max={50}
+          label={t('equipment.life_years')}
+          {...form.register('lifeYears', { setValueAs: (v) => (v ? Number(v) : null) })}
+        />
         {equipment && (
           <Toggle
             label={t('equipment.in_use')}
@@ -455,11 +519,15 @@ function EquipmentPanel({
   const [onDate, setOnDate] = useState(() => dubaiToday())
   const [note, setNote] = useState('')
   const [fileIds, setFileIds] = useState<string[]>([])
+  const [costFils, setCost] = useState<number | null>(null)
+  const [daysOut, setDaysOut] = useState('')
   const add = useAction(complianceApi.addEquipmentEvent, {
     refreshes: [complianceApi.equipmentDetail, complianceApi.equipment],
     onDone: () => {
       setNote('')
       setFileIds([])
+      setCost(null)
+      setDaysOut('')
     },
   })
   return (
@@ -477,6 +545,7 @@ function EquipmentPanel({
                 </Button>
               )}
             </div>
+            <RepairOrReplace equipment={data} />
             {data.readings.length > 0 ? (
               <TemperatureChart
                 readings={data.readings}
@@ -494,6 +563,16 @@ function EquipmentPanel({
                     {t(`equipment.event.${e.kind}`)} · {format.date(e.onDate)}
                   </p>
                   <p className="text-sm">{[e.note, e.recordedByName].filter(Boolean).join(' · ')}</p>
+                  {(e.costFils !== null || e.daysOut !== null) && (
+                    <p className="text-sm">
+                      {[
+                        e.costFils === null ? null : format.money(e.costFils),
+                        e.daysOut === null ? null : t('equipment.days_out_count', { days: e.daysOut }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
                   <FileLinks ids={e.fileIds} />
                 </div>
               ))}
@@ -503,7 +582,17 @@ function EquipmentPanel({
                 className="grid gap-3 rounded-card border border-line p-4"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  add.mutate({ params: { id }, body: { kind, onDate, note, fileIds } })
+                  add.mutate({
+                    params: { id },
+                    body: {
+                      kind,
+                      onDate,
+                      note,
+                      fileIds,
+                      costFils: kind === 'note' ? null : costFils,
+                      daysOut: kind === 'note' || !daysOut ? null : Number(daysOut),
+                    },
+                  })
                 }}
               >
                 <SelectField
@@ -519,6 +608,18 @@ function EquipmentPanel({
                   max={dubaiToday()}
                   onChange={(e) => setOnDate(e.target.value)}
                 />
+                {kind !== 'note' && (
+                  <>
+                    <MoneyField label={t('equipment.cost')} value={costFils} onChange={setCost} />
+                    <TextField
+                      label={t('equipment.days_out')}
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={daysOut}
+                      onChange={(e) => setDaysOut(e.target.value.replace(/\D/g, ''))}
+                    />
+                  </>
+                )}
                 <TextArea label={t('check.note')} value={note} onChange={(e) => setNote(e.target.value)} />
                 <FilePicker label={t('files.add')} value={fileIds} onChange={setFileIds} />
                 {add.error && (

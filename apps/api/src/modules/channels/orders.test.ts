@@ -1,4 +1,4 @@
-import { catalogApi, channelsApi, libraryApi, orderingApi } from '@mubinflow/contracts'
+import { catalogApi, channelsApi, identityApi, libraryApi, orderingApi } from '@mubinflow/contracts'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -137,6 +137,94 @@ describe('an order from an app', () => {
     // The invoice and its credit note.
     expect(await count('tax.invoice')).toBeGreaterThanOrEqual(1)
     expect((await queue()).recent.find((o) => o.code === 'A104')?.state).toBe('cancelled')
+  })
+
+  /** Accepted, food said to be ready: the sale is written. */
+  const ready = async (ref: string, changes: Record<string, unknown> = {}) => {
+    await arrive(ref, [margherita(menu)], changes)
+    const { id } = await only('waiting')
+    await company.owner.call(channelsApi.accept, { params: { id } })
+    const { order } = await company.owner.call(channelsApi.ready, { params: { id } })
+    await t.drainEvents()
+    return order
+  }
+  const gone = async (orderId: string) => {
+    const order = await company.owner.call(orderingApi.order, { params: { id: orderId } })
+    expect(order.status).toBe('cancelled')
+    const { tickets } = await company.owner.call(orderingApi.kitchen, { query: {} })
+    expect(tickets.flatMap((x) => x.lines).filter((l) => !l.cancelled)).toEqual([])
+    const { deliveries } = await company.owner.call(channelsApi.deliveries)
+    expect(deliveries.map((d) => d.orderId)).not.toContain(orderId)
+  }
+
+  it('cancelled by the app after the food was ready leaves the kitchen, the packing and the riders', async () => {
+    const order = await ready('A105', { ownDelivery: true, address: 'Marina, tower 2' })
+    await deliver(t, app, { type: 'cancel', ref: 'A105' })
+    await t.drainEvents()
+    expect((await only('recent')).state).toBe('cancelled')
+    await gone(order.orderId as string)
+  })
+
+  it('that is ready is cancelled by hand only with a reason and somebody who may give money back', async () => {
+    const order = await ready('A106')
+    const cashier = await t.person(company, 'cashier')
+    const cancel = (who: typeof cashier, body: { made: boolean; reason?: string }, approval?: string) =>
+      who.call(channelsApi.cancel, {
+        params: { id: order.id },
+        body,
+        ...(approval ? { approval } : {}),
+      })
+    await failsWith(cancel(cashier, { made: true }), 'reason_needed')
+    await failsWith(cancel(cashier, { made: true, reason: 'App called' }), 'forbidden')
+    await t.person(company, 'manager', { pin: '246810' })
+    const { approvalToken } = await cashier.call(identityApi.approve, {
+      body: { pin: '246810', permission: 'payments.refund', branchId: company.branchId },
+    })
+    await cancel(cashier, { made: true, reason: 'App called' }, approvalToken)
+    await t.drainEvents()
+    await gone(order.orderId as string)
+    const notes = await t.as(company, (ctx) => ctx.tx.selectFrom('tax.creditNote').select('reason').execute())
+    expect(notes.map((n) => n.reason)).toEqual(['App called'])
+  })
+
+  it('that speaks of an allergy waits for somebody to read it', async () => {
+    await arrive('A107', [margherita(menu)], { note: 'My son is allergic to nuts' })
+    const order = await only('waiting')
+    expect(order.problems).toContain('allergy')
+    await failsWith(company.owner.call(channelsApi.accept, { params: { id: order.id } }), 'allergy_unread')
+    const done = await company.owner.call(channelsApi.accept, {
+      params: { id: order.id },
+      body: { allergyRead: true },
+    })
+    expect(done.order.state).toBe('accepted')
+  })
+
+  it('for our own driver with no address waits until somebody types it in, then reaches the drivers', async () => {
+    await arrive('A108', [margherita(menu)], { ownDelivery: true })
+    const order = await only('waiting')
+    expect(order.problems).toContain('no_address')
+    await failsWith(company.owner.call(channelsApi.accept, { params: { id: order.id } }), 'address_needed')
+    const { order: done } = await company.owner.call(channelsApi.accept, {
+      params: { id: order.id },
+      body: { address: 'Marina, tower 2' },
+    })
+    await t.drainEvents()
+    const { deliveries } = await company.owner.call(channelsApi.deliveries)
+    expect(deliveries.find((d) => d.orderId === done.orderId)?.address).toBe('Marina, tower 2')
+  })
+
+  it('typed in for our own driver needs the address', async () => {
+    await failsWith(
+      company.owner.call(channelsApi.typeOrder, {
+        body: {
+          appId: app.id,
+          code: 'T9',
+          lines: [{ menuItemId: menu.items.margherita, qty: 1, optionIds: [menu.options.Regular as string] }],
+          ownDelivery: true,
+        },
+      }),
+      'address_needed',
+    )
   })
 
   it('that came late is not cooked by itself', async () => {

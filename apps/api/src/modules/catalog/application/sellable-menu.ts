@@ -189,6 +189,7 @@ async function loadItems(
       'g.maxChoices',
       'g.allergensChecked',
       'g.onMenu',
+      'g.spice',
     ])
     .where('l.itemId', 'in', all)
     .orderBy('l.position')
@@ -211,7 +212,17 @@ async function loadItems(
       ? []
       : await tx
           .selectFrom('catalog.optionGroup')
-          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices', 'allergensChecked', 'onMenu'])
+          .select([
+            'id',
+            'kind',
+            'name',
+            'nameAr',
+            'minChoices',
+            'maxChoices',
+            'allergensChecked',
+            'onMenu',
+            'spice',
+          ])
           .where('id', 'in', followIds)
           .where('status', '=', 'active')
           .execute()
@@ -269,6 +280,7 @@ async function loadItems(
     max: g.maxChoices,
     allergensChecked: g.allergensChecked,
     ...(g.onMenu ? { onMenu: true } : {}),
+    spice: g.spice,
   })
   const followUpOf = new Map(
     followGroups.map((g) => [
@@ -343,6 +355,9 @@ async function loadItems(
       imageFileId: row.imageFileId,
       pictureCredit: pictures.get(row.imageFileId ?? '') ?? null,
       ...(row.imageFileId && made.has(row.imageFileId) ? { pictureMade: true } : {}),
+      ...(row.portionGrams ? { portionGrams: row.portionGrams } : {}),
+      ...(row.pieces ? { pieces: row.pieces } : {}),
+      ...(row.sizePhotoFileId ? { sizePhotoFileId: row.sizePhotoFileId } : {}),
       allergens: [...new Set([...(row.allergens as Allergen[]), ...(swapped.get(row.id) ?? [])])],
       substituteAllergens: (swapped.get(row.id) ?? []).filter((a) => !row.allergens.includes(a)),
       allergensConfirmed: row.allergensConfirmed,

@@ -1,6 +1,7 @@
 import type { PayLinkPage as Page } from '@mubinflow/contracts'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
+import { OtherWays } from './other-ways.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, Note, Problem } from './ui.tsx'
 
@@ -14,6 +15,7 @@ export function PayLinkPage({ token }: { token: string }) {
   const [busy, setBusy] = useState(false)
   // Kept once heard: the address is tidied and later answers no longer say it.
   const [returned, setReturned] = useState(false)
+  const [phone, setPhone] = useState('')
   const load = useCallback(() => {
     const query = new URLSearchParams(location.search)
     // Back from the payment company: the server asks it before it answers. Not after they turned back.
@@ -32,11 +34,14 @@ export function PayLinkPage({ token }: { token: string }) {
 
   if (error && !link) return <Problem>{problemText(x, error)}</Problem>
   if (!link) return <p className="py-8 text-center">{x.t('loading')}</p>
-  const pay = async () => {
+  const pay = async (provider?: string) => {
     setBusy(true)
     setError(null)
     try {
-      const { payUrl } = await api.payLinkPay(token, x.lang)
+      const { payUrl } = await api.payLinkPay(token, {
+        language: x.lang,
+        ...(provider ? { provider, ...(phone.trim() ? { phone: phone.trim() } : {}) } : {}),
+      })
       location.assign(payUrl)
     } catch (e) {
       setError(e)
@@ -77,9 +82,12 @@ export function PayLinkPage({ token }: { token: string }) {
           <p className="text-sm text-ink-soft">
             {x.t('paylink.until', { time: x.dateTime(link.expiresAt) })}
           </p>
-          <Button wide disabled={busy} onClick={pay}>
+          <Button wide disabled={busy} onClick={() => pay()}>
             {x.t('pay.now', { amount: x.money(link.remainingFils) })}
           </Button>
+          {link.otherWays && (
+            <OtherWays ways={link.otherWays} busy={busy} phone={phone} onPhone={setPhone} onChoose={pay} />
+          )}
         </>
       )}
     </div>

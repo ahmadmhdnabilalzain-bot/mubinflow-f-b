@@ -359,7 +359,7 @@ export async function setTables(ctx: Ctx, orderId: string, wanted: readonly stri
 }
 
 /** Closes an order that has nothing left on it. */
-async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<void> {
+export async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<void> {
   const tables = await tableIdsOf(ctx, order.id)
   await ctx.tx
     .updateTable('ordering.guestOrder')

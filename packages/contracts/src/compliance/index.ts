@@ -354,6 +354,11 @@ const Period = z.object({
 export const Records = z.object({ entries: z.array(CheckEntry), missed: z.array(MissedCheck) })
 export type Records = z.infer<typeof Records>
 
+export const EquipmentAdvice = z.enum(['keep', 'watch', 'replace'])
+export type EquipmentAdvice = z.infer<typeof EquipmentAdvice>
+export const EquipmentReason = z.enum(['cost', 'often', 'days_out', 'old'])
+export type EquipmentReason = z.infer<typeof EquipmentReason>
+
 export const Equipment = z.object({
   id: Id,
   kind: EquipmentKindKey,
@@ -366,6 +371,16 @@ export const Equipment = z.object({
   serviceDueOn: IsoDate.nullable(),
   lastTempTenthC: z.number().nullable(),
   lastCheckedAt: IsoDateTime.nullable(),
+  boughtOn: IsoDate.nullable(),
+  /** What a new one would cost today. */
+  newPriceFils: z.int().nullable(),
+  lifeYears: z.int().nullable(),
+  /** Of the last twelve months. */
+  repairs: z.int(),
+  repairCostFils: z.int(),
+  daysOut: z.int(),
+  advice: EquipmentAdvice,
+  reasons: z.array(EquipmentReason),
 })
 export type Equipment = z.infer<typeof Equipment>
 
@@ -376,8 +391,33 @@ export const EquipmentInput = z.object({
   serial: OptionalText,
   serviceEveryMonths: z.int().min(1).max(120).nullish(),
   active: z.boolean().default(true),
+  boughtOn: IsoDate.nullish(),
+  newPriceFils: z.int().min(1).max(1_000_000_000).nullish(),
+  lifeYears: z.int().min(1).max(50).nullish(),
 })
 export type EquipmentInput = z.input<typeof EquipmentInput>
+
+export const Fryer = z.object({
+  equipmentId: Id,
+  name: z.string(),
+  /** Baskets this oil may fry. Null: the venue has not said. */
+  changeAfterBaskets: z.int().nullable(),
+  portionsPerBasket: z.int(),
+  /** Worked out from the dishes sold since the last change. Null until a change is written down. */
+  baskets: z.int().nullable(),
+  changedAt: IsoDateTime.nullable(),
+  changedBy: z.string().nullable(),
+  due: z.boolean(),
+  checkedAt: IsoDateTime.nullable(),
+  checkPassed: z.boolean().nullable(),
+})
+export type Fryer = z.infer<typeof Fryer>
+
+export const FryerRuleInput = z.object({
+  changeAfterBaskets: z.int().min(1).max(100_000),
+  portionsPerBasket: z.int().min(1).max(100),
+})
+export type FryerRuleInput = z.infer<typeof FryerRuleInput>
 
 export const EquipmentDetail = Equipment.extend({
   limits: Limits,
@@ -390,6 +430,8 @@ export const EquipmentDetail = Equipment.extend({
       note: z.string().nullable(),
       fileIds: z.array(Id),
       recordedByName: z.string(),
+      costFils: z.int().nullable(),
+      daysOut: z.int().nullable(),
     }),
   ),
 })
@@ -399,6 +441,9 @@ export const EquipmentEventInput = z.object({
   onDate: IsoDate,
   note: OptionalText,
   fileIds: Files,
+  costFils: z.int().min(0).max(1_000_000_000).nullish(),
+  /** Days it could not be used. */
+  daysOut: z.int().min(0).max(366).nullish(),
 })
 
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -1245,6 +1290,33 @@ export const complianceApi = {
     params: IdParams,
     body: EquipmentInput,
     response: Ok,
+  }),
+  fryers: endpoint({
+    method: 'GET',
+    path: '/compliance/fryers',
+    summary: 'The oil of each fryer: what it has fried and whether a change is due',
+    access: 'compliance.record',
+    scope: 'branch',
+    response: z.array(Fryer),
+  }),
+  saveFryerRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/fryers/:id',
+    summary: 'Say when the oil of a fryer is to be changed',
+    access: 'compliance.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: FryerRuleInput,
+    response: z.array(Fryer),
+  }),
+  oilChanged: endpoint({
+    method: 'POST',
+    path: '/compliance/fryers/:id/changed',
+    summary: 'Write down that the oil was changed now',
+    access: 'compliance.record',
+    scope: 'branch',
+    params: IdParams,
+    response: z.array(Fryer),
   }),
   addEquipmentEvent: endpoint({
     method: 'POST',

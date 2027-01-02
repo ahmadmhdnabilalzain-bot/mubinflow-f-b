@@ -1,8 +1,9 @@
 import { inboxApi, ledgerApi, paymentsApi } from '@mubinflow/contracts'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import tabby from './standins/tabby.ts'
 
 let t: TestApp
 let company: TestCompany
@@ -143,5 +144,36 @@ describe('a payment link for a house account', () => {
     await t.drainEvents()
     const b = await books(company, TODAY)
     expect(Object.values(b).reduce((a, x) => a + x, 0)).toBe(0)
+  })
+})
+
+describe('paying later from a link', () => {
+  it('offers the ways that are on beside the card, and only those', async () => {
+    await company.owner.call(paymentsApi.saveGateway, { body: { provider: 'tabby', fields: tabby.values } })
+    const world = tabby.open()
+    const real = globalThis.fetch
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) =>
+        String(input).startsWith('https://api.tabby.ai')
+          ? world.send(input as string, init)
+          : real(input, init),
+      )
+    try {
+      const order = await bill()
+      const link = await makeLink(order.checkId, order.totalFils)
+      expect(await seen(link.token)).toMatchObject({ otherWays: [{ id: 'tabby', asksPhone: true }] })
+      const later = (provider: string, phone?: string) =>
+        anyone().call(paymentsApi.publicPayLinkPay, {
+          params: { token: link.token },
+          body: { language: 'en', provider, ...(phone ? { phone } : {}) },
+        })
+      await expect(later('stripe', '0501234567')).rejects.toMatchObject({ code: 'way_refused' })
+      await expect(later('tabby')).rejects.toMatchObject({ code: 'phone_needed' })
+      expect((await later('tabby', '050 123 4567')).payUrl).toContain('checkout.tabby.example')
+    } finally {
+      spy.mockRestore()
+      await company.owner.call(paymentsApi.saveGateway, { body: { provider: 'tabby', off: true } })
+    }
   })
 })

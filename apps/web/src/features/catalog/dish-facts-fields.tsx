@@ -22,7 +22,7 @@ export function DishFactsFields() {
   const own = useWatch({ control: form.control, name: 'originCountry' })
   const drink = type === 'drink' || type === 'alcohol'
   const codes = own && !COUNTRIES.includes(own) ? [own, ...COUNTRIES] : COUNTRIES
-  const number = (name: 'dishNumber' | 'serves' | 'proteinG', label: string, hint?: string, max?: number) => (
+  const number = (name: 'dishNumber' | 'proteinG', label: string, hint?: string, max?: number) => (
     <TextField
       label={label}
       hint={hint}
@@ -37,7 +37,6 @@ export function DishFactsFields() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {number('dishNumber', t('facts.number'), t('facts.number_hint'), 9999)}
-      {number('serves', t('facts.serves'), undefined, 100)}
       {number('proteinG', t('facts.protein'), undefined, 2000)}
       <TextField
         label={t('facts.new_until')}

@@ -2415,5 +2415,11 @@
   "people:pulse.good": "अच्छी",
   "people:pulse.okay": "ठीक-ठाक",
   "people:pulse.hard": "मुश्किल",
-  "people:pulse.thanks": "धन्यवाद। आपका जवाब बिना नाम के दर्ज हुआ।"
+  "people:pulse.thanks": "धन्यवाद। आपका जवाब बिना नाम के दर्ज हुआ।",
+  "compliance:oil_use.title": "तलने का तेल",
+  "compliance:oil_use.of": "{limit} में से {count} टोकरी",
+  "compliance:oil_use.due": "तेल अभी बदलें",
+  "compliance:oil_use.change": "तेल बदल दिया",
+  "compliance:oil_use.check": "तेल जाँचें",
+  "compliance:oil_use.bar": "तलने का तेल बदलें: {names}"
 }

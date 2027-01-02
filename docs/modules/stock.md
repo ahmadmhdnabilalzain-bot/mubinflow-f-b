@@ -81,3 +81,9 @@ The recipe card of the kitchen screen (a branch switches cards on under Order ru
 
 Open: the steps are typed, there is no machine translation; set-menu dishes have their own card and steps; recipes of options and prepared items have neither.
 
+## Yield test (E64)
+
+A bought ingredient's panel has a "Yield test" tab: what was weighed before trimming and what was left (`stock.yield_test`, only added; `stock.waste` to weigh). The figure offered is all that came out of all that went in over the branch's last three weighings. "Use this in costs" (`stock.recipes`) writes it into the ingredient's usable share, which recipe costs and stock deduction already read; costs of past sales stay as frozen. The share belongs to the company, so the last one applied counts in every branch.
+
+Open: trim that has its own use (bones for stock) is not valued; a prepared item has no test, its batch already records what came out.
+

@@ -32,6 +32,18 @@ export function allGroups<G extends Group<G>>(groups: readonly G[]): G[] {
   return unique(groups.flatMap((g) => [g, ...g.options.flatMap((o) => o.followUp ?? [])]))
 }
 
+/**
+ * A guest's heat, kept as the place of the choice they took in a "how spicy" group, lowest first. A group with fewer
+ * steps gives its hottest; one whose step is sold out gives the next milder one.
+ */
+export function spiceChoice<O extends { id: string; soldOut: boolean }>(
+  options: readonly O[],
+  level: number,
+): O | null {
+  const upTo = options.slice(0, Math.max(0, level) + 1)
+  return upTo.reverse().find((o) => !o.soldOut) ?? null
+}
+
 /** What the menu picks in a group by itself. */
 export const defaultsOfGroup = <G extends Askable<G>>(group: G): { optionId: string; qty: number }[] =>
   group.options

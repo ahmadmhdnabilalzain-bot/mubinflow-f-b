@@ -1,10 +1,12 @@
 import { type AppOrder, channelsApi } from '@mubinflow/contracts'
+import { mentionsAllergy } from '@mubinflow/core'
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Dialog, useErrorText, useToast } from '@/shared/ui'
+import { Badge, Button, CheckboxField, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
 import { MatchDialog } from './match-dialog.tsx'
 
 const REASONS = ['sold_out', 'too_busy', 'closed', 'other'] as const
@@ -18,6 +20,11 @@ export function OrderCard({ order }: { order: AppOrder }) {
   const toast = useToast()
   const errorText = useErrorText('channels')
   const [asking, setAsking] = useState<'reject' | 'cancel' | null>(null)
+  const [why, setWhy] = useState('')
+  const [read, setRead] = useState(false)
+  const [address, setAddress] = useState('')
+  const noAddress = order.problems.includes('no_address')
+  const allergy = order.problems.includes('allergy')
   const [matching, setMatching] = useState<{ sku: string; name: string } | null>(null)
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const accept = useAction(channelsApi.accept, { refreshes: REFRESH })
@@ -57,7 +64,7 @@ export function OrderCard({ order }: { order: AppOrder }) {
             {line.options.length > 0 && (
               <span className="text-ink-soft"> — {line.options.map((o) => o.name).join('، ')}</span>
             )}
-            {line.note && <span className="block text-sm text-warn">{line.note}</span>}
+            {line.note && <Note text={line.note} />}
             {order.state === 'waiting' && !line.menuItemId && (
               <Button
                 variant="secondary"
@@ -71,7 +78,13 @@ export function OrderCard({ order }: { order: AppOrder }) {
           </li>
         ))}
       </ul>
-      {order.note && <p className="rounded-control bg-warn-soft px-3 py-2 text-warn">{order.note}</p>}
+      {order.note && <Note text={order.note} />}
+      {allergy && order.state === 'waiting' && mayAnswer && (
+        <CheckboxField label={t('allergy_read')} checked={read} onChange={setRead} />
+      )}
+      {noAddress && order.state === 'waiting' && mayAnswer && (
+        <TextField label={t('type.address')} value={address} onChange={(e) => setAddress(e.target.value)} />
+      )}
       {order.problems.map((p) => (
         <p key={p} className="text-sm font-medium text-warn">
           {t(`problem.${p}`)}
@@ -80,7 +93,17 @@ export function OrderCard({ order }: { order: AppOrder }) {
       <div className="flex flex-wrap gap-2" hidden={!mayAnswer}>
         {order.state === 'waiting' && (
           <>
-            <Button size="lg" busy={accept.isPending} onClick={() => accept.mutate(id, failed)}>
+            <Button
+              size="lg"
+              busy={accept.isPending}
+              disabled={(allergy && !read) || (noAddress && address.trim().length < 5)}
+              onClick={() =>
+                accept.mutate(
+                  { ...id, body: { allergyRead: read, ...(noAddress ? { address: address.trim() } : {}) } },
+                  failed,
+                )
+              }
+            >
               {t('accept')}
             </Button>
             <Button size="lg" variant="secondary" onClick={() => setAsking('reject')}>
@@ -135,13 +158,23 @@ export function OrderCard({ order }: { order: AppOrder }) {
         description={t('cancel_body')}
       >
         <div className="grid gap-2">
+          {/* With the sale written this gives money back: it says why, and a manager may have to agree. */}
+          {order.invoiced && (
+            <TextField label={t('cancel_why')} value={why} onChange={(e) => setWhy(e.target.value)} />
+          )}
           {[true, false].map((made) => (
             <Button
               key={String(made)}
               size="lg"
               variant="secondary"
               busy={cancel.isPending}
-              onClick={() => cancel.mutate({ ...id, body: { made } }, failed)}
+              disabled={order.invoiced && why.trim().length < 2}
+              onClick={() =>
+                cancel.mutate(
+                  { ...id, body: { made, ...(order.invoiced ? { reason: why.trim() } : {}) } },
+                  failed,
+                )
+              }
             >
               {t(made ? 'made' : 'not_made')}
             </Button>
@@ -150,5 +183,19 @@ export function OrderCard({ order }: { order: AppOrder }) {
       </Dialog>
       {matching && <MatchDialog appId={order.appId} item={matching} onClose={() => setMatching(null)} />}
     </article>
+  )
+}
+
+/** What was written with the order. About an allergy, it is red and large: nobody may miss it. */
+function Note({ text }: { text: string }) {
+  return mentionsAllergy(text) ? (
+    <span className="flex items-center gap-2 rounded-control bg-danger px-3 py-2 text-lg font-bold text-on-danger">
+      <TriangleAlert className="size-5 shrink-0" aria-hidden />
+      <bdi>{text}</bdi>
+    </span>
+  ) : (
+    <span className="block rounded-control bg-warn-soft px-3 py-2 text-warn">
+      <bdi>{text}</bdi>
+    </span>
   )
 }
