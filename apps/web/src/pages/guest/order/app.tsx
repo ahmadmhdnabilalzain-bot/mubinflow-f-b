@@ -672,7 +672,11 @@ function PaymentReturn({ onPaid }: { onPaid: () => Promise<void> }) {
   }, [id, cancelled, onPaid])
   if (!id) return null
   if (!payment) return <Note>{x.t('payment.checking')}</Note>
-  const state = payment.state === 'waiting' && cancelled ? 'cancelled' : payment.state
+  const state = payment.returned
+    ? 'returned'
+    : payment.state === 'waiting' && cancelled
+      ? 'cancelled'
+      : payment.state
   return (
     <div role="status" className="grid gap-1 rounded-control bg-brand-soft p-3">
       <p className="font-semibold">

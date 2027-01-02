@@ -121,3 +121,10 @@ Failing, and not from this package: `stock/notice-kinds` (`stock.cold_risk` is n
 - Full run on 8b8d6761: typecheck and build pass; vitest 3773 passed, 1 skipped; browser tests 438 passed, 1 failed (`first-sale.spec.ts:94`, timed out waiting for "Add branch"; 3 of 3 passes when run again). `deploy/test.sh` was not run again.
 - Never tried with a real search engine.
 - The four browser tests that failed in the earlier run (ordering, devices, segments) all pass on a clean stage-5 4dd07bb2: 61 of 61 in those three files.
+
+## Fault 261: an old payment page
+
+- A page we serve says the bill is paid or has changed before it takes money; other open pages are closed when the bill closes; money that arrives all the same and finds no room goes back by itself, and the guest is told.
+- Behaviour changed on purpose: eight tests that expected "held for a person" or paid on an overtaken practice page now expect the money to go back, or let it arrive from the company.
+- Found on the way, in stage-5: the online receipt showed text keys in place of its two-language labels (`pages/guest/order/receipt.tsx`). Fixed.
+- A company's own hosted page cannot show "the bill changed"; whether each company really refuses a closed page needs a real account.

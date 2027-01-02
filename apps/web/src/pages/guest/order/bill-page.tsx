@@ -34,7 +34,7 @@ export function BillPage({ token }: { token: string }) {
   const [ways, setWays] = useState(1)
   const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState(false)
-  const [paid, setPaid] = useState<'waiting' | 'paid' | 'failed' | 'in_doubt' | null>(null)
+  const [paid, setPaid] = useState<'waiting' | 'paid' | 'failed' | 'in_doubt' | 'returned' | null>(null)
   useBrand(bill?.brand)
   const load = useCallback(() => api.bill(token).then((next) => setBill(next), setError), [token])
   useEffect(() => {
@@ -54,7 +54,7 @@ export function BillPage({ token }: { token: string }) {
         .checkBillPayment(id)
         .catch(() => api.openBill(token).then(() => api.checkBillPayment(id)))
         .catch(() => null)
-      if (next) setPaid(next.state)
+      if (next) setPaid(next.returned ? 'returned' : next.state)
       if (next?.state === 'waiting' && !location.search.includes('cancelled')) timer = setTimeout(ask, 2000)
       else {
         history.replaceState(null, '', location.pathname)
@@ -94,6 +94,7 @@ export function BillPage({ token }: { token: string }) {
         {bill.dueAt && <p className="font-medium">{x.t('bill.due', { time: x.dateTime(bill.dueAt) })}</p>}
       </header>
       {paid === 'in_doubt' && <Note>{x.t('payment.in_doubt', { amount: x.money(bill.openFils) })}</Note>}
+      {paid === 'returned' && <Note>{x.t('payment.returned')}</Note>}
       {bill.state === 'cancelled' && <Problem>{x.t('bill.cancelled')}</Problem>}
       {bill.state === 'paid' && (
         <p role="status" className="rounded-control bg-brand-soft p-3 font-semibold">

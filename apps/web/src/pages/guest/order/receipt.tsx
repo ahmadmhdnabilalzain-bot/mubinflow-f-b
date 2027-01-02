@@ -7,18 +7,17 @@ import { Brand, useBrand } from './brand.tsx'
 import { ChargeRows } from './charge-rows.tsx'
 import { tipFils } from './charges.ts'
 import { Rate } from './rate.tsx'
-import { problemText, tools, useText } from './text.ts'
+import { loadTexts, problemText, tools, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
 
 /** The paper the law asks for is in Arabic whatever language the page is in, and here also in English. */
-const english = tools('en')
-const arabic = tools('ar')
-type Key = Parameters<typeof english.t>[0]
+type Key = Parameters<ReturnType<typeof tools>['t']>[0]
 
 function Both({ k, params }: { k: Key; params?: Record<string, string | number> }) {
+  // Made while drawing: the texts of the two languages are not there when this file is first read.
   return (
     <>
-      <bdi lang="en">{english.t(k, params)}</bdi> / <bdi lang="ar">{arabic.t(k, params)}</bdi>
+      <bdi lang="en">{tools('en').t(k, params)}</bdi> / <bdi lang="ar">{tools('ar').t(k, params)}</bdi>
     </>
   )
 }
@@ -61,6 +60,11 @@ export function Receipt({ token }: { token: string }) {
     api.receipt(token).then(setReceipt, setError)
   }, [token])
   useEffect(load, [load])
+  // A receipt is read in both languages, so it waits for both.
+  const [bilingual, setBilingual] = useState(false)
+  useEffect(() => {
+    Promise.all([loadTexts('en'), loadTexts('ar')]).then(() => setBilingual(true))
+  }, [])
   useBrand(receipt?.brand)
   if (error) {
     return (
@@ -72,7 +76,7 @@ export function Receipt({ token }: { token: string }) {
       </div>
     )
   }
-  if (!receipt) return <p className="py-8 text-center">{x.t('loading')}</p>
+  if (!receipt || !bilingual) return <p className="py-8 text-center">{x.t('loading')}</p>
   const { seller, totals, buyer } = receipt
   const emirate = `emirate.${seller.emirate}` as keyof typeof commonEn
   const registered = receipt.kind !== 'receipt'

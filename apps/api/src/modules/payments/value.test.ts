@@ -4,7 +4,7 @@ import { createTestApp, type TestApp, type TestCompany } from '../../../test/har
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import { applyPayment } from '../ordering/index.ts'
-import { startOnlinePayment } from './index.ts'
+import { onlinePayment, startOnlinePayment } from './index.ts'
 
 // Gift cards, rewards, money that ends up on no bill, refunds nobody confirmed, and payouts.
 
@@ -159,35 +159,89 @@ describe('a reward while a terminal is taking the bill', () => {
 
 describe('online money that is on no bill', () => {
   /** The bill is paid at the counter while the guest is still on the payment page. */
-  async function surplus(paidAtTillFils?: number) {
+  async function surplus(session?: 'refuses') {
     const bill = await order(['margherita', 'latte'])
     const started = await onlinePaid(bill.checkId, bill.totalFils)
     await t.as(company, (ctx) =>
       applyPayment(ctx, bill.checkId, {
         paymentId: id(),
         method: 'card',
-        amountFils: paidAtTillFils ?? bill.totalFils,
+        amountFils: bill.totalFils,
         tipFils: 0,
       }),
     )
-    await payOnline(t, started.payUrl)
-    const [doubt] = await owner().call(paymentsApi.doubts)
-    return { doubt: doubt as NonNullable<typeof doubt> }
+    // The guest was already past the page: the company has the money.
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .updateTable('payments.testSession')
+        .set({ state: session ?? 'paid' })
+        .where('id', '=', started.paymentId)
+        .execute(),
+    )
+    await t.as(company, (ctx) => onlinePayment(ctx, started.paymentId))
+    return { bill, paymentId: started.paymentId }
   }
   const decide = (attemptId: string, decision: 'apply' | 'refund' | 'not_taken') =>
     owner().call(paymentsApi.resolve, { params: { id: attemptId }, body: { decision } })
 
-  it('is given back, once', async () => {
-    const { doubt } = await surplus()
-    expect(doubt).toMatchObject({ received: true, openFils: 0 })
-    await expect(decide(doubt.id, 'apply')).rejects.toMatchObject({ code: 'does_not_fit' })
-    await expect(decide(doubt.id, 'not_taken')).rejects.toMatchObject({ code: 'decision_not_possible' })
-    await decide(doubt.id, 'refund')
-    await expect(decide(doubt.id, 'refund')).rejects.toMatchObject({ code: 'already_decided' })
+  it('goes back by itself, once, and the guest is told', async () => {
+    const { paymentId } = await surplus()
     expect(await owner().call(paymentsApi.doubts)).toEqual([])
+    const told = await t.as(company, (ctx) => onlinePayment(ctx, paymentId))
+    expect(told).toMatchObject({ state: 'failed', returned: true })
     const b = await closeBooks()
     expect(b['Online payments on the way to the bank']).toBeUndefined()
     expect(b['Bills not yet matched to a payment']).toBeUndefined()
+  })
+
+  it('waits for a person when the company will not send it', async () => {
+    const { paymentId } = await surplus('refuses')
+    const [doubt] = await owner().call(paymentsApi.doubts)
+    expect(doubt).toMatchObject({ id: paymentId, received: true, openFils: 0 })
+    await expect(decide(paymentId, 'apply')).rejects.toMatchObject({ code: 'does_not_fit' })
+    await expect(decide(paymentId, 'not_taken')).rejects.toMatchObject({ code: 'decision_not_possible' })
+    await t.as(company, (ctx) =>
+      ctx.tx.updateTable('payments.testSession').set({ state: 'paid' }).where('id', '=', paymentId).execute(),
+    )
+    await decide(paymentId, 'refund')
+    await expect(decide(paymentId, 'refund')).rejects.toMatchObject({ code: 'already_decided' })
+    expect(await owner().call(paymentsApi.doubts)).toEqual([])
+  })
+
+  it('is not taken by a page opened before the bill changed, and the page says why', async () => {
+    const bill = await order()
+    const started = await onlinePaid(bill.checkId, bill.totalFils)
+    await owner().call(orderingApi.addLines, {
+      params: { id: bill.order.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    })
+    const shown = await t.app.http.inject({ method: 'GET', url: new URL(started.payUrl).pathname })
+    expect(shown.body).toContain('The bill has changed')
+    expect(shown.body).not.toContain('<button')
+    await payOnline(t, started.payUrl)
+    expect((await view(bill.checkId)).openFils).toBeGreaterThan(bill.totalFils)
+    expect(await t.as(company, (ctx) => onlinePayment(ctx, started.paymentId))).toMatchObject({
+      state: 'waiting',
+    })
+  })
+
+  it('has its page closed as soon as the bill is paid another way', async () => {
+    const bill = await order()
+    const started = await onlinePaid(bill.checkId, bill.totalFils)
+    await t.as(company, (ctx) =>
+      applyPayment(ctx, bill.checkId, {
+        paymentId: id(),
+        method: 'card',
+        amountFils: bill.totalFils,
+        tipFils: 0,
+      }),
+    )
+    const shown = await t.app.http.inject({ method: 'GET', url: new URL(started.payUrl).pathname })
+    expect(shown.body).toContain('already paid')
+    await t.drainEvents()
+    expect(await t.as(company, (ctx) => onlinePayment(ctx, started.paymentId))).toMatchObject({
+      state: 'failed',
+    })
   })
 })
 
