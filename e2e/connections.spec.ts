@@ -16,6 +16,6 @@ test('an owner sees every account, how it stands and where to find it', async ({
   await useArabic(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/settings/connections')
-  await expect(page.getByRole('heading', { name: 'الاتصالات', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'الربط', level: 1 })).toBeVisible()
   await expectGoodPage(page)
 })

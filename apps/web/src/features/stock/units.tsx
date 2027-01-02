@@ -4,6 +4,10 @@ import { useEffect, useId, useState } from 'react'
 import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 
+/** Fils for a kilogram, a litre or a piece, from micro-AED for a gram, a millilitre or a piece. */
+export const unitPrice = (micro: number, baseUnit: BaseUnit) =>
+  Math.round(micro / (baseUnit === 'pc' ? 10_000 : 10))
+
 export interface UnitChoice {
   key: string
   label: string

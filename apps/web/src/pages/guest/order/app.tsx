@@ -12,23 +12,30 @@ import { signedInGuest } from '@/entities/guest-visit/prefill'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
 import { AppBar } from './app-bar.tsx'
-import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
 import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
-import { KioskPay } from './kiosk-pay.tsx'
 import { Known } from './known.tsx'
-import { Legal, type LegalPage, SellerFooter } from './legal.tsx'
+import { type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MenuFilter } from './menu-filter.tsx'
 import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
-import { PayLinkPage } from './pay-link.tsx'
-import { Rate } from './rate.tsx'
-import { Receipt } from './receipt.tsx'
-import { Bill, Cart, fetchScreens, ItemSheet, Pay } from './screens.tsx'
+import {
+  Bill,
+  BillPage,
+  Cart,
+  fetchScreens,
+  ItemSheet,
+  KioskPay,
+  Legal,
+  Pay,
+  PayLinkPage,
+  Rate,
+  Receipt,
+} from './screens.tsx'
 import {
   firstLanguage,
   hasTexts,

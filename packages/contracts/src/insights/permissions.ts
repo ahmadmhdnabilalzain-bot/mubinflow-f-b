@@ -19,7 +19,7 @@ export const insightsPermissions = {
   },
   'insights.cameras': {
     en: 'Look at the cameras from a cancellation, refund or cash difference',
-    ar: 'مشاهدة الكاميرات من إلغاء أو استرداد أو فرق نقدي',
+    ar: 'فتح تسجيل الكاميرا من عملية إلغاء أو استرداد أو فرق نقدي',
     roles: ['manager'],
   },
   'insights.manage_contests': {

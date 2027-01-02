@@ -3,7 +3,7 @@ import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/
 
 const WORDS = {
   en: { reply: 'Your public answer', approve: 'Approve and publish', done: /Published, approved by/ },
-  ar: { reply: 'ردكم العلني', approve: 'الموافقة والنشر', done: /نُشر الرد بموافقة/ },
+  ar: { reply: 'ردك العلني', approve: 'الموافقة والنشر', done: /نُشر الرد بموافقة/ },
 }
 
 for (const lang of ['en', 'ar'] as const) {

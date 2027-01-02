@@ -15,7 +15,7 @@
   "delivery": "التوصيل",
   "pickup": "الاستلام من المطعم",
   "not_offered_dine_in": "الحجز الإلكتروني متوقف. فعّله من قواعد الحجز.",
-  "not_offered_shop": "غير متاح في متجرك الإلكتروني بعد. فعّله من إعدادات طلبات الضيوف.",
+  "not_offered_shop": "غير متاح في متجرك الإلكتروني بعد. فعّله من «طلب الضيوف».",
   "whatsapp": "رقم واتساب لزر «تحدث معنا»",
   "call": "إظهار زر الاتصال",
   "save": "حفظ الصفحة",
@@ -66,7 +66,7 @@
   "guest.extra.waitlist": "انضم إلى قائمة الانتظار",
   "guest.extra.tickets": "احجز دخولك لسهراتنا",
   "guest.extra.gift_card": "اشترِ بطاقة هدية",
-  "guest.extra.private_event": "خطط لمناسبة خاصة",
+  "guest.extra.private_event": "خطّط لمناسبة خاصة",
   "guest.extra.leftovers": "فائض اليوم بسعر أقل",
   "guest.hours": "أوقات الحجز",
   "guest.every_day": "كل يوم"
