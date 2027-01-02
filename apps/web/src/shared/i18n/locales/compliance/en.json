@@ -618,5 +618,22 @@
   "alcohol.number": "Licence number",
   "alcohol.until": "Valid until",
   "alcohol.record": "Record the licence",
-  "alcohol.recorded": "Recorded. Drinks can be sold."
+  "alcohol.recorded": "Recorded. Drinks can be sold.",
+  "equipment.advice": "Repair or replace",
+  "equipment.advise.keep": "Keep",
+  "equipment.advise.watch": "Watch",
+  "equipment.advise.replace": "Replace",
+  "equipment.year_figures": "Last 12 months: {repairs} repairs, {cost} spent, {days} days out of use",
+  "equipment.reason.cost": "Repairs have cost a quarter of a new one or more.",
+  "equipment.reason.often": "It broke more than once.",
+  "equipment.reason.days_out": "It stood a week or more.",
+  "equipment.reason.old": "It is past its expected life.",
+  "equipment.add_facts": "Add the purchase date, the price of a new one and its expected life for better advice.",
+  "equipment.rule": "A rule of thumb from these figures, not an engineer's judgement.",
+  "equipment.bought_on": "Bought on",
+  "equipment.new_price": "Price of a new one",
+  "equipment.life_years": "Expected life in years",
+  "equipment.cost": "What it cost",
+  "equipment.days_out": "Days out of use",
+  "equipment.days_out_count": "{days} days out of use"
 }

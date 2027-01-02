@@ -36,6 +36,7 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { slotStatus, slotsOn } from '../domain/calendar.ts'
+import { adviseMachine } from '../domain/equipment-life.ts'
 import { judge, missingAnswer, type Problem, RECHECKED, timerMinutes } from '../domain/judge.ts'
 import { checkFiles, currentBranch, own, PENALTY_PARAMS, type Text, today } from './shared.ts'
 
@@ -670,6 +671,12 @@ export async function records(
 
 // ----- Equipment -----
 
+/** Whole months from one date to another. */
+const monthsBetween = (from: string, to: string) =>
+  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+  (Number(to.slice(5, 7)) - Number(from.slice(5, 7))) -
+  (to.slice(8) < from.slice(8) ? 1 : 0)
+
 export async function listEquipment(ctx: Ctx, onlyId?: string): Promise<Equipment[]> {
   let query = ctx.tx
     .selectFrom('compliance.equipment')
@@ -680,13 +687,18 @@ export async function listEquipment(ctx: Ctx, onlyId?: string): Promise<Equipmen
   const rows = await query.execute()
   if (rows.length === 0) return []
   const ids = rows.map((r) => r.id)
-  const services = await ctx.tx
+  const events = await ctx.tx
     .selectFrom('compliance.equipmentEvent')
-    .select(['equipmentId', 'onDate'])
+    .select(['equipmentId', 'kind', 'onDate', 'costFils', 'daysOut'])
     .where('equipmentId', 'in', ids)
-    .where('kind', '=', 'service')
     .orderBy('onDate')
     .execute()
+  const services = events.filter((e) => e.kind === 'service')
+  const yearAgo = addDays(today(ctx), -365)
+  const ofYear = Map.groupBy(
+    events.filter((e) => e.onDate >= yearAgo),
+    (e) => e.equipmentId,
+  )
   const readings = await ctx.tx
     .selectFrom('compliance.safetyLog')
     .distinctOn('equipmentId')
@@ -705,7 +717,20 @@ export async function listEquipment(ctx: Ctx, onlyId?: string): Promise<Equipmen
       date.setUTCMonth(date.getUTCMonth() + r.serviceEveryMonths)
       serviceDueOn = date.toISOString().slice(0, 10)
     }
+    const year = ofYear.get(r.id) ?? []
+    const facts = {
+      newPriceFils: r.newPriceFils === null ? null : Number(r.newPriceFils),
+      lifeYears: r.lifeYears,
+      repairs: year.filter((e) => e.kind === 'repair').length,
+      repairCostFils: year
+        .filter((e) => e.kind === 'repair')
+        .reduce((sum, e) => sum + Number(e.costFils ?? 0), 0),
+      daysOut: year.reduce((sum, e) => sum + (e.daysOut ?? 0), 0),
+    }
     return {
+      ...facts,
+      ...adviseMachine({ ...facts, ageMonths: r.boughtOn ? monthsBetween(r.boughtOn, today(ctx)) : null }),
+      boughtOn: r.boughtOn,
       id: r.id,
       kind: r.kind,
       name: r.name,
@@ -753,6 +778,8 @@ export async function equipmentDetail(ctx: Ctx, id: string, days: number) {
       note: e.note,
       fileIds: e.fileIds,
       recordedByName: e.recordedByName,
+      costFils: e.costFils === null ? null : Number(e.costFils),
+      daysOut: e.daysOut,
     })),
   }
 }
@@ -785,6 +812,12 @@ export async function saveEquipment(ctx: Ctx, id: string, input: EquipmentInput)
     serial: input.serial || null,
     serviceEveryMonths: input.serviceEveryMonths ?? null,
     active: input.active ?? true,
+    boughtOn: input.boughtOn ?? null,
+    newPriceFils: input.newPriceFils ?? null,
+    lifeYears: input.lifeYears ?? null,
+  }
+  if (values.boughtOn && values.boughtOn > today(ctx)) {
+    throw invalid('date_in_future', 'The date cannot be in the future')
   }
   await ctx.tx
     .insertInto('compliance.equipment')
@@ -847,6 +880,8 @@ export async function addEquipmentEvent(
       onDate: body.onDate,
       note: body.note || null,
       fileIds: body.fileIds,
+      costFils: body.costFils ?? null,
+      daysOut: body.daysOut ?? null,
       recordedByName: ctx.actor.name,
       recordedAt: ctx.now.toISOString(),
     })
@@ -854,7 +889,7 @@ export async function addEquipmentEvent(
   await ctx.audit('compliance.equipment_serviced', {
     entity: 'equipment',
     entityId: id,
-    details: { kind: body.kind, onDate: body.onDate },
+    details: { kind: body.kind, onDate: body.onDate, costFils: body.costFils ?? 0 },
   })
   await ctx.live('compliance.checks')
   return { ok: true as const }

@@ -57,3 +57,7 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - No municipal platform has an official way to send records.
 - A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.
 - Nothing is deleted when a retention period ends. Records are append-only by design, and removing books is an owner's act, not a job. A legal hold (`/settings/subscription`) also stops guests being erased when an account closes.
+
+## Repair or replace (E68)
+
+Each machine of Safety records, Equipment can carry when it was bought, what a new one costs and its expected life; each repair or service what it cost and how many days the machine was out. From the last twelve months the list says keep, watch or replace (`domain/equipment-life.ts`). Watch: repairs at a quarter of a new one, two repairs, a week out of use, or past its life. Replace: repairs at half a new one; or past its life with two repairs or that quarter; or three repairs with two weeks out. It is our rule of thumb, shown with the figures, not a law figure or an engineer's judgement. The costs are a record only and are not booked: the repair bill is entered under purchasing as before. Open: no reminder when a machine turns to replace; the equipment kinds are the food safety ones, so a coffee machine is "Other".

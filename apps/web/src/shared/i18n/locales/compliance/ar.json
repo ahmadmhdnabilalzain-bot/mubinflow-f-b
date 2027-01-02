@@ -662,5 +662,22 @@
   "alcohol.number": "رقم الرخصة",
   "alcohol.until": "صالحة حتى",
   "alcohol.record": "تسجيل الرخصة",
-  "alcohol.recorded": "تم التسجيل. يمكن الآن بيع المشروبات."
+  "alcohol.recorded": "تم التسجيل. يمكن الآن بيع المشروبات.",
+  "equipment.advice": "إصلاح أم استبدال",
+  "equipment.advise.keep": "أبقِه",
+  "equipment.advise.watch": "راقبه",
+  "equipment.advise.replace": "استبدله",
+  "equipment.year_figures": "آخر 12 شهرًا: الأعطال المصلحة {repairs}، المصروف {cost}، أيام التوقف {days}",
+  "equipment.reason.cost": "بلغت كلفة الإصلاح ربع سعر الجديد أو أكثر.",
+  "equipment.reason.often": "تعطل أكثر من مرة.",
+  "equipment.reason.days_out": "توقف أسبوعًا أو أكثر.",
+  "equipment.reason.old": "تجاوز عمره المتوقع.",
+  "equipment.add_facts": "أضف تاريخ الشراء وسعر الجديد وعمره المتوقع للحصول على رأي أدق.",
+  "equipment.rule": "تقدير تقريبي من هذه الأرقام، وليس رأي مهندس.",
+  "equipment.bought_on": "تاريخ الشراء",
+  "equipment.new_price": "سعر الجديد",
+  "equipment.life_years": "العمر المتوقع بالسنوات",
+  "equipment.cost": "التكلفة",
+  "equipment.days_out": "أيام التوقف",
+  "equipment.days_out_count": "أيام التوقف: {days}"
 }

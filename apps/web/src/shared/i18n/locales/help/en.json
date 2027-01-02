@@ -229,7 +229,7 @@
   "purchasing/bills.first": "Enter the latest bill",
   "compliance/trace.body": "From a supplier batch to the days it was used, and from a complaint back to batches. Batches appear when goods are received.",
   "compliance/trace.first": "Open a batch and see where it went",
-  "compliance/safety.body": "Readings and checks, with who made them and when. Nothing can be changed or deleted.",
+  "compliance/safety.body": "Readings and checks, with who made them and when. Nothing can be changed or deleted. Under Equipment, see what each machine has cost and whether to repair or replace it.",
   "compliance/safety.first": "Do today’s checks",
   "compliance/licences.body": "Everything that expires, with its dates, files and the person responsible. You are reminded before it runs out.",
   "compliance/licences.first": "Answer the questions about this branch to get its list",
