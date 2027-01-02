@@ -78,3 +78,27 @@ test('building a dish changes its price, calories and allergens at once', async 
   await expectGoodPage(arabic.page)
   expect([...guest.errors, ...arabic.errors]).toEqual([])
 })
+
+test('a guest who is not happy reaches the manager with one quiet tap', async ({ page, browser }) => {
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser)
+  await guest.page.goto(address(tables.T1))
+  await guest.page.getByRole('button', { name: 'Your table' }).click()
+  await guest.page.getByRole('button', { name: 'Not happy? Tell the manager quietly' }).click()
+  await expect(guest.page.getByText('The manager has been told and will come to you.')).toBeVisible()
+  await expectGoodPage(guest.page)
+
+  // The owner, who answers such guests, sees the table and says they went.
+  await page.goto('/pos/calls')
+  await expect(page.getByText('Table T1 is not happy: go to them')).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByText('Table T1 is not happy: go to them')).toHaveCount(0)
+
+  const arabic = await phone(browser, true)
+  await arabic.page.goto(address(tables.T2))
+  await arabic.page.getByRole('button', { name: 'طاولتك' }).click()
+  await expect(arabic.page.getByRole('button', { name: 'غير راضٍ؟ أبلغ المدير بهدوء' })).toBeVisible()
+  await expectGoodPage(arabic.page)
+  expect([...guest.errors, ...arabic.errors]).toEqual([])
+})

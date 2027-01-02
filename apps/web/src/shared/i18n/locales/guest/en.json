@@ -109,6 +109,8 @@
   "bill.open": "Left to pay",
   "bill.receipt": "Receipt {number}",
   "call.waiter": "Call a waiter",
+  "call.manager": "Not happy? Tell the manager quietly",
+  "called.manager": "The manager has been told and will come to you.",
   "call.bill_cash": "Bill, paying cash",
   "call.bill_card": "Bill, paying by card",
   "called.waiter": "We told our staff. Someone is coming.",

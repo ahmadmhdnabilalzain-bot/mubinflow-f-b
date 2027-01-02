@@ -33,6 +33,8 @@ export const GuestSettings = z.object({
   /** Areas that differ from the default. */
   areaModes: z.record(Id, GuestMode).default({}),
   callWaiter: z.boolean().default(true),
+  /** A guest who is not happy can tell the manager, quietly. */
+  callManager: z.boolean().default(true),
   /** A kiosk order is made once it is paid at the counter. */
   kioskPayFirst: z.boolean().default(false),
   /** The venue's page on a public review site, offered after the guest has answered us. */
@@ -352,6 +354,7 @@ export const GuestState = z.object({
   /** What still has to happen before this phone can order. */
   blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused', 'paused']).nullable(),
   callWaiter: z.boolean(),
+  callManager: z.boolean(),
   canPayOnline: z.boolean(),
   name: z.string().nullable(),
   /** Set once the phone number was confirmed by code. */
@@ -514,7 +517,7 @@ export const GuestKnown = z.object({
 
 export const GuestCall = z.object({
   id: Id,
-  kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card']),
+  kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card', 'manager']),
   tableName: z.string(),
   orderId: Id.nullable(),
   at: IsoDateTime,
@@ -681,10 +684,10 @@ export const guestOrderingApi = {
   call: endpoint({
     method: 'POST',
     path: '/guest/call',
-    summary: 'Call a waiter or ask for the bill',
+    summary: 'Call a waiter, ask for the bill or tell the manager',
     ...guest,
     limit: { max: 12, minutes: 10 },
-    body: z.object({ kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card']) }),
+    body: z.object({ kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card', 'manager']) }),
     response: Ok,
   }),
   pay: endpoint({

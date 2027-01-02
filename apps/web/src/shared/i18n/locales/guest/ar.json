@@ -109,6 +109,8 @@
   "bill.open": "المتبقي",
   "bill.receipt": "الإيصال {number}",
   "call.waiter": "اطلب النادل",
+  "call.manager": "غير راضٍ؟ أبلغ المدير بهدوء",
+  "called.manager": "أبلغنا المدير وسيأتي إليك.",
   "call.bill_cash": "الفاتورة، الدفع نقداً",
   "call.bill_card": "الفاتورة، الدفع بالبطاقة",
   "called.waiter": "أبلغنا فريقنا. سيأتي أحدهم إليك.",
